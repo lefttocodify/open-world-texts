@@ -9,7 +9,6 @@ and no provision id may be a subdivision of another in the same jurisdiction.
 
 from __future__ import annotations
 
-import datetime
 import hashlib
 import itertools
 from collections import defaultdict
@@ -42,14 +41,6 @@ def snapshot_paths(paths: list[str]) -> list[str]:
     ]
 
 
-def _is_time(value: str) -> bool:
-    try:
-        datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
-    except ValueError:
-        return False
-    return True
-
-
 def _field_problems(
     key: layout.SnapshotKey,
     fields: dict[str, front_matter.Value],
@@ -65,7 +56,7 @@ def _field_problems(
     if not layout.is_date(retrieved):
         problems.append(f"retrieved '{retrieved}' is not a real date")
     if isinstance(fetched_at, str):
-        if not _is_time(fetched_at):
+        if not layout.is_time(fetched_at):
             problems.append(f"fetched_at '{fetched_at}' is not a real time")
         elif fetched_at[:10] != retrieved:
             problems.append(f"retrieved is {retrieved} but fetched_at is on {fetched_at[:10]}")

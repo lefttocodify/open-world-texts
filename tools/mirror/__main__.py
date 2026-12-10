@@ -2,7 +2,7 @@
 
     python tools/mirror check                 check the snapshots and the manifest
     python tools/mirror check --base main     also check that each commit since
-                                              main only adds snapshots and norm entries
+                                              main only adds snapshots and entries
     python tools/mirror manifest              write the manifest
 
 CI runs the same commands. The rules are in schemas/README.md.
@@ -33,12 +33,16 @@ def _gather(root: Path) -> tuple[dict[str, bytes], list[str]]:
         return {}, [*problems, str(error)]
     norms, found = manifest_files.read_norm_entries(root, paths, accepted)
     problems += found
+    fetched = manifest_files.raw_copies(checked, norms)
+    captures, found = manifest_files.read_capture_entries(root, paths, fetched)
+    problems += found
     if problems:
         return {}, problems
-    built = manifest_files.build(checked, norms, accepted)
+    built = manifest_files.build(checked, norms, captures, accepted)
     problems += manifest_files.self_check(root, built)
     print(
-        f"{len(checked)} snapshot files and {len(norms)} norm entries "
+        f"{len(checked)} snapshot files, {len(norms)} norm entries "
+        f"and {len(captures)} capture entries "
         f"in {sum(1 for path in built if path.count('/') == 1)} jurisdictions"
     )
     return built, problems
@@ -86,7 +90,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         "--base", help="also check each commit after this one, up to --head, only adds"
     )
     checking.add_argument("--head", default="HEAD", help="the last commit to check (HEAD)")
-    commands.add_parser("manifest", help="write the manifest from the snapshots and norm entries")
+    commands.add_parser("manifest", help="write the manifest from the snapshots and entries")
     arguments = parser.parse_args(argv)
     try:
         if arguments.command == "check":

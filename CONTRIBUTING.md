@@ -8,9 +8,10 @@ A text pull request adds law text and nothing else:
 
 - new snapshot files in the jurisdiction's folder, each holding the publisher's wording in the stored form that [schemas/README.md](schemas/README.md) describes;
 - new norm entries for the norms those snapshots belong to;
+- new capture entries, for web-archive captures made after the import of a page;
 - the manifest, written by `python tools/mirror manifest` in the same commit.
 
-It never changes, renames or removes a snapshot file or a norm entry. A new wording is a new file with a new version date. Use the [pull request template](.github/pull_request_template.md).
+It never changes, renames or removes a snapshot file, a norm entry or a capture entry. A new wording is a new file with a new version date. Use the [pull request template](.github/pull_request_template.md).
 
 Most text comes from the import workflow, so to get a text into the mirror, [ask for a source](https://github.com/lefttocodify/open-world-texts/issues/new?template=request-source.yml) rather than writing the files yourself. A maintainer imports by hand when the workflow cannot fetch or read a page.
 

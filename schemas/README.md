@@ -9,6 +9,7 @@ Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.jso
 | `texts-snapshot/2` | `texts-snapshot.schema.json` | `examples/texts-snapshot.json` | The import workflow, or a person for a manual import | The mirror's checks, which copy it into the manifest |
 | `texts-snapshot-entry/2` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
 | `texts-norm-entry/1` | `texts-norm-entry.schema.json` | `examples/texts-norm-entry.json` | The import workflow | Every reader of the mirror |
+| `texts-capture-entry/1` | `texts-capture-entry.schema.json` | `examples/texts-capture-entry.json` | The import tools, when a capture succeeds after the import | Every reader that links a text's web-archive capture |
 | `texts-manifest/1` | `texts-manifest.schema.json` | `examples/texts-manifest.json` | The manifest generator | Every reader of the mirror, before anything else |
 | `texts-manifest-jurisdiction/2` | `texts-manifest-jurisdiction.schema.json` | `examples/texts-manifest-jurisdiction.json` | The manifest generator | Every reader of the mirror |
 
@@ -110,7 +111,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 | `rank` | bare | The kind of norm: `constitution`, `treaty`, `statute`, `regulation`, `decree`, `notice`, `agreement` or `other`. |
 | `raw_sha256` | bare, or empty | The SHA-256 of the page's bytes as fetched, which is also their key in the evidence store. Required when `verification` is `fetched`. Empty when no raw copy was kept. |
 | `fetched_at` | bare, time, or empty | When the raw copy was fetched. Given exactly when `raw_sha256` is. |
-| `capture` | bare | The public web-archive capture asked for at import, as a second copy of the page. `captured`: it was made. `failed`: the request failed. `none`: none was asked for. |
+| `capture` | bare | The public web-archive capture asked for at import, as a second copy of the page. `captured`: it was made. `failed`: the request failed. `none`: none was asked for. A capture made later is a capture entry, and this field stays as it was. |
 | `capture_url` | bare, link, or empty | The link to the capture. Given exactly when `capture` is `captured`. |
 | `sha256` | bare | The SHA-256 of the text. |
 
@@ -141,20 +142,21 @@ The checks test this form and never change a text. The normaliser that produces 
 
 ## The manifest
 
-The manifest lists every snapshot file and every norm entry with their hashes, so that a reader finds a text without listing the repository, and can confirm that it read the commit its pin names. It is generated from the snapshot files and the norm entries, and the same inputs always give the same bytes, so the committed manifest is checked against a fresh build byte for byte.
+The manifest lists every snapshot file, every norm entry and every capture entry with their hashes, so that a reader finds a text without listing the repository, and can confirm that it read the commit its pin names. It is generated from the snapshot files, the norm entries and the capture entries, and the same inputs always give the same bytes, so the committed manifest is checked against a fresh build byte for byte.
 
 ```text
 manifest.json                              the licences, and each jurisdiction's part
 manifest/<folder>.json                     a jurisdiction's part: its files of entries
 manifest/<folder>/snapshots/<xx>.jsonl     snapshot entries, one per snapshot file
 manifest/<folder>/norms/<xx>.jsonl         norm entries, one per fetch of a norm
+manifest/<folder>/captures/<xx>.jsonl      capture entries, one per capture made after an import
 ```
 
-- `<xx>` is the first two hexadecimal characters of the SHA-256 of the entry's provision id, for a snapshot entry, or of its norm id, for a norm entry, as UTF-8. All the entries of one provision, or of one norm, are in one file, and a jurisdiction has at most 256 files of each kind. Spain's 12,500 or so norms come to about 50 norm entries a file, and adding a text changes a few small files that are easy to read in a diff.
+- `<xx>` is the first two hexadecimal characters of the SHA-256 of the entry's provision id, for a snapshot entry, of its norm id, for a norm entry, or of its `raw_sha256`, for a capture entry, as UTF-8. All the entries of one provision, of one norm, or of one raw copy, are in one file, and a jurisdiction has at most 256 files of each kind. Spain's 12,500 or so norms come to about 50 norm entries a file, and adding a text changes a few small files that are easy to read in a diff.
 - `manifest.json` gives the SHA-256 of each jurisdiction's part, and each part gives the SHA-256 of each of its files of entries, so the SHA-256 of `manifest.json`, which the pin records as `manifest_sha256`, covers every byte of the manifest. Each snapshot entry gives its file's `file_sha256` and `text_sha256`, so it also covers every snapshot file.
 - `manifest.json` and the parts are JSON documents: UTF-8, two-space indentation, keys in the order of their schema, characters outside ASCII as themselves, and a line feed at the end.
 - Each line of a `.jsonl` file is one entry: a JSON object with its keys sorted, no spaces, characters outside ASCII as themselves, ending in a line feed. That is `json.dumps(entry, sort_keys=True, separators=(",", ":"), ensure_ascii=False)` in Python.
-- Jurisdictions and licences are sorted by id, files of entries by path, snapshot entries by path, and norm entries by norm, then by `fetched_at`.
+- Jurisdictions and licences are sorted by id, files of entries by path, snapshot entries by path, norm entries by norm, then by `fetched_at`, and capture entries by `raw_sha256`, then by `captured_at`, then by `capture_url`.
 
 ### `texts-manifest/1`: `manifest.json`
 
@@ -173,6 +175,7 @@ manifest/<folder>/norms/<xx>.jsonl         norm entries, one per fetch of a norm
 | `folder` | Its folder, which also names this file, such as `ZZ--harbour` for `ZZ/harbour`. |
 | `snapshot_files` | The files of its snapshot entries, whose lines follow `texts-snapshot-entry/2`, sorted by path. Each has `path`, `file_sha256`, and `entries`, its number of lines. Empty when the jurisdiction has no snapshot. |
 | `norm_files` | The files of its norm entries, whose lines follow `texts-norm-entry/1`, the same way. Empty when it has no norm entry. |
+| `capture_files` | The files of its capture entries, whose lines follow `texts-capture-entry/1`, the same way. Empty when it has no capture entry. |
 
 ### `texts-snapshot-entry/2`: a line of `manifest/<folder>/snapshots/<xx>.jsonl`
 
@@ -212,6 +215,20 @@ What the publisher said about one whole norm when one raw copy of it was fetched
 | `licence` | The publisher's licence, as an id from `tools/licences.toml`. |
 | `licence_class` | The licence's class, from the same file. |
 
+### `texts-capture-entry/1`: a line of `manifest/<folder>/captures/<xx>.jsonl`
+
+A capture of a page in a public web archive, made after the import that fetched the page. The import asks for a capture when it fetches a page, and the front matter's `capture` says how that went. When the request failed, a later run asks again, and a capture it gets is recorded here, because a snapshot file never changes. Like norm entries, capture entries are only ever added, and the generator only sorts them into their files. Each names a raw copy that a snapshot or a norm entry of the same jurisdiction names, and is not made before that raw copy was fetched. No two entries share a jurisdiction, a `raw_sha256` and a `capture_url`.
+
+A reader that shows a snapshot finds its later captures by the snapshot's `raw_sha256`, in the capture file that hash gives, beside any `capture_url` in its front matter. A capture shows the page as it was when the archive made it, which can differ from the raw copy if the publisher changed the page in between. The raw copy in the evidence store is the copy the text was cut from.
+
+| Field | Meaning |
+| --- | --- |
+| `jurisdiction` | The jurisdiction. It owns the folder the entry is in. |
+| `raw_sha256` | The raw copy whose page was captured, as its snapshots and its norm entry name it. |
+| `url` | The page that was captured. It can differ from the snapshots' `url`, where a publisher serves the text the import reads at one address and the page people read at another. |
+| `capture_url` | The link to the capture. |
+| `captured_at` | When the capture was made. |
+
 ## Raw copies
 
 `raw_sha256` names the bytes of a page as fetched. They are kept in the evidence store, not in this repository, under their hash, such as `https://evidence.lefttocodify.com/sha256/<raw_sha256>`. The store's address is part of each reader's configuration, and no check in this repository depends on it.
@@ -222,13 +239,14 @@ What the publisher said about one whole norm when one raw copy of it was fetched
 
 ## Examples
 
-The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; one norm entry for the act; and the manifest files that list them.
+The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; one norm entry for the act; a capture of the French page of the act, made after its import; and the manifest files that list them.
 
-The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, and in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`).
+The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`), and a capture that failed at import and was made the next day (the French text of `wage-act/3`).
 
 ## Changes
 
 Contract 1 is the mirror's contract as a whole; each part has its own version.
 
 - `texts-snapshot/2` and `texts-snapshot-entry/2`: `status` may be `annulled`, for a provision a court has struck down. Files written under version 1 are valid under version 2.
-- `texts-manifest-jurisdiction/2`: the snapshot files it lists hold `texts-snapshot-entry/2` lines.
+- `texts-manifest-jurisdiction/2`: the snapshot files it lists hold `texts-snapshot-entry/2` lines, and `capture_files` lists the files of capture entries.
+- `texts-capture-entry/1`: new. A capture made after an import is an entry added beside the snapshot files, not a change to them.
