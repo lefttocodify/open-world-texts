@@ -299,6 +299,18 @@ class Rules(unittest.TestCase):
         self.assertEqual(cut.norm.rank, "other")
         self.assertIn("9999", cut.problems[0])
 
+    def test_the_norm_is_read_alone_as_the_cut_reads_it(self) -> None:
+        pages = [importer_fixtures.raw(norm) for norm in importer_fixtures.NORMS]
+        pages.append(page(article("1", version("20200103", p("Uno."))), fecha_vigencia="20270101"))
+        for data in pages:
+            with self.subTest(data[:200]):
+                cut = boe.cut(data, RETRIEVED)
+                self.assertEqual(boe.ADAPTER.read_norm(data, RETRIEVED), (cut.norm, ()))
+        unknown = page("", rango='<rango codigo="9999">Nueva</rango>')
+        norm, remarks = boe.read_norm(unknown, RETRIEVED)
+        self.assertEqual((norm.rank, len(remarks)), ("other", 1))
+        self.assertIn("9999", remarks[0])
+
     def test_blocks_that_are_not_provisions_are_left_out(self) -> None:
         blocks = (
             '<bloque id="pr" tipo="preambulo" titulo="[preambulo]">'
@@ -394,6 +406,12 @@ class Rules(unittest.TestCase):
         for data in cases:
             with self.subTest(data[:40]), self.assertRaises(boe.CutError):
                 boe.cut(data, RETRIEVED)
+            with self.subTest(data[:40]), self.assertRaises(boe.CutError):
+                boe.read_norm(data, RETRIEVED)
+        without_text = page("").replace(b"<texto></texto>", b"")
+        for read in (boe.cut, boe.read_norm):
+            with self.subTest(read.__name__), self.assertRaisesRegex(boe.CutError, "no <texto>"):
+                read(without_text, RETRIEVED)
 
 
 class Links(unittest.TestCase):
@@ -435,12 +453,22 @@ class Links(unittest.TestCase):
                 )
 
     def test_a_page_of_the_list(self) -> None:
+        stamps = ["20251216T110635Z", None, "20251316T110635Z", " 20200229T235959Z ", "2025"]
         items = "".join(
-            f"<item><identificador>{norm}</identificador></item>"
-            for norm in importer_fixtures.NORMS
+            f"<item><identificador>{norm}</identificador>"
+            + (f"<fecha_actualizacion>{stamp}</fecha_actualizacion>" if stamp else "")
+            + "</item>"
+            for norm, stamp in zip(importer_fixtures.NORMS, stamps, strict=True)
         )
         data = f"<response><status><code>200</code></status><data>{items}</data></response>"
-        self.assertEqual(boe.parse_list(data.encode()), list(importer_fixtures.NORMS))
+        updated = ["2025-12-16T11:06:35Z", None, None, "2020-02-29T23:59:59Z", None]
+        self.assertEqual(
+            boe.parse_list(data.encode()),
+            [
+                adapter.Listed(norm, when)
+                for norm, when in zip(importer_fixtures.NORMS, updated, strict=True)
+            ],
+        )
         with self.assertRaises(boe.CutError):
             boe.parse_list(
                 b"<response><status><code>200</code></status><data><item/></data></response>"

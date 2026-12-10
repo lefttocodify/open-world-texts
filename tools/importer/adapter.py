@@ -31,6 +31,15 @@ class Norm:
 
 
 @dataclass(frozen=True)
+class Listed:
+    """A norm on the list of a collection."""
+
+    norm: str
+    updated_at: str | None
+    """When the publisher last changed the norm, YYYY-MM-DDTHH:MM:SSZ, where the list says."""
+
+
+@dataclass(frozen=True)
 class Version:
     """One version of one provision, in the page's language."""
 
@@ -85,8 +94,20 @@ class Adapter(Protocol):
         """Return the link of one page of the list of every norm of the collection."""
         ...
 
-    def parse_list(self, data: bytes) -> list[str]:
-        """Return the norms' identifiers on one page of the list, in order."""
+    def parse_list(self, data: bytes) -> list[Listed]:
+        """Return the norms on one page of the list, in order, with when each last changed."""
+        ...
+
+    def read_norm(self, data: bytes, retrieved: str) -> tuple[Norm, tuple[str, ...]]:
+        """Read what a fetched page says about the whole norm, without cutting its text.
+
+        Args:
+            data: the page's bytes as fetched.
+            retrieved: the day the page was fetched, YYYY-MM-DD.
+
+        Returns:
+            The norm, as the cut of the same page gives it, and the remarks on it.
+        """
         ...
 
     def cut(self, data: bytes, retrieved: str) -> Cut:

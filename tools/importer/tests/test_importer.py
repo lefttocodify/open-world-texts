@@ -369,7 +369,8 @@ class ListNorms(unittest.TestCase):
             offset = int(parse_qs(urlsplit(url).query)["offset"][0])
             asked.append(offset)
             items = "".join(
-                f"<item><identificador>{norm}</identificador></item>"
+                f"<item><identificador>{norm}</identificador>"
+                "<fecha_actualizacion>20261201T101010Z</fecha_actualizacion></item>"
                 for norm in pages.get(offset, [])
             )
             body = f"<response><status><code>200</code></status><data>{items}</data></response>"
@@ -381,7 +382,10 @@ class ListNorms(unittest.TestCase):
         norms = list(importer_fixtures.NORMS)
         asked: list[int] = []
         get = self.lister({0: norms[:2], 2: norms[2:4], 4: norms[4:]}, asked)
-        self.assertEqual(importer.list_norms(self.entry, boe.ADAPTER, LIMITS, get), norms)
+        self.assertEqual(
+            importer.list_norms(self.entry, boe.ADAPTER, LIMITS, get),
+            [adapter.Listed(norm, "2026-12-01T10:10:10Z") for norm in norms],
+        )
         self.assertEqual(asked, [0, 2, 4, 5])
 
     def test_a_page_that_is_not_a_page_of_the_list_is_refused(self) -> None:
