@@ -26,10 +26,11 @@ VERSIONS = {
     "texts-norm-entry": 1,
     "texts-snapshot": 2,
     "texts-snapshot-entry": 2,
+    "texts-takedowns": 1,
 }
-DOCUMENTS = ("texts-manifest", "texts-manifest-jurisdiction")
+DOCUMENTS = ("texts-manifest", "texts-manifest-jurisdiction", "texts-takedowns")
 RENAMED = {"act": "norm", "norm": "normalisation", "sha256": "text_sha256"}
-FILE_FACTS = ("path", "jurisdiction", "licence_class", "file_sha256")
+FILE_FACTS = ("path", "jurisdiction", "licence_class", "file_sha256", "taken_down")
 
 
 def schema(name: str) -> dict[str, object]:

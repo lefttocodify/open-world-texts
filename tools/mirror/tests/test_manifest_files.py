@@ -17,6 +17,7 @@ import layout
 import licences
 import manifest_files
 import snapshots
+import takedowns
 
 FRENCH = "ZZ/example-act/1@2026-01-01.fr.md"
 SNAPSHOT_SHARD = f"manifest/ZZ/snapshots/{layout.shard('example-act/1')}.jsonl"
@@ -37,11 +38,13 @@ class ManifestTest(unittest.TestCase):
         self,
     ) -> tuple[list[snapshots.Snapshot], list[manifest_files.Entry], list[manifest_files.Entry]]:
         paths = gitrepo.files(self.root)
-        found, problems = snapshots.check_all(self.root, paths)
-        norms, more = manifest_files.read_norm_entries(self.root, paths, self.accepted)
+        listed, problems = takedowns.load(self.root, paths)
+        days = {path: takedown.date for path, takedown in listed.items()}
+        found, more = snapshots.check_all(self.root, paths, days)
+        norms, most = manifest_files.read_norm_entries(self.root, paths, self.accepted)
         fetched = manifest_files.raw_copies(found, norms)
-        captures, most = manifest_files.read_capture_entries(self.root, paths, fetched)
-        self.assertEqual(problems + more + most, [])
+        captures, rest = manifest_files.read_capture_entries(self.root, paths, fetched)
+        self.assertEqual(problems + more + most + rest, [])
         return found, norms, captures
 
     def build(self) -> dict[str, bytes]:
@@ -115,6 +118,7 @@ class Files(ManifestTest):
             "jurisdiction": "ZZ",
             "licence_class": "open",
             "file_sha256": hashlib.sha256((self.root / fixtures.PATH).read_bytes()).hexdigest(),
+            "taken_down": None,
         }
         renamed = {"act": "norm", "norm": "normalisation", "sha256": "text_sha256"}
         for name, value in fixtures.fields().items():
@@ -122,6 +126,14 @@ class Files(ManifestTest):
         self.assertEqual(entry, expected)
         self.assertEqual(entry["norm"], "ZZ-A-2026-1")
         self.assertEqual(entry["normalisation"], 1)
+
+    def test_the_entry_of_a_text_taken_down_gives_the_day(self) -> None:
+        data = fixtures.snapshot()
+        fixtures.write(self.root, fixtures.PATH, data[: len(data) - len(fixtures.TEXT)])
+        fixtures.write(self.root, "takedowns.json", fixtures.takedown_list(fixtures.PATH))
+        entry = json.loads(self.build()[SNAPSHOT_SHARD].split(b"\n")[0])
+        self.assertEqual(entry["taken_down"], "2026-12-10")
+        self.assertEqual(entry["text_sha256"], hashlib.sha256(fixtures.TEXT).hexdigest())
 
     def test_lines_are_sorted_compact_and_unescaped(self) -> None:
         lines = self.build()[SNAPSHOT_SHARD].decode("utf-8").split("\n")

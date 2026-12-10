@@ -32,7 +32,8 @@
     "capture",
     "capture_url",
     "text_sha256",
-    "file_sha256"
+    "file_sha256",
+    "taken_down"
   ],
   "properties": {
     "path": {
@@ -206,6 +207,14 @@
       "description": "The SHA-256 of the whole file, front matter and text.",
       "type": "string",
       "$ref": "#/$defs/sha256"
+    },
+    "taken_down": {
+      "description": "The day the file's text was taken down, as takedowns.json gives it, or null. When given, the file holds its front matter only, and text_sha256 is the hash of the text it held.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/date"
     }
   },
   "allOf": [

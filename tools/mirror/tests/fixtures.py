@@ -55,6 +55,12 @@ def snapshot(text: bytes = TEXT, **overrides: front_matter.Value) -> bytes:
     return b"---\n" + front_matter.render(fields(text, **overrides)) + b"---\n" + text
 
 
+def takedown_list(*paths: str, date: str = "2026-12-10") -> str:
+    """Return a takedowns.json that lists some files, in order."""
+    items = [{"path": path, "date": date, "reason": "An invented request."} for path in paths]
+    return json.dumps({"schema": "texts-takedowns/1", "takedowns": items}, indent=2) + "\n"
+
+
 def norm_entry(**overrides: object) -> dict[str, object]:
     """Return a valid norm entry, with some fields changed."""
     entry: dict[str, object] = {

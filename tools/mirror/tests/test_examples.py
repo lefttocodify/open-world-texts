@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import unittest
@@ -16,6 +17,7 @@ import layout
 
 ROOT = fixtures.ROOT
 FOLDERS = ("ZZ", "ZZ--harbour")
+TAKEDOWNS = ROOT / "takedowns.json"
 INVENTED = (
     "This text is invented for Open World Laws. It is not the law of any real place.",
     "Ce texte est invent" + chr(0xE9) + " pour Open World Laws.",
@@ -42,6 +44,11 @@ def norm_entries() -> list[dict[str, object]]:
     return entries("norms")
 
 
+def taken_down() -> list[str]:
+    listed = json.loads(TAKEDOWNS.read_text(encoding="utf-8"))["takedowns"]
+    return [str(takedown["path"]) for takedown in listed]
+
+
 class Example(unittest.TestCase):
     def setUp(self) -> None:
         self.files = snapshot_files()
@@ -59,9 +66,18 @@ class Example(unittest.TestCase):
 
     def test_every_text_says_it_is_invented(self) -> None:
         for path, data in self.files.items():
+            if path in taken_down():
+                continue
             with self.subTest(path):
                 text = front_matter.split(data).text.decode("utf-8")
                 self.assertTrue(any(sentence in text for sentence in INVENTED), text)
+
+    def test_a_text_taken_down_keeps_its_front_matter_only(self) -> None:
+        self.assertTrue(taken_down(), "a takedown")
+        for path in taken_down():
+            with self.subTest(path):
+                self.assertEqual(front_matter.split(self.files[path]).text, b"")
+                self.assertIn("invented", TAKEDOWNS.read_text(encoding="utf-8"))
 
     def test_every_publisher_and_link_is_invented(self) -> None:
         for path, fields in self.fields.items():
@@ -119,6 +135,26 @@ class Example(unittest.TestCase):
         self.assertIn(norm, norm_entries())
         capture = json.loads((examples / "texts-capture-entry.json").read_text(encoding="utf-8"))
         self.assertIn(capture, entries("captures"))
+        listed = (examples / "texts-takedowns.json").read_text(encoding="utf-8")
+        self.assertEqual(listed, TAKEDOWNS.read_text(encoding="utf-8"))
+
+    def test_the_manifest_examples_name_files_of_the_zz_example_by_their_hashes(self) -> None:
+        examples = ROOT / "schemas" / "examples"
+        part = json.loads(
+            (examples / "texts-manifest-jurisdiction.json").read_text(encoding="utf-8")
+        )
+        for kind in ("snapshot_files", "norm_files", "capture_files"):
+            for listed in part[kind]:
+                with self.subTest(listed["path"]):
+                    data = (ROOT / listed["path"]).read_bytes()
+                    self.assertEqual(listed["file_sha256"], hashlib.sha256(data).hexdigest())
+                    self.assertEqual(listed["entries"], data.count(b"\n"))
+        manifest = json.loads((examples / "texts-manifest.json").read_text(encoding="utf-8"))
+        for entry in manifest["jurisdictions"]:
+            if entry["path"] != "manifest/ZZ.json":
+                with self.subTest(entry["path"]):
+                    data = (ROOT / entry["path"]).read_bytes()
+                    self.assertEqual(entry["file_sha256"], hashlib.sha256(data).hexdigest())
 
 
 if __name__ == "__main__":
