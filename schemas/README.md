@@ -6,22 +6,23 @@ Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.jso
 
 | Contract | Schema | Example | Written by | Read by |
 | --- | --- | --- | --- | --- |
-| `texts-snapshot/1` | `texts-snapshot.schema.json` | `examples/texts-snapshot.json` | The import workflow, or a person for a manual import | The mirror's checks, which copy it into the manifest |
-| `texts-snapshot-entry/1` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
+| `texts-snapshot/2` | `texts-snapshot.schema.json` | `examples/texts-snapshot.json` | The import workflow, or a person for a manual import | The mirror's checks, which copy it into the manifest |
+| `texts-snapshot-entry/2` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
 | `texts-norm-entry/1` | `texts-norm-entry.schema.json` | `examples/texts-norm-entry.json` | The import workflow | Every reader of the mirror |
 | `texts-manifest/1` | `texts-manifest.schema.json` | `examples/texts-manifest.json` | The manifest generator | Every reader of the mirror, before anything else |
-| `texts-manifest-jurisdiction/1` | `texts-manifest-jurisdiction.schema.json` | `examples/texts-manifest-jurisdiction.json` | The manifest generator | Every reader of the mirror |
+| `texts-manifest-jurisdiction/2` | `texts-manifest-jurisdiction.schema.json` | `examples/texts-manifest-jurisdiction.json` | The manifest generator | Every reader of the mirror |
 
 ## Conventions
 
 The conventions of every Open World Laws contract hold here too.
 
 - Keys are `snake_case`. Schemas are strict: an object accepts no key that its schema does not describe, and lists the keys it requires. In this contract every key is required, and a value that can be missing is `null`.
-- A JSON document carries a top-level `schema` field that names its contract and version, such as `"texts-manifest/1"`. Lines of a `.jsonl` file do not; the document that lists the file does. Front matter does not either: a snapshot file's place in the repository says what it is.
+- A JSON document carries a top-level `schema` field that names its contract and version, such as `"texts-manifest/1"`. Lines of a `.jsonl` file do not: the version of the manifest part that lists the file says which version its lines follow. Front matter does not either: a snapshot file's place in the repository says what it is.
 - A date is `YYYY-MM-DD`. A time is RFC 3339 in UTC with `Z`, to the second: `2026-12-09T09:00:00Z`.
 - A SHA-256 is 64 lowercase hexadecimal characters, in a field whose name ends in `_sha256`.
 - `jurisdiction`, `norm`, `provision`, `version`, `language`, `raw_sha256` and `text_sha256` mean the same in every contract. Front matter keeps three names of its own: `act` is the norm, `norm` is the normalisation version, and `sha256` is the hash of the text. The manifest uses the shared names, `norm`, `normalisation` and `text_sha256`, for the same values.
-- Each schema's `$id` is `https://lefttocodify.com/schemas/<name>/1.schema.json`. It names the schema; nothing fetches it.
+- Each schema's `$id` is `https://lefttocodify.com/schemas/<name>/<version>.schema.json`. It names the schema; nothing fetches it.
+- Each part has its own version, which goes up whenever a reader has to change to read it, such as when a field or a value is added. [Changes](#changes) lists every change.
 
 ## Where files live
 
@@ -95,7 +96,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 | `authentic` | `true` or `false` | `true` when this text is legally authoritative. `false` for a version that is not, such as a consolidated text that its publisher offers for information only. |
 | `gazette` | bare, link, or empty | For a text that is not authentic: the gazette issue where the authentic text appeared. Required when `authentic` is `false` and `tier` is `official`; otherwise usually empty. |
 | `act` | quoted, or empty | The norm the provision belongs to, under the identifier its publisher gives it, such as `BOE-A-2015-11430`. Empty when the publisher gives none. |
-| `status` | bare | `in-force`, `repealed` or `not-yet-in-force`, as the publisher states it on the day the text was retrieved. |
+| `status` | bare | `in-force`, `repealed`, `annulled` (struck down by a court) or `not-yet-in-force`, as the publisher states it on the day the text was retrieved. |
 | `requested_by` | quoted, or empty | The GitHub account that asked for the import. Empty for the project's own imports. |
 | `title` | quoted, or empty | The provision's heading, as the publisher gives it. Empty when it has none. |
 | `publisher` | quoted | The publisher the text was taken from, by name. |
@@ -163,17 +164,17 @@ manifest/<folder>/norms/<xx>.jsonl         norm entries, one per fetch of a norm
 | `licences` | The licences accepted for law text, from `tools/licences.toml`, sorted by id. Each has `licence`, the id front matter uses; `name`; `url`, where its terms are published; and `licence_class`, `open` or `restricted`. |
 | `jurisdictions` | Every jurisdiction with a snapshot or a norm entry, sorted by id. Each has `jurisdiction`; `folder`; `path`, its part, `manifest/<folder>.json`; `file_sha256`, the SHA-256 of that part; `snapshots`, its number of snapshot files; and `norms`, its number of norm entries. |
 
-### `texts-manifest-jurisdiction/1`: `manifest/<folder>.json`
+### `texts-manifest-jurisdiction/2`: `manifest/<folder>.json`
 
 | Field | Meaning |
 | --- | --- |
-| `schema` | `"texts-manifest-jurisdiction/1"`. |
+| `schema` | `"texts-manifest-jurisdiction/2"`. |
 | `jurisdiction` | The jurisdiction, such as `ZZ`. |
 | `folder` | Its folder, which also names this file, such as `ZZ--harbour` for `ZZ/harbour`. |
-| `snapshot_files` | The files of its snapshot entries, sorted by path. Each has `path`, `file_sha256`, and `entries`, its number of lines. Empty when the jurisdiction has no snapshot. |
-| `norm_files` | The files of its norm entries, the same way. Empty when it has no norm entry. |
+| `snapshot_files` | The files of its snapshot entries, whose lines follow `texts-snapshot-entry/2`, sorted by path. Each has `path`, `file_sha256`, and `entries`, its number of lines. Empty when the jurisdiction has no snapshot. |
+| `norm_files` | The files of its norm entries, whose lines follow `texts-norm-entry/1`, the same way. Empty when it has no norm entry. |
 
-### `texts-snapshot-entry/1`: a line of `manifest/<folder>/snapshots/<xx>.jsonl`
+### `texts-snapshot-entry/2`: a line of `manifest/<folder>/snapshots/<xx>.jsonl`
 
 One snapshot file: every field of its front matter, with the same value, three of them under their shared names, and four facts about the file.
 
@@ -223,4 +224,11 @@ What the publisher said about one whole norm when one raw copy of it was fetched
 
 The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; one norm entry for the act; and the manifest files that list them.
 
-The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, and in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`).
+The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, and in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`).
+
+## Changes
+
+Contract 1 is the mirror's contract as a whole; each part has its own version.
+
+- `texts-snapshot/2` and `texts-snapshot-entry/2`: `status` may be `annulled`, for a provision a court has struck down. Files written under version 1 are valid under version 2.
+- `texts-manifest-jurisdiction/2`: the snapshot files it lists hold `texts-snapshot-entry/2` lines.

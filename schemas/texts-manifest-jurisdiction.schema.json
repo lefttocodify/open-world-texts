@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lefttocodify.com/schemas/texts-manifest-jurisdiction/1.schema.json",
-  "title": "texts-manifest-jurisdiction/1",
-  "description": "The manifest's part for one jurisdiction, manifest/<folder>.json: the files that hold its snapshot entries and its norm entries, each with its hash.",
+  "$id": "https://lefttocodify.com/schemas/texts-manifest-jurisdiction/2.schema.json",
+  "title": "texts-manifest-jurisdiction/2",
+  "description": "The manifest's part for one jurisdiction, manifest/<folder>.json: the files that hold its snapshot entries and its norm entries, each with its hash. Lines of those files name no version of their own: this part's version says which they follow.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,8 +14,8 @@
   ],
   "properties": {
     "schema": {
-      "description": "The contract and its version: always texts-manifest-jurisdiction/1.",
-      "const": "texts-manifest-jurisdiction/1"
+      "description": "The contract and its version: always texts-manifest-jurisdiction/2.",
+      "const": "texts-manifest-jurisdiction/2"
     },
     "jurisdiction": {
       "description": "The jurisdiction, such as ZZ.",
@@ -28,7 +28,7 @@
       "$ref": "#/$defs/folder"
     },
     "snapshot_files": {
-      "description": "The files of snapshot entries, sorted by path. Empty when the jurisdiction has no snapshot.",
+      "description": "The files of snapshot entries, whose lines follow texts-snapshot-entry/2, sorted by path. Empty when the jurisdiction has no snapshot.",
       "type": "array",
       "items": {
         "description": "One snapshot file of the manifest.",
@@ -59,7 +59,7 @@
       }
     },
     "norm_files": {
-      "description": "The files of norm entries, sorted by path. Empty when the jurisdiction has no norm entry.",
+      "description": "The files of norm entries, whose lines follow texts-norm-entry/1, sorted by path. Empty when the jurisdiction has no norm entry.",
       "type": "array",
       "items": {
         "description": "One norm file of the manifest.",

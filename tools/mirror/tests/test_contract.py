@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -18,6 +19,13 @@ import layout
 
 SCHEMAS = fixtures.ROOT / "schemas"
 NAMES = sorted(path.name.removesuffix(".schema.json") for path in SCHEMAS.glob("*.schema.json"))
+VERSIONS = {
+    "texts-manifest": 1,
+    "texts-manifest-jurisdiction": 2,
+    "texts-norm-entry": 1,
+    "texts-snapshot": 2,
+    "texts-snapshot-entry": 2,
+}
 DOCUMENTS = ("texts-manifest", "texts-manifest-jurisdiction")
 RENAMED = {"act": "norm", "norm": "normalisation", "sha256": "text_sha256"}
 FILE_FACTS = ("path", "jurisdiction", "licence_class", "file_sha256")
@@ -50,27 +58,19 @@ def objects(node: object) -> Iterator[dict[str, object]]:
 
 
 class Schemas(unittest.TestCase):
-    def test_the_contract_has_five_parts(self) -> None:
-        self.assertEqual(
-            NAMES,
-            [
-                "texts-manifest",
-                "texts-manifest-jurisdiction",
-                "texts-norm-entry",
-                "texts-snapshot",
-                "texts-snapshot-entry",
-            ],
-        )
+    def test_the_contract_has_these_parts_at_these_versions(self) -> None:
+        self.assertEqual(NAMES, sorted(VERSIONS))
 
     def test_each_schema_names_itself(self) -> None:
         for name in NAMES:
             with self.subTest(name):
                 found = schema(name)
                 self.assertEqual(found["$schema"], "https://json-schema.org/draft/2020-12/schema")
+                version = VERSIONS[name]
                 self.assertEqual(
-                    found["$id"], f"https://lefttocodify.com/schemas/{name}/1.schema.json"
+                    found["$id"], f"https://lefttocodify.com/schemas/{name}/{version}.schema.json"
                 )
-                self.assertEqual(found["title"], f"{name}/1")
+                self.assertEqual(found["title"], f"{name}/{version}")
                 self.assertTrue(found["description"])
 
     def test_the_tools_apply_every_schema_in_full(self) -> None:
@@ -93,7 +93,7 @@ class Schemas(unittest.TestCase):
             with self.subTest(name):
                 fields = properties(schema(name))
                 if name in DOCUMENTS:
-                    self.assertEqual(fields["schema"]["const"], f"{name}/1")
+                    self.assertEqual(fields["schema"]["const"], f"{name}/{VERSIONS[name]}")
                 else:
                     self.assertNotIn("schema", fields)
 
@@ -156,6 +156,13 @@ class Examples(unittest.TestCase):
         )
         self.assertEqual(entry["path"], f"ZZ/{fields['provision']}@{fields['version']}.en.md")
 
+    def test_the_manifest_example_gives_the_hash_of_the_part_example(self) -> None:
+        manifest = example("texts-manifest")
+        assert isinstance(manifest, dict)
+        part = (SCHEMAS / "examples" / "texts-manifest-jurisdiction.json").read_bytes()
+        listed = {entry["path"]: entry["file_sha256"] for entry in manifest["jurisdictions"]}
+        self.assertEqual(listed["manifest/ZZ.json"], hashlib.sha256(part).hexdigest())
+
     def test_the_examples_render_as_front_matter_that_parses_back(self) -> None:
         fields = example("texts-snapshot")
         assert isinstance(fields, dict)
@@ -178,9 +185,16 @@ class Readme(unittest.TestCase):
         readme = (SCHEMAS / "README.md").read_text(encoding="utf-8")
         for name in NAMES:
             with self.subTest(name):
-                self.assertIn(
-                    f"| `{name}/1` | `{name}.schema.json` | `examples/{name}.json` |", readme
-                )
+                part = f"`{name}/{VERSIONS[name]}`"
+                self.assertIn(f"| {part} | `{name}.schema.json` | `examples/{name}.json` |", readme)
+
+    def test_the_readme_says_what_changed_in_every_later_version(self) -> None:
+        readme = (SCHEMAS / "README.md").read_text(encoding="utf-8")
+        changes = readme.partition("\n## Changes\n")[2]
+        for name, version in VERSIONS.items():
+            for earlier in range(2, version + 1):
+                with self.subTest(name, version=earlier):
+                    self.assertIn(f"`{name}/{earlier}`", changes)
 
 
 if __name__ == "__main__":
