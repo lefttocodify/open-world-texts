@@ -94,7 +94,7 @@ A link is on the approved list when it is `https`, on the default port, with no 
 
 ```toml
 [fetch]
-max_bytes = 33554432   # the largest page kept, 32 MiB
+max_bytes = 134217728  # the largest page kept, 128 MiB
 timeout = 120          # seconds for the whole fetch, redirects included
 max_redirects = 5
 ```
