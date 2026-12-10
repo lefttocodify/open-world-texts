@@ -4,8 +4,23 @@
   "folder": "ZZ--harbour",
   "snapshot_files": [
     {
+      "path": "manifest/ZZ--harbour/snapshots/0d.jsonl",
+      "file_sha256": "b5c4ddb1af78c2d0458c11d8699ac512fad0bd99879fab92f631dd8338df5341",
+      "entries": 1
+    },
+    {
       "path": "manifest/ZZ--harbour/snapshots/4d.jsonl",
       "file_sha256": "dba2145dd204abe20ad209b946f96044231b120c5f845e79659895ad08f8546c",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ--harbour/snapshots/9e.jsonl",
+      "file_sha256": "83fd5f0e05ff8eb827b3d473722099f09550ee4986d2abee23b550edc55ea6a9",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ--harbour/snapshots/c2.jsonl",
+      "file_sha256": "43266287171fbacaf75802deedc0970f39dfa945d145f72daa199c8411750246",
       "entries": 1
     }
   ],
