@@ -1,0 +1,10 @@
+# Settings of the import, which fetches an approved page and turns it into
+# snapshot files. Secrets never go here: the workflow that runs the import
+# passes them in its environment.
+
+[evidence]
+# The Cloudflare R2 bucket that keeps a raw copy of every fetched page, under
+# the key sha256/<raw_sha256>.
+bucket = "owl-evidence"
+# The public address of those copies: this, then sha256/<raw_sha256>.
+public_url = "https://evidence.lefttocodify.com/"
