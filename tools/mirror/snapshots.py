@@ -2,15 +2,16 @@
 
 Each file must sit where its name says, carry front matter that the schema
 accepts, hold text whose hash is the one its front matter states, and keep the
-stored form of its normalisation version. Across files, no two versions of a
-provision in one language may hold the same text, and no provision id may be a
-subdivision of another in the same jurisdiction.
+stored form of its normalisation version. Across files, a version of a
+provision in one language may not hold the same text as the version before it,
+and no provision id may be a subdivision of another in the same jurisdiction.
 """
 
 from __future__ import annotations
 
 import datetime
 import hashlib
+import itertools
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -121,24 +122,26 @@ def check_file(
 
 
 def _repeated_texts(snapshots: list[Snapshot]) -> list[str]:
-    """Find versions of one provision, in one language, that hold the same text."""
-    seen: dict[tuple[str, str, str, str], str] = {}
+    """Find versions that hold the same text as the version before them.
+
+    Versions of one provision in one language are taken in the order of their
+    dates. A wording may come back after another one, as when an amendment is
+    undone; it may not follow itself, because a new version is new wording.
+    """
+    groups: defaultdict[tuple[str, str, str], list[Snapshot]] = defaultdict(list)
+    for snapshot in snapshots:
+        key = snapshot.key
+        groups[key.jurisdiction, key.provision, key.language].append(snapshot)
     problems: list[str] = []
-    for snapshot in sorted(snapshots, key=lambda s: s.path):
-        group = (
-            snapshot.key.jurisdiction,
-            snapshot.key.provision,
-            snapshot.key.language,
-            snapshot.text_sha256,
-        )
-        if group in seen:
-            problems.append(
-                f"{snapshot.path}: holds the same text as {seen[group]}; "
-                "a new version needs new wording"
-            )
-        else:
-            seen[group] = snapshot.path
-    return problems
+    for group in groups.values():
+        ordered = sorted(group, key=lambda snapshot: snapshot.key.version)
+        problems += [
+            f"{later.path}: holds the same text as {earlier.path}, the version before it; "
+            "a new version needs new wording"
+            for earlier, later in itertools.pairwise(ordered)
+            if later.fields["sha256"] == earlier.fields["sha256"]
+        ]
+    return sorted(problems)
 
 
 def _nested(snapshots: list[Snapshot]) -> list[str]:
