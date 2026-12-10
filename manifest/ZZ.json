@@ -140,5 +140,12 @@
       "file_sha256": "bfd947b1c52ab0933bf964951e88bbc70eeb06feb1b2aac932f90db10d110c2e",
       "entries": 1
     }
+  ],
+  "capture_files": [
+    {
+      "path": "manifest/ZZ/captures/03.jsonl",
+      "file_sha256": "99b3a23c256116310e852d814edb3d70220c03f282736d18bc6bf8ad5205f887",
+      "entries": 1
+    }
   ]
 }

@@ -1,16 +1,16 @@
-"""Build the text mirror's manifest from its snapshot files and its norm entries.
+"""Build the text mirror's manifest from its snapshot files and its entries.
 
 The manifest is manifest.json, which lists every jurisdiction's part with its
 hash, and under manifest/ one part per jurisdiction and the files of entries
 the parts list. Snapshot entries are generated from the front matter of the
-snapshot files. Norm entries have no file of their own: the import adds them
-to the norm files, and this module keeps those files in their one standard
-form. The same inputs always give the same bytes.
+snapshot files. Norm entries and capture entries have no file of their own:
+the import adds them to the norm files and the capture files, and this module
+keeps those files in their one standard form. The same inputs always give the
+same bytes.
 """
 
 from __future__ import annotations
 
-import datetime
 import hashlib
 import json
 import re
@@ -27,10 +27,15 @@ MANIFEST_SCHEMA = "schemas/texts-manifest.schema.json"
 PART_SCHEMA = "schemas/texts-manifest-jurisdiction.schema.json"
 SNAPSHOT_ENTRY_SCHEMA = "schemas/texts-snapshot-entry.schema.json"
 NORM_ENTRY_SCHEMA = "schemas/texts-norm-entry.schema.json"
-GENERATED_RE = re.compile(r"manifest/[^/]+\.json|manifest/[^/]+/(?:snapshots|norms)/[^/]+\.jsonl")
+CAPTURE_ENTRY_SCHEMA = "schemas/texts-capture-entry.schema.json"
+GENERATED_RE = re.compile(
+    r"manifest/[^/]+\.json|manifest/[^/]+/(?:snapshots|norms|captures)/[^/]+\.jsonl"
+)
 NORM_DATES = ("dated", "published", "in_force_from", "ended", "updated")
 
 type Entry = dict[str, object]
+# When each raw copy was first fetched, by jurisdiction and raw_sha256.
+type RawCopies = dict[tuple[str, str], str]
 
 
 def line(entry: Entry) -> str:
@@ -76,9 +81,7 @@ def _norm_problems(entry: Entry, folder: str, accepted: dict[str, licences.Licen
         value = entry[name]
         if isinstance(value, str) and not layout.is_date(value):
             problems.append(f"{name} '{value}' is not a real date")
-    try:
-        datetime.datetime.strptime(str(entry["fetched_at"]), "%Y-%m-%dT%H:%M:%SZ")
-    except ValueError:
+    if not layout.is_time(str(entry["fetched_at"])):
         problems.append(f"fetched_at '{entry['fetched_at']}' is not a real time")
     licence = accepted.get(str(entry["licence"]))
     if licence is None:
@@ -91,21 +94,41 @@ def _norm_problems(entry: Entry, folder: str, accepted: dict[str, licences.Licen
     return problems
 
 
-def read_norm_entries(
-    root: Path, paths: Iterable[str], accepted: dict[str, licences.Licence]
-) -> tuple[list[Entry], list[str]]:
-    """Read and check every norm entry in the norm files.
+def _capture_problems(entry: Entry, folder: str, fetched: RawCopies) -> list[str]:
+    """Check what the capture entry schema cannot."""
+    problems: list[str] = []
+    jurisdiction, raw_sha256 = str(entry["jurisdiction"]), str(entry["raw_sha256"])
+    captured_at = str(entry["captured_at"])
+    if jurisdiction != layout.jurisdiction_of(folder):
+        problems.append(f"jurisdiction '{jurisdiction}' does not own folder {folder}")
+    if not layout.is_time(captured_at):
+        problems.append(f"captured_at '{captured_at}' is not a real time")
+    first = fetched.get((jurisdiction, raw_sha256))
+    if first is None:
+        problems.append(
+            f"raw_sha256 {raw_sha256} is the raw copy of no snapshot or norm entry "
+            f"of {jurisdiction}"
+        )
+    elif captured_at < first:
+        problems.append(f"captured_at {captured_at} is before the raw copy was fetched, {first}")
+    return problems
+
+
+def _read_entries(
+    root: Path, paths: Iterable[str], pattern: re.Pattern[str], schema: str
+) -> tuple[list[tuple[str, str, Entry]], list[str]]:
+    """Read every line of the entry files that a pattern matches, against their schema.
 
     Returns:
-        The entries that passed, and the problems found, each naming its file
-        and line.
+        Each entry the schema accepts, with where it is, as <path>:<line>, and
+        the folder its file belongs to; and the problems found, each naming its
+        file and line.
     """
-    validator = json_schema.Validator(json_schema.load(root / NORM_ENTRY_SCHEMA))
-    entries: list[Entry] = []
+    validator = json_schema.Validator(json_schema.load(root / schema))
+    read: list[tuple[str, str, Entry]] = []
     problems: list[str] = []
-    seen: dict[tuple[object, ...], str] = {}
     for path in sorted(paths):
-        match = layout.NORM_FILE_RE.fullmatch(path)
+        match = pattern.fullmatch(path)
         if match is None:
             continue
         folder = match["folder"]
@@ -128,17 +151,80 @@ def read_norm_entries(
                 problems.append(f"{where}: not a JSON object on one line ({error})")
                 continue
             found = validator.errors(entry)
-            if not found and isinstance(entry, dict):
-                found = _norm_problems(entry, folder, accepted)
             if found or not isinstance(entry, dict):
                 problems += [f"{where}: {problem}" for problem in found]
                 continue
-            key = (entry["jurisdiction"], entry["norm"], entry["fetched_at"])
-            if key in seen:
-                problems.append(f"{where}: the same norm and fetch time as {seen[key]}")
-                continue
-            seen[key] = where
-            entries.append(entry)
+            read.append((where, folder, entry))
+    return read, problems
+
+
+def read_norm_entries(
+    root: Path, paths: Iterable[str], accepted: dict[str, licences.Licence]
+) -> tuple[list[Entry], list[str]]:
+    """Read and check every norm entry in the norm files.
+
+    Returns:
+        The entries that passed, and the problems found, each naming its file
+        and line.
+    """
+    read, problems = _read_entries(root, paths, layout.NORM_FILE_RE, NORM_ENTRY_SCHEMA)
+    entries: list[Entry] = []
+    seen: dict[tuple[object, ...], str] = {}
+    for where, folder, entry in read:
+        found = _norm_problems(entry, folder, accepted)
+        key = (entry["jurisdiction"], entry["norm"], entry["fetched_at"])
+        if not found and key in seen:
+            found = [f"the same norm and fetch time as {seen[key]}"]
+        if found:
+            problems += [f"{where}: {problem}" for problem in found]
+            continue
+        seen[key] = where
+        entries.append(entry)
+    return entries, problems
+
+
+def raw_copies(snapshots: Iterable[Snapshot], norms: Iterable[Entry]) -> RawCopies:
+    """Return when each raw copy that a snapshot or a norm entry names was first fetched."""
+    named: list[tuple[object, object, object]] = [
+        (snapshot.key.jurisdiction, snapshot.fields["raw_sha256"], snapshot.fields["fetched_at"])
+        for snapshot in snapshots
+    ]
+    named += [(entry["jurisdiction"], entry["raw_sha256"], entry["fetched_at"]) for entry in norms]
+    fetched: RawCopies = {}
+    for jurisdiction, raw_sha256, fetched_at in named:
+        if isinstance(raw_sha256, str) and isinstance(fetched_at, str):
+            key = (str(jurisdiction), raw_sha256)
+            fetched[key] = min(fetched.get(key, fetched_at), fetched_at)
+    return fetched
+
+
+def read_capture_entries(
+    root: Path, paths: Iterable[str], fetched: RawCopies
+) -> tuple[list[Entry], list[str]]:
+    """Read and check every capture entry in the capture files.
+
+    Args:
+        root: the repository.
+        paths: the repository's files.
+        fetched: the raw copies that snapshots and norm entries name, from raw_copies.
+
+    Returns:
+        The entries that passed, and the problems found, each naming its file
+        and line.
+    """
+    read, problems = _read_entries(root, paths, layout.CAPTURE_FILE_RE, CAPTURE_ENTRY_SCHEMA)
+    entries: list[Entry] = []
+    seen: dict[tuple[object, ...], str] = {}
+    for where, folder, entry in read:
+        found = _capture_problems(entry, folder, fetched)
+        key = (entry["jurisdiction"], entry["raw_sha256"], entry["capture_url"])
+        if not found and key in seen:
+            found = [f"the same raw copy and capture as {seen[key]}"]
+        if found:
+            problems += [f"{where}: {problem}" for problem in found]
+            continue
+        seen[key] = where
+        entries.append(entry)
     return entries, problems
 
 
@@ -170,18 +256,24 @@ def _listing(files: dict[str, bytes]) -> list[Entry]:
 
 
 def build(
-    snapshots: list[Snapshot], norms: list[Entry], accepted: dict[str, licences.Licence]
+    snapshots: list[Snapshot],
+    norms: list[Entry],
+    captures: list[Entry],
+    accepted: dict[str, licences.Licence],
 ) -> dict[str, bytes]:
-    """Return every manifest file, by path, as the snapshots and norm entries give it."""
+    """Return every manifest file, by path, as the snapshots and the entries give it."""
     snapshot_entries: defaultdict[str, list[Entry]] = defaultdict(list)
     for snapshot in snapshots:
         snapshot_entries[snapshot.key.jurisdiction].append(snapshot_entry(snapshot, accepted))
     norm_entries: defaultdict[str, list[Entry]] = defaultdict(list)
     for entry in norms:
         norm_entries[str(entry["jurisdiction"])].append(entry)
+    capture_entries: defaultdict[str, list[Entry]] = defaultdict(list)
+    for entry in captures:
+        capture_entries[str(entry["jurisdiction"])].append(entry)
     files: dict[str, bytes] = {}
     parts: list[Entry] = []
-    for jurisdiction in sorted(set(snapshot_entries) | set(norm_entries)):
+    for jurisdiction in sorted(set(snapshot_entries) | set(norm_entries) | set(capture_entries)):
         folder = layout.folder_of(jurisdiction)
         snapshot_files = _entry_files(
             folder, "snapshots", snapshot_entries[jurisdiction], "provision", ("path",)
@@ -189,7 +281,14 @@ def build(
         norm_files = _entry_files(
             folder, "norms", norm_entries[jurisdiction], "norm", ("norm", "fetched_at")
         )
-        files |= snapshot_files | norm_files
+        capture_files = _entry_files(
+            folder,
+            "captures",
+            capture_entries[jurisdiction],
+            "raw_sha256",
+            ("raw_sha256", "captured_at", "capture_url"),
+        )
+        files |= snapshot_files | norm_files | capture_files
         part = document(
             {
                 "schema": "texts-manifest-jurisdiction/2",
@@ -197,6 +296,7 @@ def build(
                 "folder": folder,
                 "snapshot_files": _listing(snapshot_files),
                 "norm_files": _listing(norm_files),
+                "capture_files": _listing(capture_files),
             }
         )
         path = f"manifest/{folder}.json"
