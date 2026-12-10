@@ -8,7 +8,7 @@ Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.jso
 | --- | --- | --- | --- | --- |
 | `texts-snapshot/2` | `texts-snapshot.schema.json` | `examples/texts-snapshot.json` | The import workflow, or a person for a manual import | The mirror's checks, which copy it into the manifest |
 | `texts-snapshot-entry/2` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
-| `texts-norm-entry/1` | `texts-norm-entry.schema.json` | `examples/texts-norm-entry.json` | The import workflow | Every reader of the mirror |
+| `texts-norm-entry/1` | `texts-norm-entry.schema.json` | `examples/texts-norm-entry.json` | The import workflow, and the collection workflow, which records a norm without its texts | Every reader of the mirror |
 | `texts-capture-entry/1` | `texts-capture-entry.schema.json` | `examples/texts-capture-entry.json` | The import tools, when a capture succeeds after the import | Every reader that links a text's web-archive capture |
 | `texts-takedowns/1` | `texts-takedowns.schema.json` | `examples/texts-takedowns.json` | A maintainer, by hand, in the commit that takes a text down | The mirror's checks; other readers see each takedown in the snapshot entry's `taken_down` |
 | `texts-manifest/1` | `texts-manifest.schema.json` | `examples/texts-manifest.json` | The manifest generator | Every reader of the mirror, before anything else |
@@ -230,6 +230,8 @@ One snapshot file: every field of its front matter, with the same value, three o
 
 What the publisher said about one whole norm when one raw copy of it was fetched. Norm entries are the one part of the manifest that no other file produces: the import workflow adds them, and the generator only sorts them into their files. Like snapshot files, they are only ever added. A norm gains an entry when its raw copy changes, and the entry with the latest `fetched_at` is the current one. No two entries share a jurisdiction, a norm and a `fetched_at`.
 
+A norm entry can stand without snapshot files. The collection records a norm without cutting its text: it fetches the page, keeps the raw copy in the evidence store and adds the norm entry. So a reader such as the corpus audit finds the raw copy of every norm of a collection through its norm entries, while the mirror holds texts only for the norms someone asked for. The snapshot entries alone say which texts the mirror holds: a norm has texts when snapshot entries of its jurisdiction give it as `norm`, each cut from the raw copy its `raw_sha256` names. A norm cut later from the raw copy of its current entry gains snapshot files and no norm entry, so a norm entry never says whether its raw copy was cut. When no snapshot entry names the raw copy of a norm's current entry, the mirror may lack versions that raw copy holds: either it was not cut, or its cut found no version that the mirror did not hold.
+
 | Field | Meaning |
 | --- | --- |
 | `jurisdiction` | The jurisdiction whose collection the norm belongs to. It owns the folder the entry is in. |
@@ -317,3 +319,4 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 - `texts-capture-entry/1`: new. A capture made after an import is an entry added beside the snapshot files, not a change to them.
 - `texts-takedowns/1`: new. The list of takedowns, which the append-only check reads.
 - [Provision ids from Spain's gazette](#provision-ids-from-spains-gazette): new, with its test vectors. It changes no part: it says how the import forms ids that the parts already hold.
+- `texts-norm-entry/1` now says that a norm entry can stand without snapshot files, for a norm recorded without its texts, and how a reader tells which texts the mirror holds. It changes no part: no norm entry promised texts, and the snapshot entries already say which texts the mirror holds and from which raw copy.

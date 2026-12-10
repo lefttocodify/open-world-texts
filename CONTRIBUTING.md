@@ -7,7 +7,7 @@ The text mirror takes two kinds of pull request: text, and maintenance.
 A text pull request adds law text and nothing else:
 
 - new snapshot files in the jurisdiction's folder, each holding the publisher's wording in the stored form that [schemas/README.md](schemas/README.md) describes;
-- new norm entries for the norms those snapshots belong to;
+- new norm entries, for the norms those snapshots belong to, or for norms the collection records without their texts;
 - new capture entries, for web-archive captures made after the import of a page;
 - the manifest, written by `python tools/mirror manifest` in the same commit.
 
