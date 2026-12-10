@@ -4,6 +4,31 @@
   "folder": "ZZ",
   "snapshot_files": [
     {
+      "path": "manifest/ZZ/snapshots/17.jsonl",
+      "file_sha256": "cb9363baccee02dc74a0748800d9c2a08a51b508c266c923725876985abba3e0",
+      "entries": 2
+    },
+    {
+      "path": "manifest/ZZ/snapshots/1b.jsonl",
+      "file_sha256": "9f913ee3c9df179d79504409c24c3580b4f9fcf0855edfcb6857a4fe12a23315",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ/snapshots/2b.jsonl",
+      "file_sha256": "f701bc0ed8d35320fd9e3de07f8ec762471a84211bb1521f9e3beead9d9df6b5",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ/snapshots/7a.jsonl",
+      "file_sha256": "3f2a8be252113561f162b02974e3ca7a24699e1c34ef58722e0d361a54531bcb",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ/snapshots/82.jsonl",
+      "file_sha256": "fa34b7bbd950ec6a932dbe8b8e2104e60c362b565320400dca5167d171fa77c9",
+      "entries": 1
+    },
+    {
       "path": "manifest/ZZ/snapshots/91.jsonl",
       "file_sha256": "14b0d64fd7eb4f5b3945408ece89dc0e9e5b6ddc4871fe54eedd37b3082724f0",
       "entries": 1
@@ -12,9 +37,29 @@
       "path": "manifest/ZZ/snapshots/9e.jsonl",
       "file_sha256": "b0e3efd9cce83fc2fef0fef926f965d0899e1e613be42760cbcf61889d33ca82",
       "entries": 4
+    },
+    {
+      "path": "manifest/ZZ/snapshots/c4.jsonl",
+      "file_sha256": "a8987b05ace6ae0e751475d3b8d032ec75da4cb4bbb8e5d4300b146285c2fb1f",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ/snapshots/cb.jsonl",
+      "file_sha256": "952e9f4ecd104e207acaf94363c4c0110c2fc233249fc1847cf289e8f075e6e4",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ/snapshots/e1.jsonl",
+      "file_sha256": "1cc858f51f296fccb82ade88dba44760178caa376d262376c4c3bab1479bfa38",
+      "entries": 1
     }
   ],
   "norm_files": [
+    {
+      "path": "manifest/ZZ/norms/3a.jsonl",
+      "file_sha256": "91949f33eb1eae436a5bd4b11e35fe579dfb1144265a5eaf0474248561626e88",
+      "entries": 1
+    },
     {
       "path": "manifest/ZZ/norms/3d.jsonl",
       "file_sha256": "79b1bb5c41cd5af2717a4b9128d5ccd16c4210eab0bc7687f471310d2185889e",
