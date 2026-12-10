@@ -500,6 +500,28 @@ def recapture(
     return entry
 
 
+def fetching_steps(keep: store.Store, mirror: Path, *, capture_pages: bool) -> Steps:
+    """Build the steps of an import that fetches: within the limits, with a capture if asked.
+
+    Raises:
+        fetch.FetchError, capture.CaptureError: the settings are wrong.
+    """
+    limits = fetch.load_limits(mirror)
+
+    def fetched(source: Source, chosen: adapter.Adapter) -> fetch.Page:
+        return fetch.fetch(source.url, source.domains, limits, chosen.accept)
+
+    asked = None
+    if capture_pages:
+        settings = capture.load_settings(mirror)
+
+        def asked_for(url: str) -> str | None:
+            return capture.request_capture(url, settings)
+
+        asked = asked_for
+    return Steps(keep, fetched, asked, mirror_checks)
+
+
 def _steps(arguments: argparse.Namespace, mirror: Path) -> Steps:
     """Build the steps a command line asks for."""
     keep = evidence.open_store(arguments.store, mirror, os.environ)
@@ -517,20 +539,7 @@ def _steps(arguments: argparse.Namespace, mirror: Path) -> Steps:
             return fetch.Page(source.url, data, None, fetched_at)
 
         return Steps(keep, saved, None, mirror_checks)
-    limits = fetch.load_limits(mirror)
-
-    def fetched(source: Source, chosen: adapter.Adapter) -> fetch.Page:
-        return fetch.fetch(source.url, source.domains, limits, chosen.accept)
-
-    asked = None
-    if arguments.capture:
-        settings = capture.load_settings(mirror)
-
-        def asked_for(url: str) -> str | None:
-            return capture.request_capture(url, settings)
-
-        asked = asked_for
-    return Steps(keep, fetched, asked, mirror_checks)
+    return fetching_steps(keep, mirror, capture_pages=arguments.capture)
 
 
 def main(argv: list[str] | None = None) -> int:

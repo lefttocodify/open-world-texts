@@ -1,0 +1,436 @@
+"""Tests for the import workflow's two steps: prepare a result, and publish it."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from collections.abc import Mapping
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mirror"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lint"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "store"))
+
+import adapter
+import commit_msg
+import fetch
+import front_matter
+import gitrepo
+import importer
+import importer_fixtures
+import job
+import store
+from importer_fixtures import API, LIMITS, Response, Site
+
+NORM = "BOE-A-2018-16672"
+URL = f"{API}/id/{NORM}"
+LINK = f"https://www.boe.es/buscar/act.php?id={NORM}"
+ARTICLE = f"ES/{NORM.lower()}/articulo-unico@2018-12-07.es.md"
+FINAL = f"ES/{NORM.lower()}/disposicion-final-unica@2018-12-07.es.md"
+BRANCH = f"import/ES/{NORM}-a0273bfbd469"
+SECRETS = {
+    "CLOUDFLARE_ACCOUNT_ID": "0" * 32,
+    "R2_ACCESS_KEY_ID": "key",
+    "R2_SECRET_ACCESS_KEY": "secret",
+    job.APP_CONFIGURED: "true",
+}
+FORM = (
+    "### Jurisdiction\n\nES\n\n### Official link\n\n" + LINK + "\n\n"
+    "### Which provisions\n\nThe whole act, in Spanish.\n\n### Why\n\nA cell quotes it.\n\n"
+    "### Before you ask\n\n- [X] I looked for these provisions in the manifest.\n"
+)
+ISSUE = {
+    "label": {"name": "source accepted"},
+    "issue": {
+        "number": 12,
+        "body": FORM,
+        "user": {"login": "octo-cat"},
+        "labels": [{"name": "source request"}, {"name": "source accepted"}],
+    },
+}
+
+
+def dispatch(target: str = NORM, **inputs: object) -> dict[str, object]:
+    return {"inputs": {"jurisdiction": "ES", "target": target, "requested_by": "", **inputs}}
+
+
+def git_mirror(folder: Path) -> Path:
+    """Make a mirror that is a git checkout with everything committed."""
+    mirror = importer_fixtures.mirror(folder)
+    gitrepo.run(mirror, "init", "-q", "-b", "main")
+    commit(mirror)
+    return mirror
+
+
+def commit(mirror: Path) -> None:
+    gitrepo.run(mirror, "add", "-A")
+    gitrepo.run(
+        mirror,
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-q",
+        "--allow-empty",
+        "-m",
+        "test: a commit",
+    )
+
+
+class ReadRequest(unittest.TestCase):
+    def test_a_run_started_by_hand_takes_the_inputs(self) -> None:
+        cases = {
+            "false": False,
+            "true": True,
+            False: False,
+            True: True,
+        }
+        for given, wanted in cases.items():
+            with self.subTest(given):
+                ask = job.read_request("workflow_dispatch", dispatch(LINK, capture=given))
+                self.assertEqual(ask, job.Ask("ES", LINK, None, wanted, None))
+        ask = job.read_request("workflow_dispatch", dispatch(requested_by=" octo-cat "))
+        self.assertEqual(ask, job.Ask("ES", NORM, "octo-cat", True, None))
+
+    def test_an_accepted_source_request_takes_the_issue_form(self) -> None:
+        for body in (FORM, FORM.replace("\n", "\r\n")):
+            with self.subTest(body[:20]):
+                event = json.loads(json.dumps(ISSUE))
+                event["issue"]["body"] = body
+                ask = job.read_request("issues", event)
+                self.assertEqual(ask, job.Ask("ES", LINK, "octo-cat", True, 12))
+
+    def test_a_field_of_the_form_left_empty_is_none(self) -> None:
+        body = "### Jurisdiction\n\nES\n\n### Official link\n\n_No response_\n"
+        self.assertEqual(job.form_field(body, "Jurisdiction"), "ES")
+        self.assertIsNone(job.form_field(body, "Official link"))
+        self.assertIsNone(job.form_field(body, "Why"))
+
+    def test_another_label_another_issue_or_another_event_is_refused(self) -> None:
+        other_label = {**ISSUE, "label": {"name": "bug"}}
+        not_a_request = json.loads(json.dumps(ISSUE))
+        not_a_request["issue"]["labels"] = [{"name": "source accepted"}]
+        no_labels = json.loads(json.dumps(ISSUE))
+        no_labels["issue"]["labels"] = None
+        for name, event in (
+            ("issues", other_label),
+            ("issues", not_a_request),
+            ("issues", no_labels),
+            ("issues", {"label": {"name": "source accepted"}}),
+            ("push", dispatch()),
+            ("pull_request_target", dispatch()),
+        ):
+            with self.subTest(name), self.assertRaises(job.JobError):
+                job.read_request(name, event)
+
+    def test_a_request_without_a_link_or_with_more_than_one_is_refused(self) -> None:
+        for target in ("", "  ", f"{LINK} {LINK}", f"{LINK}\n{LINK}", "x" * 2001):
+            with self.subTest(target[:30]), self.assertRaises(job.JobError):
+                job.read_request("workflow_dispatch", dispatch(target))
+        empty = json.loads(json.dumps(ISSUE))
+        empty["issue"]["body"] = FORM.replace(LINK, "_No response_")
+        with self.assertRaises(job.JobError):
+            job.read_request("issues", empty)
+
+
+class Run(unittest.TestCase):
+    """A run's folder: a registry, a mirror that is a git checkout, a fake site."""
+
+    def setUp(self) -> None:
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.laws = importer_fixtures.laws(self.folder / "laws")
+        self.mirror = git_mirror(self.folder / "mirror")
+        self.site = Site({URL: Response(body=importer_fixtures.raw(NORM))})
+        self.made: list[tuple[str, bool]] = []
+        self.result = self.folder / "temp" / "result"
+        self.output = self.folder / "output"
+        self.summary = self.folder / "summary"
+
+    def make_steps(self, spec: str, capture_pages: bool) -> importer.Steps:
+        self.made.append((spec, capture_pages))
+
+        def page(source: importer.Source, chosen: adapter.Adapter) -> fetch.Page:
+            found = fetch.fetch(source.url, source.domains, LIMITS, chosen.accept, self.site.open)
+            return fetch.Page(found.url, found.data, None, importer_fixtures.FETCHED_AT)
+
+        def made(url: str) -> str:
+            return f"https://web.archive.org/web/20261210084420/{url}"
+
+        keep = store.LocalStore(self.folder / "evidence")
+        return importer.Steps(keep, page, made if capture_pages else None, importer_fixtures.check)
+
+    def environ(
+        self, event: Mapping[str, object], name: str = "workflow_dispatch"
+    ) -> dict[str, str]:
+        path = self.folder / f"event-{len(self.made)}.json"
+        path.write_text(json.dumps(event), encoding="utf-8")
+        return {
+            "GITHUB_EVENT_NAME": name,
+            "GITHUB_EVENT_PATH": str(path),
+            "GITHUB_OUTPUT": str(self.output),
+            "GITHUB_STEP_SUMMARY": str(self.summary),
+            "GITHUB_REPOSITORY": "lefttocodify/open-world-texts",
+            "GITHUB_RUN_ID": "77",
+        }
+
+    def prepare(self, environ: Mapping[str, str], result: Path | None = None) -> int:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return job.prepare(
+                self.mirror, self.laws, result or self.result, environ, self.make_steps
+            )
+
+    def result_files(self, result: Path | None = None) -> list[str]:
+        return importer_fixtures.files((result or self.result) / job.FILES)
+
+
+class Prepare(Run):
+    def test_without_the_secrets_a_run_is_a_dry_run(self) -> None:
+        self.assertEqual(self.prepare(self.environ(dispatch())), 0)
+        evidence = self.folder / "temp" / "evidence"
+        self.assertEqual(self.made, [(f"local:{evidence}", False)])
+        self.assertEqual(self.result_files(), [ARTICLE, FINAL, importer.norm_file("ES", NORM)])
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "changed=true\npublish=false\n")
+        summary = self.summary.read_text(encoding="utf-8")
+        self.assertIn("A dry run: 3 files changed", summary)
+        self.assertIn("CLOUDFLARE_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY", summary)
+        self.assertIn("IMPORT_APP_CLIENT_ID, IMPORT_APP_PRIVATE_KEY", summary)
+        details = json.loads((self.result / job.REQUEST).read_text(encoding="utf-8"))
+        self.assertEqual(details["branch"], BRANCH)
+        self.assertEqual(details["title"], f"feat(ES): import {NORM}, as updated on 2025-12-20")
+        body = (self.result / job.BODY).read_text(encoding="utf-8")
+        self.assertIn("Started by hand. The run: ", body)
+        self.assertIn("/lefttocodify/open-world-texts/actions/runs/77", body)
+        self.assertIn("  2 provisions, 2 versions: 2 files written", body)
+
+    def test_the_commit_message_passes_the_commits_check(self) -> None:
+        self.prepare(self.environ(ISSUE, "issues"))
+        message = (self.result / job.MESSAGE).read_text(encoding="utf-8")
+        signed = f"{message}\nSigned-off-by: a[bot] <1+a[bot]@users.noreply.github.com>\n"
+        self.assertEqual(commit_msg.check_message(signed), [])
+        self.assertIn(f"\n{URL}\n", message)
+        self.assertIn("2 new snapshot files and a new norm entry", message)
+        self.assertTrue(message.endswith("\n\nRequested in #12.\n"))
+
+    def test_an_accepted_source_request_records_who_asked(self) -> None:
+        self.assertEqual(self.prepare(self.environ(ISSUE, "issues")), 0)
+        data = (self.result / job.FILES / ARTICLE).read_bytes()
+        fields, _ = front_matter.parse(front_matter.split(data).front_matter)
+        self.assertEqual(fields["requested_by"], "octo-cat")
+        self.assertIn("Requested in #12.", (self.result / job.BODY).read_text(encoding="utf-8"))
+
+    def test_with_the_secrets_the_copy_goes_to_r2_and_the_pull_request_is_opened(self) -> None:
+        self.assertEqual(self.prepare({**self.environ(dispatch()), **SECRETS}), 0)
+        self.assertEqual(self.made, [("r2", True)])
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "changed=true\npublish=true\n")
+        data = (self.result / job.FILES / ARTICLE).read_bytes()
+        fields, _ = front_matter.parse(front_matter.split(data).front_matter)
+        self.assertEqual(fields["capture"], "captured")
+        unasked = self.folder / "unasked"
+        environ = {**self.environ(dispatch(capture="false")), **SECRETS}
+        gitrepo.run(self.mirror, "clean", "-q", "-f", "-d")
+        gitrepo.run(self.mirror, "checkout", "-q", "--", ".")
+        self.assertEqual(self.prepare(environ, unasked), 0)
+        self.assertEqual(self.made[-1], ("r2", False))
+
+    def test_a_norm_the_mirror_holds_already_opens_nothing(self) -> None:
+        self.prepare(self.environ(dispatch()))
+        commit(self.mirror)
+        again = self.folder / "again"
+        self.output.unlink()
+        self.assertEqual(self.prepare({**self.environ(dispatch()), **SECRETS}, again), 0)
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "changed=false\npublish=false\n")
+        self.assertEqual(self.result_files(again), [])
+        self.assertFalse((again / job.REQUEST).exists())
+        self.assertIn("holds all of it already", self.summary.read_text(encoding="utf-8"))
+
+    def test_a_checkout_with_changes_or_a_used_result_folder_is_refused(self) -> None:
+        (self.mirror / "stray.txt").write_text("stray\n", encoding="utf-8")
+        with self.assertRaisesRegex(job.JobError, "has changes before the import"):
+            self.prepare(self.environ(dispatch()))
+        (self.mirror / "stray.txt").unlink()
+        self.result.mkdir(parents=True)
+        (self.result / "old").write_text("old\n", encoding="utf-8")
+        with self.assertRaisesRegex(job.JobError, "is not empty"):
+            self.prepare(self.environ(dispatch()))
+        self.assertEqual(self.site.requests, [])
+        self.assertEqual(self.made, [])
+
+    def test_a_refused_import_fails_the_run_and_says_why(self) -> None:
+        off_list = dispatch(f"https://copies.example/{NORM}")
+        kept = {name: os.environ[name] for name in ("PATH", "HOME") if name in os.environ}
+        environ = {**self.environ(off_list), **kept}
+        err = io.StringIO()
+        with (
+            mock.patch.dict(os.environ, environ, clear=True),
+            contextlib.redirect_stderr(err),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            arguments = ["--laws", str(self.laws), "--result", str(self.result)]
+            status = job.main(["prepare", *arguments, "--mirror", str(self.mirror)])
+        self.assertEqual(status, 1)
+        self.assertIn("refused: https://copies.example/", err.getvalue())
+        self.assertIn("Refused: ", self.summary.read_text(encoding="utf-8"))
+        self.assertEqual(job.changed_files(self.mirror), [])
+
+
+class FakeApi:
+    """The GitHub API: an answer for each method and path, and a log of every call."""
+
+    def __init__(self, answers: Mapping[tuple[str, str], tuple[int, object]]) -> None:
+        self.answers = dict(answers)
+        self.calls: list[tuple[str, str, Mapping[str, object] | None]] = []
+
+    def __call__(
+        self, method: str, path: str, body: Mapping[str, object] | None
+    ) -> tuple[int, object]:
+        self.calls.append((method, path, body))
+        return self.answers.get((method, path), (404, {"message": "Not Found"}))
+
+
+REPO = "/repos/lefttocodify/open-world-texts"
+BASE = "b" * 40
+ANSWERS: dict[tuple[str, str], tuple[int, object]] = {
+    ("GET", "/users/import-app%5Bbot%5D"): (200, {"id": 1234, "login": "import-app[bot]"}),
+    ("GET", f"{REPO}/git/commits/{BASE}"): (200, {"sha": BASE, "tree": {"sha": "t0"}}),
+    ("POST", f"{REPO}/git/trees"): (201, {"sha": "t1"}),
+    ("POST", f"{REPO}/git/commits"): (201, {"sha": "c1"}),
+    ("POST", f"{REPO}/git/refs"): (201, {"ref": f"refs/heads/{BRANCH}"}),
+    ("POST", f"{REPO}/pulls"): (201, {"number": 8, "html_url": "https://github.com/x/pull/8"}),
+    ("POST", f"{REPO}/issues/8/labels"): (200, [{"name": "kind: text"}]),
+}
+
+
+class Publish(Run):
+    def setUp(self) -> None:
+        super().setUp()
+        self.prepare(self.environ(ISSUE, "issues"))
+        self.fresh = importer_fixtures.mirror(self.folder / "fresh")
+        self.publish_environ = {
+            "GITHUB_REPOSITORY": "lefttocodify/open-world-texts",
+            "GITHUB_SHA": BASE,
+            "APP_SLUG": "import-app",
+            "GITHUB_STEP_SUMMARY": str(self.summary),
+        }
+
+    def publish(self, api: FakeApi) -> int:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return job.publish(self.result, self.fresh, self.publish_environ, api)
+
+    def test_publish_opens_the_pull_request_from_the_run_s_commit(self) -> None:
+        api = FakeApi(ANSWERS)
+        self.assertEqual(self.publish(api), 0)
+        self.assertEqual(
+            [(method, path) for method, path, _ in api.calls],
+            [
+                ("GET", "/users/import-app%5Bbot%5D"),
+                ("GET", f"{REPO}/git/ref/heads/{BRANCH}"),
+                ("GET", f"{REPO}/git/commits/{BASE}"),
+                ("POST", f"{REPO}/git/trees"),
+                ("POST", f"{REPO}/git/commits"),
+                ("POST", f"{REPO}/git/refs"),
+                ("POST", f"{REPO}/pulls"),
+                ("POST", f"{REPO}/issues/8/labels"),
+            ],
+        )
+        bodies = [body for _, _, body in api.calls]
+        tree, made, ref, pull, labels = bodies[3:]
+        assert tree is not None and made is not None and ref is not None and pull is not None
+        self.assertEqual(tree["base_tree"], "t0")
+        entries = tree["tree"]
+        assert isinstance(entries, list)
+        self.assertEqual(
+            [entry["path"] for entry in entries],
+            [ARTICLE, FINAL, importer.norm_file("ES", NORM)],
+        )
+        self.assertEqual({entry["mode"] for entry in entries}, {"100644"})
+        first = (self.result / job.FILES / ARTICLE).read_text(encoding="utf-8")
+        self.assertEqual(entries[0]["content"], first)
+        message = str(made["message"])
+        sign_off = "Signed-off-by: import-app[bot] <1234+import-app[bot]@users.noreply.github.com>"
+        self.assertTrue(message.endswith(f"\n\n{sign_off}\n"))
+        self.assertEqual(commit_msg.check_message(message), [])
+        self.assertEqual((made["tree"], made["parents"]), ("t1", [BASE]))
+        self.assertEqual(ref, {"ref": f"refs/heads/{BRANCH}", "sha": "c1"})
+        self.assertEqual((pull["head"], pull["base"]), (BRANCH, "main"))
+        self.assertEqual(pull["title"], f"feat(ES): import {NORM}, as updated on 2025-12-20")
+        self.assertEqual(labels, {"labels": ["kind: text"]})
+        self.assertIn("Opened https://github.com/x/pull/8.", self.summary.read_text("utf-8"))
+
+    def test_a_branch_that_exists_already_opens_nothing(self) -> None:
+        api = FakeApi({**ANSWERS, ("GET", f"{REPO}/git/ref/heads/{BRANCH}"): (200, {})})
+        self.assertEqual(self.publish(api), 0)
+        self.assertEqual([method for method, _, _ in api.calls], ["GET", "GET"])
+        self.assertIn(f"The branch {BRANCH} exists already", self.summary.read_text("utf-8"))
+
+    def test_publish_takes_only_new_snapshot_files_and_manifest_files(self) -> None:
+        root = self.result / job.FILES
+        for path, data in (
+            (".github/workflows/x.yml", b"on: push\n"),
+            ("tools/importer/importer.py", b"print()\n"),
+            ("README.md", b"# A\n"),
+            ("manifest/ES/norms/zz.jsonl", b"{}\n"),
+            ("manifest/nowhere.json", b"{}\n"),
+            ("ES/boe-a-2018-16672/articulo-unico@2018-12-07.es.txt", b"x\n"),
+        ):
+            with self.subTest(path):
+                (root / path).parent.mkdir(parents=True, exist_ok=True)
+                (root / path).write_bytes(data)
+                api = FakeApi(ANSWERS)
+                with self.assertRaises(job.JobError):
+                    self.publish(api)
+                self.assertEqual(api.calls, [])
+                (root / path).unlink()
+        (root / "manifest.json").write_bytes(b"\xff\xfe")
+        with self.assertRaisesRegex(job.JobError, "not UTF-8"):
+            self.publish(FakeApi(ANSWERS))
+        (root / "manifest.json").unlink()
+        (root / "manifest.json").symlink_to(root / ARTICLE)
+        with self.assertRaisesRegex(job.JobError, "not a regular file"):
+            self.publish(FakeApi(ANSWERS))
+        (root / "manifest.json").unlink()
+        (self.fresh / ARTICLE).parent.mkdir(parents=True)
+        (self.fresh / ARTICLE).write_bytes(b"already\n")
+        with self.assertRaisesRegex(job.JobError, "holds already"):
+            self.publish(FakeApi(ANSWERS))
+
+    def test_a_branch_the_import_does_not_make_is_refused(self) -> None:
+        path = self.result / job.REQUEST
+        details = json.loads(path.read_text(encoding="utf-8"))
+        for branch in ("main", "import/ES/../main", "import/ES/x y"):
+            with self.subTest(branch):
+                path.write_text(json.dumps({**details, "branch": branch}), encoding="utf-8")
+                api = FakeApi(ANSWERS)
+                with self.assertRaisesRegex(job.JobError, "not a branch"):
+                    self.publish(api)
+                self.assertEqual(api.calls, [])
+
+    def test_an_answer_the_run_does_not_expect_stops_it(self) -> None:
+        refused = (422, {"message": "Validation Failed"})
+        api = FakeApi({**ANSWERS, ("POST", f"{REPO}/pulls"): refused})
+        with self.assertRaisesRegex(
+            job.JobError, r"the pull request: .* 422 \(Validation Failed\)"
+        ):
+            self.publish(api)
+        api = FakeApi({**ANSWERS, ("GET", f"{REPO}/git/ref/heads/{BRANCH}"): (401, {})})
+        with self.assertRaisesRegex(job.JobError, "answered 401"):
+            self.publish(api)
+        self.assertNotIn("POST", [method for method, _, _ in api.calls])
+
+    def test_the_api_must_be_https(self) -> None:
+        with self.assertRaises(job.JobError):
+            job.github_api("http://api.github.com", "token")
+        job.github_api("https://api.github.com", "token")
+
+
+if __name__ == "__main__":
+    unittest.main()

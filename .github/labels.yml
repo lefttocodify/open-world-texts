@@ -8,6 +8,11 @@
   color: "1d76db"
   description: A request for law text that the mirror does not hold yet, or for a newer version.
 
+# The import workflow runs for a source request when a maintainer adds this.
+- name: source accepted
+  color: "0e8a16"
+  description: A maintainer accepted this source request, and the import workflow imports it.
+
 # Kinds of pull request.
 - name: "kind: text"
   color: "c2e0c6"
