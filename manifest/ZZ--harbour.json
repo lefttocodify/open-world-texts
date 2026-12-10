@@ -1,0 +1,13 @@
+{
+  "schema": "texts-manifest-jurisdiction/1",
+  "jurisdiction": "ZZ/harbour",
+  "folder": "ZZ--harbour",
+  "snapshot_files": [
+    {
+      "path": "manifest/ZZ--harbour/snapshots/4d.jsonl",
+      "file_sha256": "dba2145dd204abe20ad209b946f96044231b120c5f845e79659895ad08f8546c",
+      "entries": 1
+    }
+  ],
+  "norm_files": []
+}
