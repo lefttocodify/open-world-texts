@@ -98,7 +98,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 | `authentic` | `true` or `false` | `true` when this text is legally authoritative. `false` for a version that is not, such as a consolidated text that its publisher offers for information only. |
 | `gazette` | bare, link, or empty | For a text that is not authentic: the gazette issue where the authentic text appeared. Required when `authentic` is `false` and `tier` is `official`; otherwise usually empty. |
 | `act` | quoted, or empty | The norm the provision belongs to, under the identifier its publisher gives it, such as `BOE-A-2015-11430`. Empty when the publisher gives none. |
-| `status` | bare | `in-force`, `repealed`, `annulled` (struck down by a court) or `not-yet-in-force`, as the publisher states it on the day the text was retrieved. |
+| `status` | bare | `in-force`, `repealed`, `annulled` (struck down by a court), `spent` (its effect is exhausted) or `not-yet-in-force`, as the publisher states it on the day the text was retrieved: the scale of a norm entry's `status`. |
 | `requested_by` | quoted, or empty | The GitHub account that asked for the import. Empty for the project's own imports. |
 | `title` | quoted, or empty | The provision's heading, as the publisher gives it. Empty when it has none. |
 | `publisher` | quoted | The publisher the text was taken from, by name. |
@@ -272,7 +272,7 @@ Clones and forks made before the rewrite keep what they hold. The project can as
 
 The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; one norm entry for the act; a capture of the French page of the act, made after its import; the manifest files that list them; and the takedown list.
 
-The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`), a capture that failed at import and was made the next day (the French text of `wage-act/3`), and a text taken down (`archives-act/4`).
+The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`), a section whose effect is exhausted (`archives-act/5`), a capture that failed at import and was made the next day (the French text of `wage-act/3`), and a text taken down (`archives-act/4`).
 
 ## Changes
 
@@ -280,6 +280,7 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 
 - `texts-snapshot/2` and `texts-snapshot-entry/2`: `status` may be `annulled`, for a provision a court has struck down. Front matter written under version 1 is valid under version 2.
 - `texts-snapshot-entry/2` also gives `taken_down`: the day a file's text was taken down, or `null`.
+- `texts-snapshot/2` and `texts-snapshot-entry/2` also accept `spent` in `status`, for a provision whose effect is exhausted, so that a provision's status has the same scale as its norm's.
 - `texts-manifest-jurisdiction/2`: the snapshot files it lists hold `texts-snapshot-entry/2` lines, and `capture_files` lists the files of capture entries.
 - `texts-capture-entry/1`: new. A capture made after an import is an entry added beside the snapshot files, not a change to them.
 - `texts-takedowns/1`: new. The list of takedowns, which the append-only check reads.

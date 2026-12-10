@@ -67,11 +67,12 @@
       "$ref": "#/$defs/text"
     },
     "status": {
-      "description": "Whether the provision is in force, as the publisher states it on the day it was retrieved: in-force, repealed, annulled (struck down by a court) or not-yet-in-force.",
+      "description": "Whether the provision is in force, as the publisher states it on the day it was retrieved: in-force, repealed, annulled (struck down by a court), spent (its effect is exhausted) or not-yet-in-force, the scale of a norm entry's status.",
       "enum": [
         "in-force",
         "repealed",
         "annulled",
+        "spent",
         "not-yet-in-force"
       ]
     },

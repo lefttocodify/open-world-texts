@@ -98,6 +98,7 @@ class Example(unittest.TestCase):
         self.assertTrue(any(len(found) > 1 for found in versions.values()), "two versions")
         self.assertIn("repealed", [f["status"] for f in fields])
         self.assertIn("annulled", [f["status"] for f in fields])
+        self.assertIn("spent", [f["status"] for f in fields])
         self.assertTrue(any("/" in key.jurisdiction for key in keys), "a child jurisdiction")
         self.assertTrue(any(f["authentic"] is False and f["gazette"] for f in fields))
         self.assertIn("manual", [f["verification"] for f in fields])
