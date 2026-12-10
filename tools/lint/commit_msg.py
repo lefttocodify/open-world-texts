@@ -1,6 +1,6 @@
 """Check commit messages against the project's rules.
 
-Style kit 1: the same file in every Open World Laws repository.
+Style kit: the same file in every Open World Laws repository.
 
 Two ways to run it:
 
