@@ -1,4 +1,4 @@
-"""Tests for the entry point that CI and people run: python tools/mirror check."""
+"""Tests for the entry point that CI and people run: python tools/mirror check|manifest."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ class EntryPoint(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.root = fixtures.make_repo(Path(self.folder.name))
         fixtures.write(self.root, fixtures.PATH, fixtures.snapshot())
+        fixtures.write(self.root, "manifest/ZZ/norms/new.jsonl", fixtures.norm_line())
 
     def tearDown(self) -> None:
         self.folder.cleanup()
@@ -38,15 +39,31 @@ class EntryPoint(unittest.TestCase):
             status = mirror.main(list(arguments), self.root)
         return status, output.getvalue().splitlines()
 
-    def test_valid_snapshots_pass(self) -> None:
-        self.assertEqual(self.run_main("check"), (0, ["1 snapshot files", "no problems"]))
+    def test_write_the_manifest_then_check(self) -> None:
+        status, lines = self.run_main("manifest")
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(lines[0], "1 snapshot files and 1 norm entries in 1 jurisdictions")
+        self.assertEqual(lines[-1], "the manifest is up to date")
+        self.assertEqual(self.run_main("check"), (0, [lines[0], "no problems"]))
 
-    def test_a_broken_snapshot_fails(self) -> None:
+    def test_a_stale_manifest_fails_the_check(self) -> None:
+        self.run_main("manifest")
+        later = fixtures.snapshot(b"New wording.\n", version="2026-06-01")
+        fixtures.write(self.root, "ZZ/example-act/1@2026-06-01.en.md", later)
+        status, lines = self.run_main("check")
+        self.assertEqual(status, 1)
+        self.assertIn("manifest.json: out of date; run 'python tools/mirror manifest'", lines)
+        self.assertEqual(lines[-1], "3 problems")
+
+    def test_a_broken_snapshot_stops_the_manifest(self) -> None:
         fixtures.write(self.root, fixtures.PATH, fixtures.snapshot(sha256="1" * 64))
+        status, lines = self.run_main("manifest")
+        self.assertEqual(status, 1)
+        self.assertEqual(lines[-1], "the manifest was not written")
+        self.assertFalse((self.root / "manifest.json").exists())
         status, lines = self.run_main("check")
         self.assertEqual(status, 1)
         self.assertTrue(lines[0].startswith(f"{fixtures.PATH}: sha256 is "), lines)
-        self.assertEqual(lines[-1], "1 problems")
 
 
 if __name__ == "__main__":
