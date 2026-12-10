@@ -2,7 +2,7 @@
 
 Contract 1 of the text mirror: which files this repository holds, where they live, and how to read them. The main repository and the corpus audit read the mirror at the commit their pin names, in `texts-pin.toml`, and rely on nothing else here.
 
-Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.json`, with a made-up example in `examples/`. The lint checks every schema against its metaschema, and validates each example, `manifest.json` and every `manifest/<folder>.json` against its schema. A part changes only in a pull request that updates its schema, its example, this file and the tools that read it, together.
+Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.json`, with a made-up example in `examples/`. The lint checks every schema against its metaschema, and validates each example, `manifest.json`, every `manifest/<folder>.json` and `takedowns.json` against its schema. A part changes only in a pull request that updates its schema, its example, this file and the tools that read it, together.
 
 | Contract | Schema | Example | Written by | Read by |
 | --- | --- | --- | --- | --- |
@@ -10,6 +10,7 @@ Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.jso
 | `texts-snapshot-entry/2` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
 | `texts-norm-entry/1` | `texts-norm-entry.schema.json` | `examples/texts-norm-entry.json` | The import workflow | Every reader of the mirror |
 | `texts-capture-entry/1` | `texts-capture-entry.schema.json` | `examples/texts-capture-entry.json` | The import tools, when a capture succeeds after the import | Every reader that links a text's web-archive capture |
+| `texts-takedowns/1` | `texts-takedowns.schema.json` | `examples/texts-takedowns.json` | A maintainer, by hand, in the commit that takes a text down | The mirror's checks; other readers see each takedown in the snapshot entry's `taken_down` |
 | `texts-manifest/1` | `texts-manifest.schema.json` | `examples/texts-manifest.json` | The manifest generator | Every reader of the mirror, before anything else |
 | `texts-manifest-jurisdiction/2` | `texts-manifest-jurisdiction.schema.json` | `examples/texts-manifest-jurisdiction.json` | The manifest generator | Every reader of the mirror |
 
@@ -71,7 +72,7 @@ A snapshot file is these bytes, in this order:
 1. `---` and a line feed.
 2. The front matter: one line per field, each ending in a line feed.
 3. `---` and a line feed. This is the first line after the opening one that is exactly `---`; in bytes, the first `\n---\n` that starts at or after the file's fourth byte.
-4. The text: every byte after that line feed, to the end of the file.
+4. The text: every byte after that line feed, to the end of the file. A file whose text was [taken down](#takedowns) has none, and ends with part 3.
 
 `sha256` is the SHA-256 of the text, the bytes of part 4 exactly as stored, and of nothing else. A reader that checks a quote reads those bytes, confirms their hash, and searches them. Git stores snapshot files byte for byte, with no line-ending conversion, and no linter or fixer in this repository changes them, so the bytes a reader gets are the bytes that were hashed. The manifest also gives the hash of the whole file, `file_sha256`.
 
@@ -179,7 +180,7 @@ manifest/<folder>/captures/<xx>.jsonl      capture entries, one per capture made
 
 ### `texts-snapshot-entry/2`: a line of `manifest/<folder>/snapshots/<xx>.jsonl`
 
-One snapshot file: every field of its front matter, with the same value, three of them under their shared names, and four facts about the file.
+One snapshot file: every field of its front matter, with the same value, three of them under their shared names, and five facts about the file.
 
 | Field | Meaning |
 | --- | --- |
@@ -190,6 +191,7 @@ One snapshot file: every field of its front matter, with the same value, three o
 | `text_sha256` | The front matter's `sha256`: the SHA-256 of the text. |
 | `licence_class` | The class of its licence, from `tools/licences.toml`. |
 | `file_sha256` | The SHA-256 of the whole file, front matter and text. |
+| `taken_down` | The day the file's text was taken down, as `takedowns.json` gives it, or `null`. When given, the file holds its front matter only, and `text_sha256` is the hash of the text it held. |
 | Every other field | The front matter field of the same name: `provision`, `version`, `language`, `authentic`, `gazette`, `status`, `requested_by`, `title`, `publisher`, `url`, `retrieved`, `tier`, `licence`, `verification`, `extract`, `rank`, `raw_sha256`, `fetched_at`, `capture` and `capture_url`. |
 
 ### `texts-norm-entry/1`: a line of `manifest/<folder>/norms/<xx>.jsonl`
@@ -233,20 +235,51 @@ A reader that shows a snapshot finds its later captures by the snapshot's `raw_s
 
 `raw_sha256` names the bytes of a page as fetched. They are kept in the evidence store, not in this repository, under their hash, such as `https://evidence.lefttocodify.com/sha256/<raw_sha256>`. The store's address is part of each reader's configuration, and no check in this repository depends on it.
 
+## Takedowns
+
+When the project stops holding a text, after a request from its publisher or another rights holder, as [SECURITY.md](../SECURITY.md) describes, a maintainer takes it down in a pull request, with one commit that does two things:
+
+- it cuts the text out of the snapshot file and keeps the front matter byte for byte, so that the file ends with the line that closes the front matter. The file stays where it is, with its link, its version and the hash of the text it held;
+- it adds the file to the end of `takedowns.json`, at the top of the repository, with the day and the reason.
+
+The append-only check allows exactly that, and nothing else: a text cut out without the record, a record without the text cut out in the same commit, front matter changed along the way, a file removed, and a takedown changed or removed from the list all fail. The snapshot check accepts a file without text only when the list names it, and the manifest gives the day in the snapshot entry's `taken_down`. A reader that finds `taken_down` set treats the snapshot as link-only: the official link, the version and the hash stay, and the mirror no longer holds the text.
+
+### `texts-takedowns/1`: `takedowns.json`
+
+| Field | Meaning |
+| --- | --- |
+| `schema` | `"texts-takedowns/1"`. |
+| `takedowns` | Every takedown, oldest first. Empty when there has been none. Each has `path`, the snapshot file; `date`, the day its text was taken down; and `reason`, why, in words that can be public. |
+
+### Git history still holds the text
+
+A takedown removes the text from the mirror's current files, not from its history. Every earlier commit still holds the file with its text, and anyone can read it there: on GitHub, by the commit's hash, and in every clone and fork. The raw copy in the evidence store, and any web-archive capture of the page, hold it too.
+
+When that matters, as when a text must not stay public at all, the maintainers go further, with the repository's owner:
+
+1. They rewrite the history of `main` without the text, for example with `git filter-repo`, and force-push it. Every commit from the first that held the text gets a new hash. This is the one change the append-only check cannot judge, and the owner makes it outside the usual pull request.
+2. They move the main repository's pin, in `texts-pin.toml`, to the rewritten history, because the commit it names is no longer on `main`. An old pin stops resolving.
+3. They ask GitHub Support to remove the old commits from its cached views and from the references of pull requests, which a force-push leaves in place.
+4. They delete the raw copy from the evidence store, and ask the web archive to remove its capture, if those must go too.
+
+Clones and forks made before the rewrite keep what they hold. The project can ask their owners to delete the text, and cannot make them.
+
 ## Licences
 
 `tools/licences.toml` lists the licences accepted for law text, each with an id, a name, the address of its terms and a class. `open`: the mirror holds the full text. `restricted`: the mirror would hold only the link and the hashes; no restricted source is imported yet, and a snapshot under a restricted licence fails the checks. Every snapshot and every norm entry names one of these ids, and the manifest copies the list. `NOTICE` gives each publisher's terms in words.
 
 ## Examples
 
-The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; one norm entry for the act; a capture of the French page of the act, made after its import; and the manifest files that list them.
+The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; one norm entry for the act; a capture of the French page of the act, made after its import; the manifest files that list them; and the takedown list.
 
-The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`), and a capture that failed at import and was made the next day (the French text of `wage-act/3`).
+The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`), a capture that failed at import and was made the next day (the French text of `wage-act/3`), and a text taken down (`archives-act/4`).
 
 ## Changes
 
 Contract 1 is the mirror's contract as a whole; each part has its own version.
 
-- `texts-snapshot/2` and `texts-snapshot-entry/2`: `status` may be `annulled`, for a provision a court has struck down. Files written under version 1 are valid under version 2.
+- `texts-snapshot/2` and `texts-snapshot-entry/2`: `status` may be `annulled`, for a provision a court has struck down. Front matter written under version 1 is valid under version 2.
+- `texts-snapshot-entry/2` also gives `taken_down`: the day a file's text was taken down, or `null`.
 - `texts-manifest-jurisdiction/2`: the snapshot files it lists hold `texts-snapshot-entry/2` lines, and `capture_files` lists the files of capture entries.
 - `texts-capture-entry/1`: new. A capture made after an import is an entry added beside the snapshot files, not a change to them.
+- `texts-takedowns/1`: new. The list of takedowns, which the append-only check reads.

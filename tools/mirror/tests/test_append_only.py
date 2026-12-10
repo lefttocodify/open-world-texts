@@ -163,5 +163,85 @@ class CaptureEntries(AppendOnlyTest):
         self.assertEqual(self.check(), [])
 
 
+class Takedowns(AppendOnlyTest):
+    def take_down(self) -> None:
+        data = (self.root / fixtures.PATH).read_bytes()
+        fixtures.write(self.root, fixtures.PATH, data[: len(data) - len(fixtures.TEXT)])
+
+    def record(self, *paths: str) -> None:
+        fixtures.write(self.root, "takedowns.json", fixtures.takedown_list(*paths))
+
+    def test_a_recorded_takedown_is_accepted(self) -> None:
+        self.take_down()
+        self.record(fixtures.PATH)
+        self.assertEqual(self.check(), [])
+
+    def test_an_unrecorded_takedown_is_rejected(self) -> None:
+        self.take_down()
+        self.assert_one_problem(self.check(), f"{fixtures.PATH}: changed")
+
+    def test_a_takedown_recorded_for_another_file_is_rejected(self) -> None:
+        fixtures.write(self.root, LATER, fixtures.snapshot(b"New wording.\n", version="2026-06-01"))
+        fixtures.commit(self.root, "feat: add a later version")
+        self.take_down()
+        self.record(LATER)
+        problems = self.check()
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(problems[0].endswith(f"{fixtures.PATH}: changed"), problems)
+        self.assertTrue(
+            problems[1].endswith("does not take its text down, keeping its front matter")
+        )
+
+    def test_a_record_without_the_text_taken_down_is_rejected(self) -> None:
+        self.record(fixtures.PATH)
+        self.assert_one_problem(
+            self.check(),
+            f"{fixtures.PATH}: added to takedowns.json, but this commit does not take its text "
+            "down, keeping its front matter",
+        )
+
+    def test_a_takedown_may_not_change_the_front_matter(self) -> None:
+        changed = fixtures.snapshot(title="Another title")
+        fixtures.write(self.root, fixtures.PATH, changed[: len(changed) - len(fixtures.TEXT)])
+        self.record(fixtures.PATH)
+        problems = self.check()
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(problems[0].endswith(f"{fixtures.PATH}: changed"), problems)
+
+    def test_a_takedown_may_not_remove_the_file(self) -> None:
+        self.git("rm", "-q", fixtures.PATH)
+        self.record(fixtures.PATH)
+        problems = self.check()
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue(problems[0].endswith(f"{fixtures.PATH}: removed"), problems)
+
+    def test_a_takedown_recorded_in_a_later_commit_is_still_rejected(self) -> None:
+        self.take_down()
+        fixtures.commit(self.root, "fix: take the text down")
+        self.record(fixtures.PATH)
+        problems = self.check()
+        self.assertEqual(len(problems), 2, problems)
+        self.assertRegex(problems[0], f"fix: take the text down: {fixtures.PATH}: changed$")
+        self.assertRegex(problems[1], "the change under test: .* does not take its text down")
+
+    def test_the_takedown_list_only_grows(self) -> None:
+        self.take_down()
+        self.record(fixtures.PATH)
+        self.base = fixtures.commit(self.root, "feat: take a text down")
+        fixtures.write(self.root, "takedowns.json", fixtures.takedown_list())
+        self.assert_one_problem(
+            self.check(),
+            "takedowns.json: an earlier takedown was changed or removed; "
+            "takedowns are only added, at the end",
+        )
+
+    def test_a_taken_down_file_stays_as_it_is(self) -> None:
+        self.take_down()
+        self.record(fixtures.PATH)
+        self.base = fixtures.commit(self.root, "feat: take a text down")
+        fixtures.write(self.root, fixtures.PATH, fixtures.snapshot())
+        self.assert_one_problem(self.check(), f"{fixtures.PATH}: changed")
+
+
 if __name__ == "__main__":
     unittest.main()

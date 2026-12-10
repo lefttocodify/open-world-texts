@@ -2,9 +2,11 @@
 
 Each file must sit where its name says, carry front matter that the schema
 accepts, hold text whose hash is the one its front matter states, and keep the
-stored form of its normalisation version. Across files, a version of a
-provision in one language may not hold the same text as the version before it,
-and no provision id may be a subdivision of another in the same jurisdiction.
+stored form of its normalisation version. A file whose text was taken down
+holds no text, and only the takedown list may say so. Across files, a version
+of a provision in one language may not hold the same text as the version
+before it, and no provision id may be a subdivision of another in the same
+jurisdiction.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import itertools
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -32,6 +35,8 @@ class Snapshot:
     fields: dict[str, front_matter.Value]
     text_sha256: str
     file_sha256: str
+    taken_down: str | None = None
+    """The day its text was taken down, or None while the file holds it."""
 
 
 def snapshot_paths(paths: list[str]) -> list[str]:
@@ -71,13 +76,38 @@ def _field_problems(
     return problems
 
 
+def _text_problems(
+    fields: dict[str, front_matter.Value], parts: front_matter.Parts, taken_down: str | None
+) -> list[str]:
+    """Check the text against its hash and its stored form, or that a file taken down has none."""
+    if taken_down is not None:
+        return ["the takedown list names this file, but it still holds text"] if parts.text else []
+    text_sha256 = hashlib.sha256(parts.text).hexdigest()
+    found = []
+    if fields["sha256"] != text_sha256:
+        found.append(f"sha256 is {fields['sha256']} but the text hashes to {text_sha256}")
+    norm = fields["norm"]
+    found += front_matter.text_problems(
+        parts.text, norm if isinstance(norm, int) else 0, parts.text_line
+    )
+    return found
+
+
 def check_file(
     root: Path,
     path: str,
     validator: json_schema.Validator,
     accepted: dict[str, licences.Licence],
+    taken_down: str | None = None,
 ) -> tuple[Snapshot | None, list[str]]:
     """Check one snapshot file.
+
+    Args:
+        root: the repository root.
+        path: the file, relative to the root.
+        validator: the front matter schema.
+        accepted: the licences accepted for law text.
+        taken_down: the day the takedown list gives for the file, if it names it.
 
     Returns:
         The snapshot, if it passed, and the problems found, each starting with
@@ -99,17 +129,13 @@ def check_file(
         problems = _field_problems(key, fields, accepted)
     if problems:
         return None, [f"{path}: {problem}" for problem in problems]
-    text_sha256 = hashlib.sha256(parts.text).hexdigest()
-    found = []
-    if fields["sha256"] != text_sha256:
-        found.append(f"sha256 is {fields['sha256']} but the text hashes to {text_sha256}")
-    norm = fields["norm"]
-    found += front_matter.text_problems(
-        parts.text, norm if isinstance(norm, int) else 0, parts.text_line
-    )
+    found = _text_problems(fields, parts, taken_down)
     if found:
         return None, [f"{path}: {problem}" for problem in found]
-    return Snapshot(path, key, fields, text_sha256, hashlib.sha256(data).hexdigest()), []
+    # The text hashes to sha256, or, if it was taken down, it did.
+    text_sha256 = str(fields["sha256"])
+    file_sha256 = hashlib.sha256(data).hexdigest()
+    return Snapshot(path, key, fields, text_sha256, file_sha256, taken_down), []
 
 
 def _repeated_texts(snapshots: list[Snapshot]) -> list[str]:
@@ -148,12 +174,15 @@ def _nested(snapshots: list[Snapshot]) -> list[str]:
     ]
 
 
-def check_all(root: Path, paths: list[str]) -> tuple[list[Snapshot], list[str]]:
+def check_all(
+    root: Path, paths: list[str], taken_down: Mapping[str, str] | None = None
+) -> tuple[list[Snapshot], list[str]]:
     """Check every snapshot file among the given paths, and the rules across files.
 
     Args:
         root: the repository root.
         paths: every file in the repository, relative to the root.
+        taken_down: the day of each takedown, by path, from the takedown list.
 
     Returns:
         The snapshots that passed, sorted by path, and every problem found.
@@ -166,7 +195,8 @@ def check_all(root: Path, paths: list[str]) -> tuple[list[Snapshot], list[str]]:
         return [], [str(error)]
     snapshots: list[Snapshot] = []
     for path in snapshot_paths(paths):
-        snapshot, found = check_file(root, path, validator, accepted)
+        day = None if taken_down is None else taken_down.get(path)
+        snapshot, found = check_file(root, path, validator, accepted, day)
         problems += found
         if snapshot is not None:
             snapshots.append(snapshot)

@@ -132,6 +132,10 @@ repos:
         files: ^schemas/examples/texts-capture-entry\.json$
         args: [--schemafile, schemas/texts-capture-entry.schema.json]
       - id: check-jsonschema
+        name: Validate the takedown list (contract texts-takedowns/1)
+        files: ^(takedowns|schemas/examples/texts-takedowns)\.json$
+        args: [--schemafile, schemas/texts-takedowns.schema.json]
+      - id: check-jsonschema
         name: Validate the manifest (contract texts-manifest/1)
         files: ^(manifest|schemas/examples/texts-manifest)\.json$
         args: [--schemafile, schemas/texts-manifest.schema.json]

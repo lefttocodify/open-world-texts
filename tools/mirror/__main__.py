@@ -19,6 +19,7 @@ import gitrepo
 import licences
 import manifest_files
 import snapshots
+import takedowns
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -26,7 +27,10 @@ ROOT = Path(__file__).resolve().parents[2]
 def _gather(root: Path) -> tuple[dict[str, bytes], list[str]]:
     """Check every input of the manifest and build it."""
     paths = gitrepo.files(root)
-    checked, problems = snapshots.check_all(root, paths)
+    listed, problems = takedowns.load(root, paths)
+    days = {path: takedown.date for path, takedown in listed.items()}
+    checked, found = snapshots.check_all(root, paths, days)
+    problems += found
     try:
         accepted = licences.load(root)
     except licences.LicenceError as error:
