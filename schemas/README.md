@@ -105,7 +105,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 | `licence` | bare | The publisher's licence for the text, as an id from `tools/licences.toml`, such as `cc-by-4.0`. |
 | `verification` | bare | `fetched`: the import workflow fetched the page and cut the text out of it. `manual`: a person imported the text by hand, because the workflow could not fetch or read the page. |
 | `norm` | number | The normalisation version the text is stored under. Only `1` exists. |
-| `extract` | number | The extraction version: how the page became text. Only `1` exists. |
+| `extract` | number | The extraction version: how the page became text, as [`tools/text/README.md`](../tools/text/README.md) specifies it. Only `1` exists. |
 | `rank` | bare | The kind of norm: `constitution`, `treaty`, `statute`, `regulation`, `decree`, `notice`, `agreement` or `other`. |
 | `raw_sha256` | bare, or empty | The SHA-256 of the page's bytes as fetched, which is also their key in the evidence store. Required when `verification` is `fetched`. Empty when no raw copy was kept. |
 | `fetched_at` | bare, time, or empty | When the raw copy was fetched. Given exactly when `raw_sha256` is. |
