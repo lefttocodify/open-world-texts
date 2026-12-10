@@ -105,3 +105,28 @@ repos:
         language: python
         stages: [commit-msg]
   # END style kit 1
+
+  # Hooks for this repository only.
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: d1da4c0f8c655437c971dd11256394e34b4dbedd  # frozen: 0.40.0
+    hooks:
+      - id: check-jsonschema
+        name: Validate the front matter example (contract texts-snapshot/1)
+        files: ^schemas/examples/texts-snapshot\.json$
+        args: [--schemafile, schemas/texts-snapshot.schema.json]
+      - id: check-jsonschema
+        name: Validate the snapshot entry example (contract texts-snapshot-entry/1)
+        files: ^schemas/examples/texts-snapshot-entry\.json$
+        args: [--schemafile, schemas/texts-snapshot-entry.schema.json]
+      - id: check-jsonschema
+        name: Validate the norm entry example (contract texts-norm-entry/1)
+        files: ^schemas/examples/texts-norm-entry\.json$
+        args: [--schemafile, schemas/texts-norm-entry.schema.json]
+      - id: check-jsonschema
+        name: Validate the manifest (contract texts-manifest/1)
+        files: ^(manifest|schemas/examples/texts-manifest)\.json$
+        args: [--schemafile, schemas/texts-manifest.schema.json]
+      - id: check-jsonschema
+        name: Validate the manifest's parts (contract texts-manifest-jurisdiction/1)
+        files: ^(manifest/[^/]+|schemas/examples/texts-manifest-jurisdiction)\.json$
+        args: [--schemafile, schemas/texts-manifest-jurisdiction.schema.json]

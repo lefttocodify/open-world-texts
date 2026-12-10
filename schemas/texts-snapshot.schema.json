@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lefttocodify.com/schemas/texts-snapshot/1.schema.json",
+  "title": "texts-snapshot/1",
+  "description": "The front matter of one snapshot file in the text mirror, once parsed by the rules in schemas/README.md: one version of one provision in one language. Every key is always present, in the order listed here, and a key with nothing after its colon is null. Dates and times stay strings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "provision",
+    "version",
+    "language",
+    "authentic",
+    "gazette",
+    "act",
+    "status",
+    "requested_by",
+    "title",
+    "publisher",
+    "url",
+    "retrieved",
+    "tier",
+    "licence",
+    "verification",
+    "norm",
+    "extract",
+    "rank",
+    "raw_sha256",
+    "fetched_at",
+    "capture",
+    "capture_url",
+    "sha256"
+  ],
+  "properties": {
+    "provision": {
+      "description": "The provision id: the publisher's own citation form as a lowercase slug, with a slash between subdivisions, such as wage-act/3. It matches the file's path.",
+      "type": "string",
+      "$ref": "#/$defs/provision"
+    },
+    "version": {
+      "description": "The day this wording came into force where the publisher states it, and otherwise the day it was first retrieved. It matches the file's name.",
+      "type": "string",
+      "$ref": "#/$defs/date"
+    },
+    "language": {
+      "description": "The language of the text, as a BCP 47 tag such as es or en. It matches the file's name.",
+      "type": "string",
+      "$ref": "#/$defs/language"
+    },
+    "authentic": {
+      "description": "True when this text is legally authoritative. False for a version that is not, such as a consolidated text that its publisher offers for information only.",
+      "type": "boolean"
+    },
+    "gazette": {
+      "description": "For a consolidated text: the link to the gazette issue this version came from, where the authentic text appeared. Null otherwise. Required when authentic is false and tier is official.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/url"
+    },
+    "act": {
+      "description": "The norm this provision belongs to, under the identifier its publisher gives it, such as BOE-A-2015-11430. Null when the publisher gives the provision no such norm. The manifest calls it norm.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/text"
+    },
+    "status": {
+      "description": "Whether the provision is in force, as the publisher states it on the day it was retrieved.",
+      "enum": [
+        "in-force",
+        "repealed",
+        "not-yet-in-force"
+      ]
+    },
+    "requested_by": {
+      "description": "The GitHub account that asked for the import. Null for the project's own imports.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/login"
+    },
+    "title": {
+      "description": "The provision's heading, as the publisher gives it. Null when it has none.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/text"
+    },
+    "publisher": {
+      "description": "The publisher the text was taken from, by name.",
+      "type": "string",
+      "$ref": "#/$defs/text"
+    },
+    "url": {
+      "description": "The official page the text was taken from, on a domain approved for this jurisdiction.",
+      "type": "string",
+      "$ref": "#/$defs/url"
+    },
+    "retrieved": {
+      "description": "The day the text was taken from the publisher. When fetched_at is given, it is the date part of fetched_at.",
+      "type": "string",
+      "$ref": "#/$defs/date"
+    },
+    "tier": {
+      "description": "official: official text, readable by machine. official-transcribed: official text published as scans, typed out and read a second time. secondary: text from a recognised database other than the official publisher.",
+      "enum": [
+        "official",
+        "official-transcribed",
+        "secondary"
+      ]
+    },
+    "licence": {
+      "description": "The publisher's licence for the text, as an id from tools/licences.toml, such as cc-by-4.0.",
+      "type": "string",
+      "$ref": "#/$defs/licence"
+    },
+    "verification": {
+      "description": "fetched: the import workflow fetched the page and cut the text from it. manual: a person imported the text by hand, because the workflow could not fetch or read the page.",
+      "enum": [
+        "fetched",
+        "manual"
+      ]
+    },
+    "norm": {
+      "description": "The text normalisation version the text was written under. Only version 1 exists. The manifest calls it normalisation.",
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "extract": {
+      "description": "The text extraction version: how the page became text. Only version 1 exists.",
+      "type": "integer",
+      "enum": [
+        1
+      ]
+    },
+    "rank": {
+      "description": "The kind of norm the provision belongs to.",
+      "$ref": "#/$defs/rank"
+    },
+    "raw_sha256": {
+      "description": "The SHA-256 of the page's bytes as fetched, which is also their key in the evidence store. Required when verification is fetched. Null when no raw copy was kept.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/sha256"
+    },
+    "fetched_at": {
+      "description": "When the raw copy was fetched, in UTC. Given exactly when raw_sha256 is given.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/time"
+    },
+    "capture": {
+      "description": "The public web-archive capture requested at import, as a second copy of the page. captured: it was made, and capture_url links it. failed: the request failed. none: no capture was requested.",
+      "enum": [
+        "captured",
+        "failed",
+        "none"
+      ]
+    },
+    "capture_url": {
+      "description": "The link to the web-archive capture. Given exactly when capture is captured.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/url"
+    },
+    "sha256": {
+      "description": "The SHA-256 of the text: every byte of the file after the line that closes the front matter. The manifest calls it text_sha256.",
+      "type": "string",
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "verification": {
+            "const": "fetched"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "raw_sha256": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "raw_sha256": {
+            "type": "string"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "fetched_at": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "fetched_at": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "capture": {
+            "const": "captured"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "capture_url": {
+            "type": "string"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "capture_url": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "authentic": {
+            "const": false
+          },
+          "tier": {
+            "const": "official"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "gazette": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "date": {
+      "description": "A date, YYYY-MM-DD.",
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+    },
+    "time": {
+      "description": "A time in UTC, RFC 3339 with Z, to the second.",
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "sha256": {
+      "description": "A SHA-256, as 64 lowercase hexadecimal characters.",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "provision": {
+      "description": "A provision id: lowercase ASCII segments joined by slashes. A segment is letters and digits, with single dots or hyphens between them; the first segment starts with a letter.",
+      "maxLength": 200,
+      "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*(?:/[a-z0-9]+(?:[.-][a-z0-9]+)*)*$"
+    },
+    "language": {
+      "description": "A BCP 47 language tag: a language, then optionally a script and a region, such as es, ca, en-GB, sr-Latn or es-419.",
+      "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$"
+    },
+    "url": {
+      "description": "An http or https link, in printable ASCII.",
+      "pattern": "^https?://[!-~]+$"
+    },
+    "text": {
+      "description": "One line of text: no control characters or line separators, and no space at either end.",
+      "pattern": "^[^ \\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029](?:[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*[^ \\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029])?$"
+    },
+    "login": {
+      "description": "A GitHub account name.",
+      "maxLength": 39,
+      "pattern": "^[A-Za-z0-9](?:-?[A-Za-z0-9])*$"
+    },
+    "licence": {
+      "description": "A licence id: lowercase ASCII letters and digits, with single dots or hyphens between them.",
+      "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$"
+    },
+    "rank": {
+      "description": "The kind of norm, on one scale for every jurisdiction.",
+      "enum": [
+        "constitution",
+        "treaty",
+        "statute",
+        "regulation",
+        "decree",
+        "notice",
+        "agreement",
+        "other"
+      ]
+    }
+  }
+}

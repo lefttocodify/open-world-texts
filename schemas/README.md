@@ -1,0 +1,224 @@
+# Schemas
+
+Contract 1 of the text mirror: which files this repository holds, where they live, and how to read them. The main repository and the corpus audit read the mirror at the commit their pin names, in `texts-pin.toml`, and rely on nothing else here.
+
+Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.json`, with a made-up example in `examples/`. The lint checks every schema against its metaschema, and validates each example, `manifest.json` and every `manifest/<folder>.json` against its schema. A part changes only in a pull request that updates its schema, its example, this file and the tools that read it, together.
+
+| Contract | Schema | Example | Written by | Read by |
+| --- | --- | --- | --- | --- |
+| `texts-snapshot/1` | `texts-snapshot.schema.json` | `examples/texts-snapshot.json` | The import workflow, or a person for a manual import | The mirror's checks, which copy it into the manifest |
+| `texts-snapshot-entry/1` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
+| `texts-norm-entry/1` | `texts-norm-entry.schema.json` | `examples/texts-norm-entry.json` | The import workflow | Every reader of the mirror |
+| `texts-manifest/1` | `texts-manifest.schema.json` | `examples/texts-manifest.json` | The manifest generator | Every reader of the mirror, before anything else |
+| `texts-manifest-jurisdiction/1` | `texts-manifest-jurisdiction.schema.json` | `examples/texts-manifest-jurisdiction.json` | The manifest generator | Every reader of the mirror |
+
+## Conventions
+
+The conventions of every Open World Laws contract hold here too.
+
+- Keys are `snake_case`. Schemas are strict: an object accepts no key that its schema does not describe, and lists the keys it requires. In this contract every key is required, and a value that can be missing is `null`.
+- A JSON document carries a top-level `schema` field that names its contract and version, such as `"texts-manifest/1"`. Lines of a `.jsonl` file do not; the document that lists the file does. Front matter does not either: a snapshot file's place in the repository says what it is.
+- A date is `YYYY-MM-DD`. A time is RFC 3339 in UTC with `Z`, to the second: `2026-12-09T09:00:00Z`.
+- A SHA-256 is 64 lowercase hexadecimal characters, in a field whose name ends in `_sha256`.
+- `jurisdiction`, `norm`, `provision`, `version`, `language`, `raw_sha256` and `text_sha256` mean the same in every contract. Front matter keeps three names of its own: `act` is the norm, `norm` is the normalisation version, and `sha256` is the hash of the text. The manifest uses the shared names, `norm`, `normalisation` and `text_sha256`, for the same values.
+- Each schema's `$id` is `https://lefttocodify.com/schemas/<name>/1.schema.json`. It names the schema; nothing fetches it.
+
+## Where files live
+
+One snapshot file holds one version of one provision in one language, at this path:
+
+```text
+<folder>/<provision>@<version>.<language>.md
+```
+
+For example:
+
+```text
+ZZ/wage-act/3@2026-01-01.en.md              section 3 of an invented wage act, in English
+ZZ/wage-act/3@2026-01-01.fr.md              the same version, in French
+ZZ/wage-act/3@2027-01-01.en.md              the next version of section 3
+ZZ--harbour/wage-bylaw/2@2026-07-01.en.md   a provision of ZZ/harbour, a city in ZZ
+```
+
+- `<folder>` is the jurisdiction id, with two hyphens in place of its slash. Every jurisdiction has its own folder at the top of the repository, children included: `ZZ/harbour` lives in `ZZ--harbour/`, never inside `ZZ/`. The path does not say which jurisdiction is part of which; the jurisdiction registry in the main repository does.
+- A jurisdiction id is an ISO 3166-1 code such as `ES`, or `ZZ`, which the project reserves for invented law; or an ISO 3166-2 code such as `ES-CT`; or either of those, a slash and a lowercase slug for a place within it, such as `US-WA/seattle`; or `INT-` and a lowercase slug, for an international body. A slug is lowercase ASCII letters and digits, with single hyphens between them.
+- Every top-level folder whose name starts with a capital letter is a jurisdiction folder, and holds snapshot files and nothing else. The mirror's own folders, such as `manifest/`, `schemas/` and `tools/`, are lower case.
+- `<provision>` is the provision id: the publisher's own way of citing the provision, written as a lowercase slug, with a slash between levels. `wage-act/3` is section 3 of the wage act. Each slash is a folder. A level is lowercase ASCII letters and digits, with single dots or hyphens between them. The id starts with a letter and has at most 200 characters.
+- Within one jurisdiction, no provision id is the first levels of another: `wage-act/3` and `wage-act/3/a` are never both snapshots. Each provision is stored at one level, so a citation of paragraph (a) of section 3 resolves to the one snapshot of section 3, and the quote says which part.
+- `<version>` is the day this wording came into force, where the publisher states it, and otherwise the day it was first retrieved.
+- `<language>` is a BCP 47 tag: a language such as `es` or `ca`, then optionally a script, as in `sr-Latn`, and a region, as in `en-GB` or `es-419`.
+
+## A snapshot file
+
+```text
+---
+provision: wage-act/3
+version: 2026-01-01
+...
+sha256: 6e27b8c976f1c629fcb1db945291cb552e51390a0235492d2fc431ca651e3f7a
+---
+3. Minimum wage
+
+The minimum wage is 12.50 per hour.
+
+This text is invented for Open World Laws. It is not the law of any real place.
+```
+
+A snapshot file is these bytes, in this order:
+
+1. `---` and a line feed.
+2. The front matter: one line per field, each ending in a line feed.
+3. `---` and a line feed. This is the first line after the opening one that is exactly `---`; in bytes, the first `\n---\n` that starts at or after the file's fourth byte.
+4. The text: every byte after that line feed, to the end of the file.
+
+`sha256` is the SHA-256 of the text, the bytes of part 4 exactly as stored, and of nothing else. A reader that checks a quote reads those bytes, confirms their hash, and searches them. Git stores snapshot files byte for byte, with no line-ending conversion, and no linter or fixer in this repository changes them, so the bytes a reader gets are the bytes that were hashed. The manifest also gives the hash of the whole file, `file_sha256`.
+
+The file name ends in `.md`, so GitHub shows the front matter as a table with the text below it. The text's words are the publisher's; how a page's structure becomes lines of text is the business of the extraction. The text may hold a line of `---` of its own: only the first such line, the one that closes the front matter, is special.
+
+### Front matter
+
+The front matter is a strict, flat subset of YAML, so that a parser of a few lines reads it exactly:
+
+- Each field is on its own line, as `key: value`, or `key:` with nothing after the colon when the field is empty, which is `null`. All 23 fields are always present, in the order of the table below. There are no other lines: no comments, blank lines, indentation, lists or nesting.
+- `authentic` is `true` or `false`. `norm` and `extract` are whole numbers, in digits.
+- `act`, `requested_by`, `title` and `publisher` are JSON strings in double quotes, written the one way that `json.dumps(value, ensure_ascii=False)` in Python writes them: characters outside ASCII as themselves, and `"` and `\` escaped. An empty string is not allowed; the field is left empty instead.
+- Every other value is written bare, without quotes, with no space at either end.
+- Values are one line of text: no control characters and no line separators.
+
+A general YAML parser reads most of this the same way, but turns some values into other types: dates into date objects, for example, and the language tag `no` into false. Read front matter by the rules above instead.
+
+| Field | Written | Meaning |
+| --- | --- | --- |
+| `provision` | bare | The provision id. It matches the file's path. |
+| `version` | bare, date | The day this wording came into force, or the day it was first retrieved. It matches the file's name. |
+| `language` | bare | The language of the text, as a BCP 47 tag. It matches the file's name. |
+| `authentic` | `true` or `false` | `true` when this text is legally authoritative. `false` for a version that is not, such as a consolidated text that its publisher offers for information only. |
+| `gazette` | bare, link, or empty | For a text that is not authentic: the gazette issue where the authentic text appeared. Required when `authentic` is `false` and `tier` is `official`; otherwise usually empty. |
+| `act` | quoted, or empty | The norm the provision belongs to, under the identifier its publisher gives it, such as `BOE-A-2015-11430`. Empty when the publisher gives none. |
+| `status` | bare | `in-force`, `repealed` or `not-yet-in-force`, as the publisher states it on the day the text was retrieved. |
+| `requested_by` | quoted, or empty | The GitHub account that asked for the import. Empty for the project's own imports. |
+| `title` | quoted, or empty | The provision's heading, as the publisher gives it. Empty when it has none. |
+| `publisher` | quoted | The publisher the text was taken from, by name. |
+| `url` | bare, link | The official page the text was taken from. Its domain is one the main repository's registry approves for the jurisdiction. |
+| `retrieved` | bare, date | The day the text was taken from the publisher. When `fetched_at` is given, its date. |
+| `tier` | bare | `official`: official text, readable by machine. `official-transcribed`: official text published as scans, typed out and read a second time. `secondary`: text from a recognised database other than the official publisher. |
+| `licence` | bare | The publisher's licence for the text, as an id from `tools/licences.toml`, such as `cc-by-4.0`. |
+| `verification` | bare | `fetched`: the import workflow fetched the page and cut the text out of it. `manual`: a person imported the text by hand, because the workflow could not fetch or read the page. |
+| `norm` | number | The normalisation version the text is stored under. Only `1` exists. |
+| `extract` | number | The extraction version: how the page became text. Only `1` exists. |
+| `rank` | bare | The kind of norm: `constitution`, `treaty`, `statute`, `regulation`, `decree`, `notice`, `agreement` or `other`. |
+| `raw_sha256` | bare, or empty | The SHA-256 of the page's bytes as fetched, which is also their key in the evidence store. Required when `verification` is `fetched`. Empty when no raw copy was kept. |
+| `fetched_at` | bare, time, or empty | When the raw copy was fetched. Given exactly when `raw_sha256` is. |
+| `capture` | bare | The public web-archive capture asked for at import, as a second copy of the page. `captured`: it was made. `failed`: the request failed. `none`: none was asked for. |
+| `capture_url` | bare, link, or empty | The link to the capture. Given exactly when `capture` is `captured`. |
+| `sha256` | bare | The SHA-256 of the text. |
+
+### Rules across fields and files
+
+- `provision`, `version` and `language` are the ones the file's path gives.
+- `raw_sha256` and `fetched_at` are both given or both empty, and a fetched text has them. `retrieved` is the date of `fetched_at`.
+- `capture_url` is given exactly when `capture` is `captured`.
+- An official text that is not authentic, such as a consolidated text, names in `gazette` the gazette issue where the authentic text appeared.
+- `licence` is in `tools/licences.toml`, with the class `open`.
+- Dates and times are real ones.
+- Two versions of a provision in one language never hold the same text: a new version needs new wording.
+- Within a jurisdiction, no provision id is the first levels of another.
+
+A consolidated text, which a publisher offers to inform, with later amendments worked in, is stored with `authentic: false` and stays so: a later file never makes it authentic, and readers show it as informative.
+
+### The text's stored form
+
+Normalisation version 1, `norm: 1`, stores the text:
+
+- in UTF-8, in Unicode normal form NFC;
+- with line feeds only, and no carriage return;
+- with no byte-order mark;
+- with no space or tab at the end of a line;
+- not empty, and ending in exactly one line feed.
+
+The checks test this form and never change a text. The normaliser that produces it is not part of this repository's tools: it belongs to the import, which runs it after it cuts the text out of the page (extraction version 1) and before it hashes the text and writes the file. A change to the stored form is a new normalisation version: new snapshots name it in `norm`, files already in the mirror keep their version and their bytes, and the checks learn the new version's form in the same pull request.
+
+## The manifest
+
+The manifest lists every snapshot file and every norm entry with their hashes, so that a reader finds a text without listing the repository, and can confirm that it read the commit its pin names. It is generated from the snapshot files and the norm entries, and the same inputs always give the same bytes, so the committed manifest is checked against a fresh build byte for byte.
+
+```text
+manifest.json                              the licences, and each jurisdiction's part
+manifest/<folder>.json                     a jurisdiction's part: its files of entries
+manifest/<folder>/snapshots/<xx>.jsonl     snapshot entries, one per snapshot file
+manifest/<folder>/norms/<xx>.jsonl         norm entries, one per fetch of a norm
+```
+
+- `<xx>` is the first two hexadecimal characters of the SHA-256 of the entry's provision id, for a snapshot entry, or of its norm id, for a norm entry, as UTF-8. All the entries of one provision, or of one norm, are in one file, and a jurisdiction has at most 256 files of each kind. Spain's 12,500 or so norms come to about 50 norm entries a file, and adding a text changes a few small files that are easy to read in a diff.
+- `manifest.json` gives the SHA-256 of each jurisdiction's part, and each part gives the SHA-256 of each of its files of entries, so the SHA-256 of `manifest.json`, which the pin records as `manifest_sha256`, covers every byte of the manifest. Each snapshot entry gives its file's `file_sha256` and `text_sha256`, so it also covers every snapshot file.
+- `manifest.json` and the parts are JSON documents: UTF-8, two-space indentation, keys in the order of their schema, characters outside ASCII as themselves, and a line feed at the end.
+- Each line of a `.jsonl` file is one entry: a JSON object with its keys sorted, no spaces, characters outside ASCII as themselves, ending in a line feed. That is `json.dumps(entry, sort_keys=True, separators=(",", ":"), ensure_ascii=False)` in Python.
+- Jurisdictions and licences are sorted by id, files of entries by path, snapshot entries by path, and norm entries by norm, then by `fetched_at`.
+
+### `texts-manifest/1`: `manifest.json`
+
+| Field | Meaning |
+| --- | --- |
+| `schema` | `"texts-manifest/1"`. |
+| `licences` | The licences accepted for law text, from `tools/licences.toml`, sorted by id. Each has `licence`, the id front matter uses; `name`; `url`, where its terms are published; and `licence_class`, `open` or `restricted`. |
+| `jurisdictions` | Every jurisdiction with a snapshot or a norm entry, sorted by id. Each has `jurisdiction`; `folder`; `path`, its part, `manifest/<folder>.json`; `file_sha256`, the SHA-256 of that part; `snapshots`, its number of snapshot files; and `norms`, its number of norm entries. |
+
+### `texts-manifest-jurisdiction/1`: `manifest/<folder>.json`
+
+| Field | Meaning |
+| --- | --- |
+| `schema` | `"texts-manifest-jurisdiction/1"`. |
+| `jurisdiction` | The jurisdiction, such as `ZZ`. |
+| `folder` | Its folder, which also names this file, such as `ZZ--harbour` for `ZZ/harbour`. |
+| `snapshot_files` | The files of its snapshot entries, sorted by path. Each has `path`, `file_sha256`, and `entries`, its number of lines. Empty when the jurisdiction has no snapshot. |
+| `norm_files` | The files of its norm entries, the same way. Empty when it has no norm entry. |
+
+### `texts-snapshot-entry/1`: a line of `manifest/<folder>/snapshots/<xx>.jsonl`
+
+One snapshot file: every field of its front matter, with the same value, three of them under their shared names, and four facts about the file.
+
+| Field | Meaning |
+| --- | --- |
+| `path` | The snapshot file's path. |
+| `jurisdiction` | The jurisdiction whose folder holds it. |
+| `norm` | The front matter's `act`. |
+| `normalisation` | The front matter's `norm`. |
+| `text_sha256` | The front matter's `sha256`: the SHA-256 of the text. |
+| `licence_class` | The class of its licence, from `tools/licences.toml`. |
+| `file_sha256` | The SHA-256 of the whole file, front matter and text. |
+| Every other field | The front matter field of the same name: `provision`, `version`, `language`, `authentic`, `gazette`, `status`, `requested_by`, `title`, `publisher`, `url`, `retrieved`, `tier`, `licence`, `verification`, `extract`, `rank`, `raw_sha256`, `fetched_at`, `capture` and `capture_url`. |
+
+### `texts-norm-entry/1`: a line of `manifest/<folder>/norms/<xx>.jsonl`
+
+What the publisher said about one whole norm when one raw copy of it was fetched. Norm entries are the one part of the manifest that no other file produces: the import workflow adds them, and the generator only sorts them into their files. Like snapshot files, they are only ever added. A norm gains an entry when its raw copy changes, and the entry with the latest `fetched_at` is the current one. No two entries share a jurisdiction, a norm and a `fetched_at`.
+
+| Field | Meaning |
+| --- | --- |
+| `jurisdiction` | The jurisdiction whose collection the norm belongs to. It owns the folder the entry is in. |
+| `norm` | The norm, under the identifier its publisher gives it. Snapshots of its provisions give the same value in `act`. |
+| `title` | The norm's title, as the publisher gives it. |
+| `rank` | The kind of norm, on the scale of the front matter's `rank`. |
+| `dated` | The date the norm bears, such as the day it was signed. `null` when the publisher gives none. |
+| `published` | The day it was published in the official gazette, or `null`. |
+| `in_force_from` | The day it came into force, as the publisher states it, or `null`. |
+| `ended` | The day it stopped being in force, by repeal, annulment or otherwise, or `null`. |
+| `updated` | The day of the publisher's last update of the text, where it gives one, or `null`. Some publishers' terms ask that reuse shows it. |
+| `status` | `in-force`, `repealed`, `annulled` (struck down by a court), `spent` (its effect is exhausted) or `not-yet-in-force`. |
+| `publisher` | The publisher, by name. |
+| `url` | The norm's official page. |
+| `raw_sha256` | The SHA-256 of the raw copy as fetched, which is also its key in the evidence store. |
+| `fetched_at` | When the raw copy was fetched. |
+| `licence` | The publisher's licence, as an id from `tools/licences.toml`. |
+| `licence_class` | The licence's class, from the same file. |
+
+## Raw copies
+
+`raw_sha256` names the bytes of a page as fetched. They are kept in the evidence store, not in this repository, under their hash, such as `https://evidence.lefttocodify.com/sha256/<raw_sha256>`. The store's address is part of each reader's configuration, and no check in this repository depends on it.
+
+## Licences
+
+`tools/licences.toml` lists the licences accepted for law text, each with an id, a name, the address of its terms and a class. `open`: the mirror holds the full text. `restricted`: the mirror would hold only the link and the hashes; no restricted source is imported yet, and a snapshot under a restricted licence fails the checks. Every snapshot and every norm entry names one of these ids, and the manifest copies the list. `NOTICE` gives each publisher's terms in words.
+
+## Examples
+
+The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; one norm entry for the act; and the manifest files that list them.

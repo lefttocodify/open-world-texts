@@ -1,0 +1,20 @@
+# The licences accepted for law text in the mirror, and the class of each.
+# Only maintainers change this file. A snapshot names one of these ids in its
+# licence field, and the manifest records the class beside it.
+#
+# open:       the mirror holds the full text of a snapshot.
+# restricted: the mirror would hold only the link and the hashes, and the text
+#             would stay in the private evidence store. No restricted source is
+#             imported until a lawyer has reviewed that arrangement.
+
+[[licences]]
+licence = "cc-by-4.0"
+name = "Creative Commons Attribution 4.0 International"
+url = "https://creativecommons.org/licenses/by/4.0/"
+licence_class = "open"
+
+[[licences]]
+licence = "es-boe-2024"
+name = "Condiciones de reutilización de la Agencia Estatal Boletín Oficial del Estado (licencia tipo de 27 de junio de 2024)"
+url = "https://www.boe.es/informacion/aviso_legal/index.php#reutilizacion"
+licence_class = "open"
