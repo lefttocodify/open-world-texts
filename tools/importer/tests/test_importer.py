@@ -21,10 +21,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "store"))
 
 import adapter
 import boe
+import capture
 import fetch
 import front_matter
 import importer
 import importer_fixtures
+import manifest_files
 import registry
 import store
 from importer_fixtures import API, FETCHED_AT, LIMITS, Response, Site
@@ -33,6 +35,11 @@ NORM = "BOE-A-2018-16672"
 URL = f"{API}/id/{NORM}"
 ARTICLE = f"ES/{NORM.lower()}/articulo-unico@2018-12-07.es.md"
 FINAL = f"ES/{NORM.lower()}/disposicion-final-unica@2018-12-07.es.md"
+
+
+def answer(link: str | None) -> Callable[[str], str | None]:
+    """Return an archive that answers every request for a capture with one link, or none."""
+    return lambda url: link
 
 
 class Import(unittest.TestCase):
@@ -258,6 +265,49 @@ class Import(unittest.TestCase):
         self.assertEqual((fields["capture"], fields["capture_url"]), ("failed", None))
         self.assertEqual(importer_fixtures.check(self.mirror), [])
 
+    def test_a_capture_made_later_is_recorded_as_a_capture_entry(self) -> None:
+        raw = self.run_import(steps=self.steps(capture=lambda url: None)).copy.raw_sha256
+        link = f"https://web.archive.org/web/20261211093000/{URL}"
+        asked: list[str] = []
+
+        def made(url: str) -> str:
+            asked.append(url)
+            return link
+
+        entry = importer.recapture(self.mirror, "ES", raw, made, importer_fixtures.check)
+        self.assertEqual(asked, [URL])
+        self.assertEqual(
+            entry,
+            {
+                "jurisdiction": "ES",
+                "raw_sha256": raw,
+                "url": URL,
+                "capture_url": link,
+                "captured_at": "2026-12-11T09:30:00Z",
+            },
+        )
+        path = self.mirror / importer.capture_file("ES", raw)
+        self.assertEqual(path.read_text(encoding="utf-8"), manifest_files.line(entry))
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+        self.assertEqual(self.fields(ARTICLE)["capture"], "failed")
+        with self.assertRaisesRegex(importer.ImportRefusedError, "refuse the capture entry"):
+            importer.recapture(self.mirror, "ES", raw, made, importer_fixtures.check)
+        self.assertEqual(path.read_text(encoding="utf-8"), manifest_files.line(entry))
+
+    def test_a_capture_the_archive_does_not_make_or_of_no_known_copy_is_refused(self) -> None:
+        raw = self.run_import().copy.raw_sha256
+        before = importer_fixtures.files(self.mirror)
+        link = f"https://web.archive.org/web/20261211093000/{URL}"
+        for copy, made in (
+            (raw, None),
+            (raw, f"https://web.archive.org/web/2026/{URL}"),
+            ("0" * 64, link),
+            ("not-a-hash", link),
+        ):
+            with self.subTest(copy[:10], made=made), self.assertRaises(importer.ImportRefusedError):
+                importer.recapture(self.mirror, "ES", copy, answer(made), importer_fixtures.check)
+        self.assertEqual(importer_fixtures.files(self.mirror), before)
+
     def test_what_the_mirror_s_checks_refuse_is_undone(self) -> None:
         checked: list[Path] = []
 
@@ -362,6 +412,21 @@ class CommandLine(unittest.TestCase):
         self.assertEqual((status, err), (0, ""))
         self.assertIn("2 files written", out)
         self.assertTrue((self.mirror / ARTICLE).is_file())
+
+    def test_a_capture_is_asked_for_again_from_the_command_line(self) -> None:
+        self.main("--raw", str(self.raw), "--fetched-at", FETCHED_AT)
+        raw = store.digest(importer_fixtures.raw(NORM))
+        link = f"https://web.archive.org/web/20261211093000/{URL}"
+        out = io.StringIO()
+        with (
+            contextlib.redirect_stdout(out),
+            mock.patch.object(importer, "mirror_checks", importer_fixtures.check),
+            mock.patch.object(capture, "request_capture", return_value=link) as asked,
+        ):
+            status = importer.main(["capture", "ES", raw, "--mirror", str(self.mirror)])
+        self.assertEqual(status, 0)
+        self.assertEqual(asked.call_args.args[0], URL)
+        self.assertIn(f'"capture_url":"{link}"', out.getvalue())
 
     def test_a_raw_copy_needs_its_fetch_time_and_no_capture(self) -> None:
         for extra in (

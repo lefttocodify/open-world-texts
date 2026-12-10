@@ -54,6 +54,20 @@ class RequestCapture(unittest.TestCase):
         self.assertIsNone(capture.request_capture(PAGE, SETTINGS, refuse))
 
 
+class TimeOf(unittest.TestCase):
+    def test_the_time_of_a_capture_is_in_its_link(self) -> None:
+        link = "https://web.archive.org/web/20261210084420/https://www.boe.es/x"
+        self.assertEqual(capture.time_of(link), "2026-12-10T08:44:20Z")
+        for wrong in (
+            "https://web.archive.org/web/2026121008442/https://www.boe.es/x",
+            "https://web.archive.org/web/20261310084420/https://www.boe.es/x",
+            "https://web.archive.org/web/20261210084420/ftp://www.boe.es/x",
+            "https://web.archive.org/web/https://www.boe.es/x",
+        ):
+            with self.subTest(wrong):
+                self.assertIsNone(capture.time_of(wrong))
+
+
 class Settings(unittest.TestCase):
     def test_the_repository_settings_name_the_archive(self) -> None:
         settings = capture.load_settings(importer_fixtures.ROOT)

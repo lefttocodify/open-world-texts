@@ -52,6 +52,7 @@ ADAPTERS: dict[str, adapter.Adapter] = {"ES": boe.ADAPTER}
 """The publisher format of each jurisdiction whose texts the import can cut."""
 
 LOGIN_RE = re.compile(r"[A-Za-z0-9](?:-?[A-Za-z0-9])*")
+SHA256_RE = re.compile(r"[0-9a-f]{64}")
 LOGIN_MAX = 39
 LIST_PAGE = 10000
 """How many norms the list command asks for at a time."""
@@ -223,6 +224,12 @@ def norm_entry(
 def norm_file(jurisdiction: str, norm: str) -> str:
     """Return the norm file, relative to the mirror's root, that holds a norm's entries."""
     return f"manifest/{layout.folder_of(jurisdiction)}/norms/{layout.shard(norm)}.jsonl"
+
+
+def capture_file(jurisdiction: str, raw_sha256: str) -> str:
+    """Return the capture file, relative to the mirror's root, that holds a raw copy's captures."""
+    folder = layout.folder_of(jurisdiction)
+    return f"manifest/{folder}/captures/{layout.shard(raw_sha256)}.jsonl"
 
 
 def _has_entry(path: Path, norm: str, raw_sha256: str) -> bool:
@@ -435,6 +442,64 @@ def list_norms(
         norms.extend(found)
 
 
+def recapture(
+    mirror: Path,
+    jurisdiction: str,
+    raw_sha256: str,
+    ask: Callable[[str], str | None],
+    check: Callable[[Path], list[str]],
+) -> dict[str, object]:
+    """Ask again for a capture of the page a raw copy came from, and record it as an entry.
+
+    The page is the one the raw copy's norm entry names. A capture the
+    archive makes is added as a capture entry, which the mirror's checks then
+    judge; the snapshot files do not change.
+
+    Returns:
+        The capture entry.
+
+    Raises:
+        ImportRefusedError: no norm entry of the jurisdiction names the raw
+            copy, the archive made no capture, or the checks refuse the entry.
+    """
+    if SHA256_RE.fullmatch(raw_sha256) is None:
+        message = f"'{raw_sha256}' is not a SHA-256 of 64 lowercase hexadecimal characters"
+        raise ImportRefusedError(message)
+    folder = mirror / layout.MANIFEST_FOLDER / layout.folder_of(jurisdiction) / "norms"
+    pages = [
+        entry.get("url")
+        for path in sorted(folder.glob("*.jsonl"))
+        for entry in map(json.loads, path.read_text(encoding="utf-8").splitlines())
+        if entry.get("raw_sha256") == raw_sha256
+    ]
+    if not pages or not isinstance(pages[0], str):
+        message = f"no norm entry of {jurisdiction} names the raw copy {raw_sha256}"
+        raise ImportRefusedError(message)
+    url = pages[0]
+    link = ask(url)
+    captured_at = capture.time_of(link) if link is not None else None
+    if link is None or captured_at is None:
+        message = f"the archive made no capture of {url}; nothing was written"
+        raise ImportRefusedError(message)
+    entry: dict[str, object] = {
+        "jurisdiction": jurisdiction,
+        "raw_sha256": raw_sha256,
+        "url": url,
+        "capture_url": link,
+        "captured_at": captured_at,
+    }
+    undo = _write(mirror, {}, (capture_file(jurisdiction, raw_sha256), manifest_files.line(entry)))
+    problems = check(mirror)
+    if problems:
+        undo()
+        check(mirror)
+        message = "\n".join(
+            ["the mirror's checks refuse the capture entry, so nothing was kept:", *problems]
+        )
+        raise ImportRefusedError(message)
+    return entry
+
+
 def _steps(arguments: argparse.Namespace, mirror: Path) -> Steps:
     """Build the steps a command line asks for."""
     keep = evidence.open_store(arguments.store, mirror, os.environ)
@@ -487,8 +552,24 @@ def main(argv: list[str] | None = None) -> int:
     every = commands.add_parser("norms", help="list every norm of a jurisdiction's collection")
     every.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
     every.add_argument("--laws", type=Path, required=True, help="a checkout of open-world-laws")
+    again = commands.add_parser("capture", help="ask again for a capture of a raw copy's page")
+    again.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
+    again.add_argument("raw_sha256", help="the raw copy, as its norm entry names it")
+    again.add_argument("--mirror", type=Path, default=ROOT, help="the checkout to write to")
     arguments = parser.parse_args(argv)
     try:
+        if arguments.command == "capture":
+            mirror = arguments.mirror.resolve()
+            settings = capture.load_settings(mirror)
+
+            def asked_for(url: str) -> str | None:
+                return capture.request_capture(url, settings)
+
+            recorded = recapture(
+                mirror, arguments.jurisdiction, arguments.raw_sha256, asked_for, mirror_checks
+            )
+            print(manifest_files.line(recorded), end="")
+            return 0
         if arguments.command == "norms":
             chosen = ADAPTERS.get(arguments.jurisdiction)
             if chosen is None:
