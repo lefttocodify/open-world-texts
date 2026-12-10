@@ -1,0 +1,498 @@
+"""Spain's official gazette, the Boletín Oficial del Estado: its consolidated legislation.
+
+Written for the agency's own documentation of its open data interface, "API
+para el acceso a la colección de Legislación Consolidada" (version of
+2 September 2025), and checked against the pages it serves. README.md gives
+the rules in words.
+
+A norm's page is GET /datosabiertos/api/legislacion-consolidada/id/<id> in
+XML: <response><status> with <code> 200, then <data> with <metadatos> (what
+the agency says about the norm), <analisis>, <metadata-eli> and <texto>.
+The text is a list of <bloque> elements, each with an id, a tipo and a
+titulo, and each holds one <version> for every wording it has had, with the
+day that wording came into force (fecha_vigencia) and the norm that
+published it (id_norma).
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mirror"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "text"))
+
+import adapter
+import boe_ids
+import extract
+import layout
+import normalise
+
+SITE = "https://www.boe.es"
+API = f"{SITE}/datosabiertos/api/legislacion-consolidada"
+LANGUAGE = "es"
+ID_RE = re.compile(r"[A-Z]{2,5}-[A-Za-z]-[0-9]{4}-[0-9]{1,6}")
+PSEUDO_RE = re.compile(r"BOE-A-([0-9]{4})-(9[0-9]{4})")
+"""A version published in a regional gazette is listed under BOE-A and a number from 90000."""
+
+DAY_RE = re.compile(r"([0-9]{4})([0-9]{2})([0-9]{2})")
+STAMP_RE = re.compile(r"([0-9]{4})([0-9]{2})([0-9]{2})T[0-9]{6}Z")
+MARK_RE = re.compile(r"\((Derogad[oa]s?|Suprimid[oa]s?|Sin efecto|Sin contenido)\)\.?")
+ANNULLED_RE = re.compile(r"\(Anulad[oa]s?\)\.?")
+
+RANKS = {
+    "1070": "constitution",  # Constitución
+    "1180": "treaty",  # Acuerdo Internacional
+    "1290": "statute",  # Ley Orgánica
+    "1300": "statute",  # Ley
+    "1450": "statute",  # Ley Foral
+    "1310": "statute",  # Real Decreto Legislativo
+    "1470": "statute",  # Decreto Legislativo
+    "1480": "statute",  # Decreto Foral Legislativo
+    "1320": "decree",  # Real Decreto-ley
+    "1500": "decree",  # Decreto-ley
+    "1325": "decree",  # Decreto-ley Foral
+    "1220": "regulation",  # Reglamento
+    "1340": "regulation",  # Real Decreto
+    "1510": "regulation",  # Decreto
+    "1350": "regulation",  # Orden
+    "1370": "regulation",  # Resolución
+    "1390": "regulation",  # Circular
+    "1410": "regulation",  # Instrucción
+    "1020": "agreement",  # Acuerdo
+}
+"""The agency's rank codes (rango) on contract 1's scale. Any other code is other."""
+
+PROVISION_KIND = "precepto"
+HEADING_KIND = "encabezado"
+OTHER_KINDS = frozenset({"nota_inicial", HEADING_KIND, "firma", "preambulo", "instrumento"})
+"""Kinds of block that are not provisions: the initial note, headings, signatures, preambles."""
+
+ANNEX_CLASS = "anexo"
+"""The class of an annex's heading. The agency files an annex as a block of kind encabezado."""
+
+NOTE_CLASSES = frozenset({"", "soloTexto", "siempreSeVe", "docrel"})
+"""Classes of <blockquote> that hold the agency's notes, which are not the law's text."""
+
+NOTE_PREFIX = "noDesde"
+QUOTE_CLASSES = frozenset({"sangrado"})
+"""Classes of <blockquote> that are part of the law's text, such as a quoted passage."""
+
+NOTE_PARAGRAPHS = frozenset({"siempreSeVe", "nota_pie"})
+REFERENCE_CLASS = "refPost"
+HEADING_CLASSES = frozenset({"articulo", ANNEX_CLASS})
+
+
+class CutError(ValueError):
+    """A page that is not a consolidated text of the gazette's interface."""
+
+
+def norm_url(norm: str) -> str:
+    """Return the link of a norm's page in the interface.
+
+    Raises:
+        CutError: the identifier is not one the gazette gives.
+    """
+    if ID_RE.fullmatch(norm) is None:
+        message = f"'{norm}' is not an identifier of the gazette, such as BOE-A-2015-11430"
+        raise CutError(message)
+    return f"{API}/id/{norm}"
+
+
+def norm_from_link(url: str) -> str | None:
+    """Return the norm a link of the gazette is about, or None.
+
+    The interface's link, /datosabiertos/api/legislacion-consolidada/id/<id>,
+    the consolidated text's page, /buscar/act.php?id=<id>, and the gazette
+    item's page, /buscar/doc.php?id=<id>, all name the norm.
+    """
+    parts = urlsplit(url)
+    prefix = urlsplit(API).path + "/id/"
+    if parts.path.startswith(prefix):
+        candidate = parts.path.removeprefix(prefix).split("/")[0]
+    elif parts.path in ("/buscar/act.php", "/buscar/doc.php"):
+        candidate = parse_qs(parts.query).get("id", [""])[0]
+    else:
+        return None
+    return candidate if ID_RE.fullmatch(candidate) else None
+
+
+def list_url(offset: int, limit: int) -> str:
+    """Return the link of one page of the list of every consolidated norm."""
+    return f"{API}?offset={offset}&limit={limit}"
+
+
+def _response_data(data: bytes) -> extract.Element:
+    """Read a response of the interface and return its <data>.
+
+    Raises:
+        CutError: the bytes are not XML, or not a successful response.
+    """
+    try:
+        root = extract.read_xml(data)
+    except extract.ExtractionError as error:
+        raise CutError(str(error)) from error
+    status = root.first("status")
+    code = status.first("code") if status is not None else None
+    found = root.first("data")
+    if root.tag != "response" or code is None or code.text().strip() != "200" or found is None:
+        message = "not a successful response of the gazette's interface"
+        raise CutError(message)
+    return found
+
+
+def parse_list(data: bytes) -> list[str]:
+    """Return the identifiers on one page of the list of consolidated norms.
+
+    Raises:
+        CutError: the page is not a list of the interface.
+    """
+    identifiers: list[str] = []
+    for item in _response_data(data).elements("item"):
+        found = item.first("identificador")
+        identifier = found.text().strip() if found is not None else ""
+        if ID_RE.fullmatch(identifier) is None:
+            message = f"an item of the list has no identifier of the gazette: {identifier!r}"
+            raise CutError(message)
+        identifiers.append(identifier)
+    return identifiers
+
+
+def _day(value: str | None) -> str | None:
+    """Return an AAAAMMDD date as YYYY-MM-DD, or None when it is missing or no real date."""
+    match = DAY_RE.fullmatch((value or "").strip())
+    if match is None:
+        return None
+    day = "-".join(match.groups())
+    return day if layout.is_date(day) else None
+
+
+def _field(metadata: extract.Element, name: str) -> str | None:
+    """Return the text of a field of <metadatos>, or None when it is missing or empty."""
+    found = metadata.first(name)
+    text = found.text().strip() if found is not None else ""
+    return text or None
+
+
+def _norm(metadata: extract.Element, retrieved: str, problems: list[str]) -> adapter.Norm:
+    """Read what the agency says about the norm."""
+    identifier = _field(metadata, "identificador") or ""
+    if ID_RE.fullmatch(identifier) is None:
+        message = f"the page names no norm the gazette identifies: {identifier!r}"
+        raise CutError(message)
+    title = _field(metadata, "titulo")
+    if title is None:
+        message = f"{identifier}: the page gives the norm no title"
+        raise CutError(message)
+    rank_field = metadata.first("rango")
+    code = rank_field.attributes.get("codigo", "") if rank_field is not None else ""
+    rank = RANKS.get(code, "other")
+    if code not in RANKS:
+        name = rank_field.text().strip() if rank_field is not None else ""
+        problems.append(f"rank code {code!r} ({name}) is not in the adapter's table; rank other")
+    in_force_from = _day(_field(metadata, "fecha_vigencia"))
+    if _field(metadata, "estatus_anulacion") == "S":
+        status, ended = "annulled", _day(_field(metadata, "fecha_anulacion"))
+    elif _field(metadata, "estatus_derogacion") == "S":
+        status, ended = "repealed", _day(_field(metadata, "fecha_derogacion"))
+    elif _field(metadata, "vigencia_agotada") == "S":
+        status, ended = "spent", None
+    elif in_force_from is not None and in_force_from > retrieved:
+        status, ended = "not-yet-in-force", None
+    else:
+        status, ended = "in-force", None
+    stamp = STAMP_RE.fullmatch(_field(metadata, "fecha_actualizacion") or "")
+    updated = "-".join(stamp.groups()) if stamp is not None else None
+    return adapter.Norm(
+        norm=identifier,
+        title=title,
+        rank=rank,
+        dated=_day(_field(metadata, "fecha_disposicion")),
+        published=_day(_field(metadata, "fecha_publicacion")),
+        in_force_from=in_force_from,
+        ended=ended,
+        updated=updated if updated is not None and layout.is_date(updated) else None,
+        status=status,
+    )
+
+
+def gazette_link(id_norma: str, norm: str) -> str:
+    """Return the link of the gazette item that published a version.
+
+    A version published in a regional gazette is listed as BOE-A-<year>-<n>
+    with n from 90000; its item is under the norm's own prefix, such as
+    DOGC-f-<year>-<n>.
+    """
+    match = PSEUDO_RE.fullmatch(id_norma)
+    prefix = norm.rsplit("-", 2)[0]
+    if match is not None and prefix != "BOE-A":
+        id_norma = f"{prefix}-{match[1]}-{match[2]}"
+    return f"{SITE}/buscar/doc.php?id={id_norma}"
+
+
+@dataclass(frozen=True)
+class _Wording:
+    """One version of a block, read."""
+
+    day: str
+    text: str
+    title: str | None
+    mark: str | None
+    gazette: str
+
+
+def _without_references(element: extract.Element) -> extract.Element:
+    """Return a copy of an element without the agency's reference links to other norms."""
+    children: list[extract.Element | str] = []
+    for child in element.children:
+        if isinstance(child, str):
+            children.append(child)
+        elif child.name != "a" or child.attributes.get("class") != REFERENCE_CLASS:
+            children.append(_without_references(child))
+    return extract.Element(element.tag, dict(element.attributes), children)
+
+
+def _law_text(version: extract.Element) -> tuple[extract.Element | None, str | None]:
+    """Keep the parts of a version that are the law's text, leaving the agency's notes out.
+
+    Returns the version with its notes left out, or None and the reason when
+    it holds a part the adapter does not know.
+    """
+    kept: list[extract.Element | str] = []
+    for child in version.children:
+        if isinstance(child, str):
+            kept.append(child)
+            continue
+        kind = child.attributes.get("class", "")
+        if child.name == "blockquote":
+            if kind in NOTE_CLASSES or kind.startswith(NOTE_PREFIX):
+                continue
+            if kind not in QUOTE_CLASSES:
+                return None, f"a passage of unknown class {kind!r}"
+        elif child.name == "p" and kind in NOTE_PARAGRAPHS:
+            continue
+        kept.append(_without_references(child))
+    return extract.Element("version", {}, kept), None
+
+
+def _title(version: extract.Element, block_title: str) -> str | None:
+    """Return a version's heading without the block's title in front, or None when it has none."""
+    heading = next(
+        (p for p in version.elements() if p.attributes.get("class") in HEADING_CLASSES), None
+    )
+    if heading is None:
+        return None
+    text = normalise.match_form(extract.extract(heading).text)
+    name = normalise.match_form(block_title)
+    if text.casefold().startswith(name.casefold()):
+        text = text[len(name) :]
+    title = text.strip(" .")
+    return title or None
+
+
+def _mark(text: str) -> str | None:
+    """Return the status a version's text marks, such as (Derogado), or None."""
+    paragraphs = text.rstrip("\n").split("\n\n")
+    if len(paragraphs) > 2:  # noqa: PLR2004
+        return None
+    last = paragraphs[-1].strip()
+    if MARK_RE.fullmatch(last):
+        return "repealed"
+    if ANNULLED_RE.fullmatch(last):
+        return "annulled"
+    return None
+
+
+def _wordings(
+    block: extract.Element, norm: str, retrieved: str, problems: list[str]
+) -> list[_Wording]:
+    """Read every version of a block that can be cut cleanly, in date order, one per day."""
+    label = f"{block.attributes.get('id', '?')} ({block.attributes.get('titulo', '')})"
+    by_day: dict[str, _Wording] = {}
+    for version in block.elements("version"):
+        day = _day(version.attributes.get("fecha_vigencia"))
+        if day is None:
+            problems.append(
+                f"{label}: a version gives no day it came into force; dated {retrieved}"
+            )
+            day = retrieved
+        law, reason = _law_text(version)
+        if law is None:
+            problems.append(f"{label}: version {day} holds {reason}; left out")
+            continue
+        extraction = extract.extract(law)
+        if extraction.losses:
+            lost = ", ".join(sorted(set(extraction.losses)))
+            problems.append(
+                f"{label}: version {day} holds what text cannot show ({lost}); left out"
+            )
+            continue
+        try:
+            text = normalise.normalise(extraction.text)
+        except normalise.NormalisationError as error:
+            problems.append(f"{label}: version {day}: {error}; left out")
+            continue
+        id_norma = version.attributes.get("id_norma", "")
+        if ID_RE.fullmatch(id_norma) is None:
+            problems.append(f"{label}: version {day} names no norm that published it")
+            id_norma = norm
+        if day in by_day:
+            problems.append(f"{label}: two versions from {day}; the later one in the page is kept")
+        title = _title(version, block.attributes.get("titulo", ""))
+        by_day[day] = _Wording(day, text, title, _mark(text), gazette_link(id_norma, norm))
+    wordings: list[_Wording] = []
+    for wording in sorted(by_day.values(), key=lambda w: w.day):
+        if not wordings or wordings[-1].text != wording.text:
+            wordings.append(wording)
+    return wordings
+
+
+def _is_annex(block: extract.Element) -> bool:
+    """Say whether a heading block is an annex: its heading, of class anexo, and then its text.
+
+    A heading block whose only content, the agency's notes left out, is that
+    heading is a heading, as the headings of titles and chapters are.
+    """
+    for version in block.elements("version"):
+        parts = version.elements()
+        if not parts or parts[0].attributes.get("class") != ANNEX_CLASS:
+            continue
+        law, _ = _law_text(version)
+        if law is None or len(law.elements()) > 1:
+            return True
+    return False
+
+
+def _heading(version: extract.Element) -> str | None:
+    """Return a version's heading as the id rule reads it: its first paragraph of class articulo."""
+    for paragraph in version.elements("p"):
+        if paragraph.attributes.get("class") == "articulo":
+            return paragraph.text()
+    return None
+
+
+def _named_blocks(
+    text: extract.Element, problems: list[str], left_out: Counter[str]
+) -> list[tuple[boe_ids.Block, extract.Element]]:
+    """Return the blocks the id rule names, in order, counting or remarking the others."""
+    found: list[tuple[boe_ids.Block, extract.Element]] = []
+    for block in text.elements("bloque"):
+        kind = block.attributes.get("tipo", "")
+        title, anchor = block.attributes.get("titulo", ""), block.attributes.get("id", "")
+        versions = block.elements("version")
+        if kind == HEADING_KIND:
+            annex = _is_annex(block)
+            if not annex:
+                left_out[kind] += 1
+            item = boe_ids.Block(boe_ids.ANNEX if annex else boe_ids.HEADING, title, anchor)
+            found.append((item, block))
+        elif kind == PROVISION_KIND and versions:
+            headings = tuple(_heading(version) for version in versions)
+            found.append((boe_ids.Block(boe_ids.PRECEPTO, title, anchor, headings), block))
+        elif kind in OTHER_KINDS:
+            left_out[kind] += 1
+        elif kind != PROVISION_KIND:
+            problems.append(f"{anchor or '?'}: a block of kind {kind!r}, not cut")
+    return found
+
+
+def _blocks(
+    text: extract.Element, norm: str, problems: list[str], left_out: Counter[str]
+) -> dict[str, extract.Element]:
+    """Return the provision blocks by provision id, leaving out what is not a provision.
+
+    The ids follow contract 1's rule for Spain, which boe_ids applies.
+    """
+    found = _named_blocks(text, problems, left_out)
+    named, remarks = boe_ids.name(norm, [item for item, _ in found])
+    problems.extend(remarks)
+    blocks: dict[str, extract.Element] = {}
+    for (item, block), result in zip(found, named, strict=True):
+        provision = result.provision
+        if provision is None:
+            continue
+        if item.title.startswith("["):
+            left_out[item.title] += 1
+        elif layout.PROVISION_RE.fullmatch(provision) and len(provision) <= layout.PROVISION_MAX:
+            blocks[provision] = block
+        else:
+            problems.append(f"{block.attributes.get('id', '?')}: no provision id: {provision!r}")
+    return blocks
+
+
+def cut(data: bytes, retrieved: str) -> adapter.Cut:
+    """Cut a norm's page into its norm entry and its provisions' versions.
+
+    Args:
+        data: the page as fetched from /id/<id>.
+        retrieved: the day it was fetched, YYYY-MM-DD.
+
+    Raises:
+        CutError: the page is not a consolidated text of the interface.
+    """
+    found = _response_data(data)
+    metadata, text = found.first("metadatos"), found.first("texto")
+    if metadata is None or text is None:
+        message = "the page has no <metadatos> or no <texto>"
+        raise CutError(message)
+    problems: list[str] = []
+    left_out: Counter[str] = Counter()
+    norm = _norm(metadata, retrieved, problems)
+    versions: list[adapter.Version] = []
+    for provision, block in _blocks(text, norm.norm, problems, left_out).items():
+        wordings = _wordings(block, norm.norm, retrieved, problems)
+        effective = [w for w in wordings if w.day <= retrieved]
+        current = (effective[-1].mark if effective else None) or norm.status
+        versions.extend(
+            adapter.Version(
+                provision=provision,
+                version=wording.day,
+                title=wording.title,
+                text=wording.text,
+                status="not-yet-in-force" if wording.day > retrieved else current,
+                gazette=wording.gazette,
+            )
+            for wording in wordings
+        )
+    return adapter.Cut(
+        norm=norm,
+        language=LANGUAGE,
+        authentic=False,
+        versions=tuple(versions),
+        problems=tuple(problems),
+        left_out=tuple(sorted(left_out.items())),
+    )
+
+
+@dataclass(frozen=True)
+class Gazette:
+    """The adapter, as the import uses it."""
+
+    accept: str | None = "application/xml"
+
+    def norm_url(self, norm: str) -> str:
+        """Return the link of a norm's page in the interface."""
+        return norm_url(norm)
+
+    def norm_from_link(self, url: str) -> str | None:
+        """Return the norm a link of the gazette is about, or None."""
+        return norm_from_link(url)
+
+    def list_url(self, offset: int, limit: int) -> str:
+        """Return the link of one page of the list of every consolidated norm."""
+        return list_url(offset, limit)
+
+    def parse_list(self, data: bytes) -> list[str]:
+        """Return the identifiers on one page of the list of consolidated norms."""
+        return parse_list(data)
+
+    def cut(self, data: bytes, retrieved: str) -> adapter.Cut:
+        """Cut a norm's page into its norm entry and its provisions' versions."""
+        return cut(data, retrieved)
+
+
+ADAPTER = Gazette()
