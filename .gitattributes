@@ -1,3 +1,7 @@
 # Style kit 1: the same lines in every Open World Laws repository.
 # Every text file is stored and checked out with LF line endings.
 * text=auto eol=lf
+
+# Snapshot files (<provision>@<version>.<language>.md) hold law text: git
+# stores and checks them out byte for byte, with no line-ending conversion.
+*@*.md -text
