@@ -1,0 +1,520 @@
+"""Import a norm from an approved publisher into the mirror, or list a collection's norms.
+
+    python tools/importer/importer.py import ES BOE-A-2015-11430
+        --laws ../open-world-laws --store local:../evidence
+    python tools/importer/importer.py import ES
+        https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430
+        --laws ../open-world-laws --store r2 --capture
+    python tools/importer/importer.py norms ES --laws ../open-world-laws
+
+The import checks the link against the jurisdiction's approved publishers in
+the main repository's registry, fetches the page within the limits of
+tools/import.toml, keeps its bytes in the evidence store, asks a web archive
+for a capture when told to, cuts the page with the publisher's adapter,
+writes the snapshot files and the norm entry, and runs the mirror's checks,
+which also write the manifest. README.md gives every rule.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mirror"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "text"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "store"))
+
+import adapter
+import boe
+import capture
+import evidence
+import extract
+import fetch
+import front_matter
+import layout
+import licences
+import manifest_files
+import normalise
+import registry
+import store
+
+ROOT = Path(__file__).resolve().parents[2]
+"""The root of this repository: the mirror the import writes to unless told otherwise."""
+
+ADAPTERS: dict[str, adapter.Adapter] = {"ES": boe.ADAPTER}
+"""The publisher format of each jurisdiction whose texts the import can cut."""
+
+LOGIN_RE = re.compile(r"[A-Za-z0-9](?:-?[A-Za-z0-9])*")
+LOGIN_MAX = 39
+LIST_PAGE = 10000
+"""How many norms the list command asks for at a time."""
+
+
+class ImportRefusedError(Exception):
+    """The import cannot go on: what it was asked for, or what it would write, breaks a rule."""
+
+
+@dataclass(frozen=True)
+class Source:
+    """Which norm to import, from which page, and who publishes it."""
+
+    jurisdiction: str
+    norm: str
+    url: str
+    publisher: registry.Publisher
+    domains: frozenset[str]
+    """Every domain approved for the jurisdiction: no fetch leaves them, redirects included."""
+
+
+@dataclass(frozen=True)
+class Steps:
+    """How the import reaches the world, so that a test or a dry run can stand in for it."""
+
+    keep: store.Store
+    """The evidence store, which keeps every raw copy under its SHA-256."""
+    fetch_page: Callable[[Source, adapter.Adapter], fetch.Page]
+    capture_page: Callable[[str], str | None] | None
+    """Asks a web archive for a capture and returns its link; None when no capture is asked."""
+    check: Callable[[Path], list[str]]
+    """Runs the mirror's checks on a checkout and returns the problems."""
+
+
+@dataclass(frozen=True)
+class Request:
+    """What to import."""
+
+    jurisdiction: str
+    target: str
+    """An official link, or the norm's identifier."""
+    requested_by: str | None = None
+    """The GitHub account that asked for the import; None for the project's own."""
+
+
+@dataclass(frozen=True)
+class Copy:
+    """The raw copy an import cuts: the page as fetched, where it is kept, and its capture."""
+
+    page: fetch.Page
+    raw_sha256: str
+    store: str
+    capture: str
+    """captured, failed, or none when no capture was asked for."""
+    capture_url: str | None
+
+
+@dataclass(frozen=True)
+class Report:
+    """What an import did."""
+
+    source: Source
+    cut: adapter.Cut
+    copy: Copy
+    written: tuple[str, ...]
+    unchanged: tuple[str, ...]
+    norm_file: str | None
+    """The norm file the new norm entry went to; None when the mirror had that entry."""
+
+
+def resolve(entry: registry.Entry, chosen: adapter.Adapter, target: str) -> Source:
+    """Find the norm and the page that an official link, or a norm's identifier, names.
+
+    Raises:
+        ImportRefusedError: the link is not https on an approved domain, names
+            no norm, or the norm's page is not on an approved domain.
+    """
+    domains = ", ".join(sorted(entry.domains)) or "none"
+    if "://" in target:
+        if entry.publisher_of(target) is None:
+            message = (
+                f"{target} is not an https link on a domain approved for "
+                f"{entry.jurisdiction} ({domains})"
+            )
+            raise ImportRefusedError(message)
+        norm = chosen.norm_from_link(target)
+        if norm is None:
+            message = f"{target} names no norm the adapter can find; give the norm's identifier"
+            raise ImportRefusedError(message)
+    else:
+        norm = target
+    try:
+        url = chosen.norm_url(norm)
+    except ValueError as error:
+        raise ImportRefusedError(str(error)) from error
+    publisher = entry.publisher_of(url)
+    if publisher is None:
+        message = f"{url} is not on a domain approved for {entry.jurisdiction} ({domains})"
+        raise ImportRefusedError(message)
+    return Source(entry.jurisdiction, norm, url, publisher, entry.domains)
+
+
+def snapshot_files(
+    source: Source, cut: adapter.Cut, copy: Copy, requested_by: str | None
+) -> dict[str, bytes]:
+    """Write each version of the cut as a snapshot file, by path."""
+    files: dict[str, bytes] = {}
+    for version in cut.versions:
+        text = version.text.encode("utf-8")
+        key = layout.SnapshotKey(
+            source.jurisdiction, version.provision, version.version, cut.language
+        )
+        fields: dict[str, front_matter.Value] = {
+            "provision": version.provision,
+            "version": version.version,
+            "language": cut.language,
+            "authentic": cut.authentic,
+            "gazette": version.gazette,
+            "act": cut.norm.norm,
+            "status": version.status,
+            "requested_by": requested_by,
+            "title": version.title,
+            "publisher": source.publisher.name,
+            "url": copy.page.url,
+            "retrieved": copy.page.fetched_at[:10],
+            "tier": source.publisher.tier,
+            "licence": source.publisher.licence,
+            "verification": "fetched",
+            "norm": normalise.VERSION,
+            "extract": extract.VERSION,
+            "rank": cut.norm.rank,
+            "raw_sha256": copy.raw_sha256,
+            "fetched_at": copy.page.fetched_at,
+            "capture": copy.capture,
+            "capture_url": copy.capture_url,
+            "sha256": store.digest(text),
+        }
+        files[layout.snapshot_path(key)] = (
+            front_matter.OPEN + front_matter.render(fields) + b"---\n" + text
+        )
+    return files
+
+
+def norm_entry(
+    source: Source, cut: adapter.Cut, copy: Copy, licence_class: str
+) -> dict[str, object]:
+    """Write the norm entry of a fetch: what the publisher says about the whole norm."""
+    norm = cut.norm
+    return {
+        "jurisdiction": source.jurisdiction,
+        "norm": norm.norm,
+        "title": norm.title,
+        "rank": norm.rank,
+        "dated": norm.dated,
+        "published": norm.published,
+        "in_force_from": norm.in_force_from,
+        "ended": norm.ended,
+        "updated": norm.updated,
+        "status": norm.status,
+        "publisher": source.publisher.name,
+        "url": copy.page.url,
+        "raw_sha256": copy.raw_sha256,
+        "fetched_at": copy.page.fetched_at,
+        "licence": source.publisher.licence,
+        "licence_class": licence_class,
+    }
+
+
+def norm_file(jurisdiction: str, norm: str) -> str:
+    """Return the norm file, relative to the mirror's root, that holds a norm's entries."""
+    return f"manifest/{layout.folder_of(jurisdiction)}/norms/{layout.shard(norm)}.jsonl"
+
+
+def _has_entry(path: Path, norm: str, raw_sha256: str) -> bool:
+    """Say whether a norm file holds an entry for a norm and a raw copy."""
+    if not path.is_file():
+        return False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        entry = json.loads(line)
+        if entry.get("norm") == norm and entry.get("raw_sha256") == raw_sha256:
+            return True
+    return False
+
+
+def compare(mirror: Path, files: Mapping[str, bytes]) -> tuple[dict[str, bytes], list[str]]:
+    """Split the files into new ones and those the mirror holds with the same text.
+
+    Raises:
+        ImportRefusedError: the mirror holds a version with another text; a
+            second import of a version may never change its text.
+    """
+    new: dict[str, bytes] = {}
+    unchanged: list[str] = []
+    refused: list[str] = []
+    for path, data in files.items():
+        target = mirror / path
+        if not target.exists():
+            new[path] = data
+        elif front_matter.split(target.read_bytes()).text == front_matter.split(data).text:
+            unchanged.append(path)
+        else:
+            refused.append(f"{path}: the mirror holds this version with another text")
+    if refused:
+        message = "\n".join(
+            [*refused, "a second import of a version may not change its text; nothing was written"]
+        )
+        raise ImportRefusedError(message)
+    return new, unchanged
+
+
+def _write(
+    mirror: Path, files: Mapping[str, bytes], entry: tuple[str, str] | None
+) -> Callable[[], None]:
+    """Write new snapshot files and a norm entry, and return what undoes it."""
+    created: list[Path] = []
+    shard = mirror / entry[0] if entry is not None else None
+    before = shard.read_bytes() if shard is not None and shard.is_file() else None
+
+    def undo() -> None:
+        for path in created:
+            path.unlink(missing_ok=True)
+        if shard is not None:
+            if before is None:
+                shard.unlink(missing_ok=True)
+            else:
+                shard.write_bytes(before)
+
+    try:
+        for path, data in files.items():
+            target = mirror / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            created.append(target)
+        if shard is not None and entry is not None:
+            shard.parent.mkdir(parents=True, exist_ok=True)
+            with shard.open("a", encoding="utf-8") as out:
+                out.write(entry[1])
+    except OSError:
+        undo()
+        raise
+    return undo
+
+
+def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Report:
+    """Import one norm into a checkout of the mirror.
+
+    Args:
+        request: what to import.
+        mirror: the root of the checkout of this repository to write to.
+        laws: the root of a checkout of open-world-laws, for its registry.
+        steps: how to fetch, keep, capture and check.
+
+    Raises:
+        ImportRefusedError: a rule refuses the import; nothing stays written.
+        registry.RegistryError, fetch.FetchError, store.StoreError: as their
+            names say.
+    """
+    jurisdiction, requested_by = request.jurisdiction, request.requested_by
+    if requested_by is not None and not (
+        LOGIN_RE.fullmatch(requested_by) and len(requested_by) <= LOGIN_MAX
+    ):
+        message = f"'{requested_by}' is not a GitHub account name"
+        raise ImportRefusedError(message)
+    entry = registry.load(laws, jurisdiction)
+    chosen = ADAPTERS.get(jurisdiction)
+    if chosen is None:
+        message = f"no publisher format is written for {jurisdiction}; its texts come in by hand"
+        raise ImportRefusedError(message)
+    source = resolve(entry, chosen, request.target)
+    accepted = licences.load(mirror).get(source.publisher.licence)
+    if accepted is None or accepted.licence_class != "open":
+        message = (
+            f"{source.publisher.name}'s licence {source.publisher.licence} is not accepted as open"
+        )
+        raise ImportRefusedError(message)
+    page = steps.fetch_page(source, chosen)
+    raw_sha256 = steps.keep.put(page.data)
+    capture_url = steps.capture_page(page.url) if steps.capture_page is not None else None
+    state = "none" if steps.capture_page is None else "captured" if capture_url else "failed"
+    try:
+        cut = chosen.cut(page.data, page.fetched_at[:10])
+    except ValueError as error:
+        message = f"{page.url}: {error}"
+        raise ImportRefusedError(message) from error
+    if cut.norm.norm != source.norm:
+        message = f"{page.url} is the page of {cut.norm.norm}, not of {source.norm}"
+        raise ImportRefusedError(message)
+    copy = Copy(page, raw_sha256, steps.keep.name, state, capture_url)
+    new, unchanged = compare(mirror, snapshot_files(source, cut, copy, requested_by))
+    entry_path = norm_file(jurisdiction, cut.norm.norm)
+    line = None
+    if not _has_entry(mirror / entry_path, cut.norm.norm, raw_sha256):
+        line = manifest_files.line(norm_entry(source, cut, copy, accepted.licence_class))
+    undo = _write(mirror, new, (entry_path, line) if line is not None else None)
+    problems = steps.check(mirror)
+    if problems:
+        undo()
+        steps.check(mirror)
+        message = "\n".join(
+            ["the mirror's checks refuse the result, so nothing was kept:", *problems]
+        )
+        raise ImportRefusedError(message)
+    return Report(
+        source,
+        cut,
+        copy,
+        tuple(sorted(new)),
+        tuple(sorted(unchanged)),
+        entry_path if line is not None else None,
+    )
+
+
+def mirror_checks(mirror: Path) -> list[str]:
+    """Write the manifest with the mirror's own tool, then check the mirror; return the problems."""
+    for command in ("manifest", "check"):
+        result = subprocess.run(
+            [sys.executable, str(mirror / "tools" / "mirror"), command],
+            cwd=mirror,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            lines = [line for line in result.stdout.splitlines() if line]
+            return lines or [f"tools/mirror {command} failed: {result.stderr.strip()}"]
+    return []
+
+
+def summary(report: Report) -> list[str]:
+    """Say what an import did, in lines of text."""
+    cut, norm, copy = report.cut, report.cut.norm, report.copy
+    lines = [
+        f"{norm.norm}: {norm.title}",
+        f"  {norm.rank}, {norm.status}, last updated by the publisher {norm.updated or 'never'}",
+        f"  raw copy {copy.raw_sha256}: {len(copy.page.data)} bytes from {copy.page.url},",
+        f"  fetched {copy.page.fetched_at}, kept in {copy.store}",
+        f"  capture: {copy.capture}" + (f", {copy.capture_url}" if copy.capture_url else ""),
+        f"  {cut.provisions} provisions, {len(cut.versions)} versions: "
+        f"{len(report.written)} files written, {len(report.unchanged)} already in the mirror",
+        "  norm entry: "
+        + (f"added to {report.norm_file}" if report.norm_file else "already in the mirror"),
+    ]
+    if cut.left_out:
+        parts = ", ".join(f"{kind} {count}" for kind, count in cut.left_out)
+        lines.append(f"  not provisions, left out: {parts}")
+    remarks = len(cut.problems)
+    clean = "yes" if not remarks else f"no, {remarks} remark{'s' if remarks > 1 else ''}"
+    lines.append(f"  cut cleanly: {clean}")
+    lines.extend(f"    {problem}" for problem in cut.problems)
+    return lines
+
+
+def list_norms(
+    entry: registry.Entry,
+    chosen: adapter.Adapter,
+    limits: fetch.Limits,
+    get: Callable[[str, frozenset[str], fetch.Limits, str | None], fetch.Page] = fetch.fetch,
+) -> list[str]:
+    """Return every norm of a jurisdiction's collection, page by page, until a page is empty.
+
+    Raises:
+        ImportRefusedError: a page is not a page of the list, or the list
+            repeats itself.
+        fetch.FetchError: a page cannot be fetched.
+    """
+    norms: list[str] = []
+    seen: set[str] = set()
+    while True:
+        page = get(chosen.list_url(len(norms), LIST_PAGE), entry.domains, limits, chosen.accept)
+        try:
+            found = chosen.parse_list(page.data)
+        except ValueError as error:
+            message = f"{page.url}: {error}"
+            raise ImportRefusedError(message) from error
+        if not found:
+            return norms
+        if seen.intersection(found) or len(set(found)) < len(found):
+            message = f"the list repeats norms after the first {len(norms)}"
+            raise ImportRefusedError(message)
+        seen.update(found)
+        norms.extend(found)
+
+
+def _steps(arguments: argparse.Namespace, mirror: Path) -> Steps:
+    """Build the steps a command line asks for."""
+    keep = evidence.open_store(arguments.store, mirror, os.environ)
+    if arguments.raw is not None:
+        if arguments.capture or arguments.fetched_at is None:
+            message = "--raw needs --fetched-at, and cannot go with --capture"
+            raise ImportRefusedError(message)
+        if not layout.is_time(arguments.fetched_at):
+            message = f"--fetched-at '{arguments.fetched_at}' is not YYYY-MM-DDTHH:MM:SSZ"
+            raise ImportRefusedError(message)
+        data = arguments.raw.read_bytes()
+        fetched_at = str(arguments.fetched_at)
+
+        def saved(source: Source, _chosen: adapter.Adapter) -> fetch.Page:
+            return fetch.Page(source.url, data, None, fetched_at)
+
+        return Steps(keep, saved, None, mirror_checks)
+    limits = fetch.load_limits(mirror)
+
+    def fetched(source: Source, chosen: adapter.Adapter) -> fetch.Page:
+        return fetch.fetch(source.url, source.domains, limits, chosen.accept)
+
+    asked = None
+    if arguments.capture:
+        settings = capture.load_settings(mirror)
+
+        def asked_for(url: str) -> str | None:
+            return capture.request_capture(url, settings)
+
+        asked = asked_for
+    return Steps(keep, fetched, asked, mirror_checks)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run a command and return the exit status."""
+    parser = argparse.ArgumentParser(
+        prog="python tools/importer/importer.py", description=__doc__.splitlines()[0]
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    one = commands.add_parser("import", help="import one norm")
+    one.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
+    one.add_argument("target", help="an official link, or the norm's identifier")
+    one.add_argument("--laws", type=Path, required=True, help="a checkout of open-world-laws")
+    one.add_argument("--store", required=True, help="the evidence store: local:<folder> or r2")
+    one.add_argument("--capture", action="store_true", help="ask a web archive for a capture")
+    one.add_argument("--requested-by", help="the GitHub account that asked for the import")
+    one.add_argument("--raw", type=Path, help="cut a raw copy saved earlier instead of fetching")
+    one.add_argument("--fetched-at", help="with --raw: when it was fetched, YYYY-MM-DDTHH:MM:SSZ")
+    one.add_argument("--mirror", type=Path, default=ROOT, help="the checkout to write to")
+    every = commands.add_parser("norms", help="list every norm of a jurisdiction's collection")
+    every.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
+    every.add_argument("--laws", type=Path, required=True, help="a checkout of open-world-laws")
+    arguments = parser.parse_args(argv)
+    try:
+        if arguments.command == "norms":
+            chosen = ADAPTERS.get(arguments.jurisdiction)
+            if chosen is None:
+                message = f"no publisher format is written for {arguments.jurisdiction}"
+                raise ImportRefusedError(message)
+            entry = registry.load(arguments.laws, arguments.jurisdiction)
+            norms = list_norms(entry, chosen, fetch.load_limits(ROOT))
+            print("\n".join(norms))
+            print(f"{len(norms)} norms", file=sys.stderr)
+            return 0
+        mirror = arguments.mirror.resolve()
+        request = Request(arguments.jurisdiction, arguments.target, arguments.requested_by)
+        report = import_norm(request, mirror, arguments.laws, _steps(arguments, mirror))
+    except (
+        ImportRefusedError,
+        registry.RegistryError,
+        fetch.FetchError,
+        capture.CaptureError,
+        store.StoreError,
+        OSError,
+    ) as error:
+        print(f"refused: {error}", file=sys.stderr)
+        return 1
+    print("\n".join(summary(report)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

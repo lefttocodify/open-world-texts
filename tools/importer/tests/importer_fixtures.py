@@ -1,8 +1,9 @@
-"""What the importer's tests share: the gazette's raw copies, a registry and a fake site."""
+"""What the importer's tests share: the gazette's raw copies, a registry, a site and a mirror."""
 
 from __future__ import annotations
 
 import gzip
+import shutil
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -12,11 +13,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mirror"))
 
 import fetch
+import licences
+import manifest_files
+import snapshots
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 FIXTURES = HERE / "fixtures" / "boe"
 RETRIEVED = "2026-12-10"
+FETCHED_AT = "2026-12-10T08:44:20Z"
 NORMS = (
     "BOE-A-1978-31229",
     "BOE-A-2015-11430",
@@ -63,6 +68,28 @@ def laws(folder: Path) -> Path:
         path.parent.mkdir(parents=True)
         path.write_text(text, encoding="utf-8")
     return folder
+
+
+def mirror(folder: Path) -> Path:
+    """Make a mirror in a folder, with the schemas and licences its checks need, and return it."""
+    shutil.copytree(ROOT / "schemas", folder / "schemas")
+    (folder / "tools").mkdir()
+    shutil.copy(ROOT / "tools" / "licences.toml", folder / "tools" / "licences.toml")
+    shutil.copy(ROOT / "tools" / "import.toml", folder / "tools" / "import.toml")
+    return folder
+
+
+def files(folder: Path) -> list[str]:
+    """Return every file under a folder, relative to it, sorted."""
+    return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
+
+
+def check(folder: Path) -> list[str]:
+    """Run the mirror's checks of snapshots and norm entries on a folder, without git."""
+    paths = files(folder)
+    _, problems = snapshots.check_all(folder, paths)
+    _, found = manifest_files.read_norm_entries(folder, paths, licences.load(folder))
+    return problems + found
 
 
 @dataclass

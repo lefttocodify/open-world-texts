@@ -1,0 +1,388 @@
+"""Tests for the import: what it writes, and what it refuses."""
+
+from __future__ import annotations
+
+import contextlib
+import dataclasses
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from collections.abc import Callable
+from pathlib import Path
+from unittest import mock
+from urllib.parse import parse_qs, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mirror"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "store"))
+
+import adapter
+import boe
+import fetch
+import front_matter
+import importer
+import importer_fixtures
+import registry
+import store
+from importer_fixtures import API, FETCHED_AT, LIMITS, Response, Site
+
+NORM = "BOE-A-2018-16672"
+URL = f"{API}/id/{NORM}"
+ARTICLE = f"ES/{NORM.lower()}/articulo-unico@2018-12-07.es.md"
+FINAL = f"ES/{NORM.lower()}/disposicion-final-unica@2018-12-07.es.md"
+
+
+class Import(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.laws = importer_fixtures.laws(self.folder / "laws")
+        self.mirror = importer_fixtures.mirror(self.folder / "mirror")
+        self.keep = store.LocalStore(self.folder / "evidence")
+        self.site = Site({URL: Response(body=importer_fixtures.raw(NORM))})
+        self.before = importer_fixtures.files(self.mirror)
+
+    def steps(
+        self,
+        site: Site | None = None,
+        limits: fetch.Limits = LIMITS,
+        capture: Callable[[str], str | None] | None = None,
+        fetched_at: str = FETCHED_AT,
+    ) -> importer.Steps:
+        used = site or self.site
+
+        def page(source: importer.Source, chosen: adapter.Adapter) -> fetch.Page:
+            found = fetch.fetch(source.url, source.domains, limits, chosen.accept, used.open)
+            return fetch.Page(found.url, found.data, found.content_type, fetched_at)
+
+        return importer.Steps(self.keep, page, capture, importer_fixtures.check)
+
+    def run_import(
+        self,
+        target: str = NORM,
+        steps: importer.Steps | None = None,
+        requested_by: str | None = None,
+        jurisdiction: str = "ES",
+    ) -> importer.Report:
+        request = importer.Request(jurisdiction, target, requested_by)
+        return importer.import_norm(request, self.mirror, self.laws, steps or self.steps())
+
+    def fields(self, path: str) -> dict[str, front_matter.Value]:
+        data = (self.mirror / path).read_bytes()
+        fields, problems = front_matter.parse(front_matter.split(data).front_matter)
+        self.assertEqual(problems, [])
+        return fields
+
+    def norm_lines(self) -> list[dict[str, object]]:
+        path = self.mirror / importer.norm_file("ES", NORM)
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+    def assert_nothing_written(self) -> None:
+        self.assertEqual(importer_fixtures.files(self.mirror), self.before)
+
+    def test_an_import_writes_snapshots_and_a_norm_entry_that_pass_the_checks(self) -> None:
+        report = self.run_import()
+        self.assertEqual(report.written, (ARTICLE, FINAL))
+        self.assertEqual((report.unchanged, report.copy.capture), ((), "none"))
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+        self.assertTrue(self.keep.has(report.copy.raw_sha256))
+        self.assertEqual(self.keep.get(report.copy.raw_sha256), importer_fixtures.raw(NORM))
+        fields = self.fields(ARTICLE)
+        expected = {
+            "provision": f"{NORM.lower()}/articulo-unico",
+            "version": "2018-12-07",
+            "language": "es",
+            "authentic": False,
+            "gazette": f"https://www.boe.es/buscar/doc.php?id={NORM}",
+            "act": NORM,
+            "status": "in-force",
+            "requested_by": None,
+            "publisher": "Agencia Estatal Boletín Oficial del Estado",
+            "url": URL,
+            "retrieved": "2026-12-10",
+            "tier": "official",
+            "licence": "es-boe-2024",
+            "verification": "fetched",
+            "rank": "statute",
+            "raw_sha256": report.copy.raw_sha256,
+            "fetched_at": FETCHED_AT,
+            "capture": "none",
+            "capture_url": None,
+        }
+        self.assertEqual({name: fields[name] for name in expected}, expected)
+        text = front_matter.split((self.mirror / ARTICLE).read_bytes()).text
+        self.assertEqual(fields["sha256"], store.digest(text))
+        self.assertTrue(
+            text.startswith("Artículo único. Modificación de la Ley Orgánica 5/1985".encode())
+        )
+        [entry] = self.norm_lines()
+        self.assertEqual(
+            (entry["norm"], entry["status"], entry["updated"], entry["raw_sha256"]),
+            (NORM, "in-force", "2025-12-20", report.copy.raw_sha256),
+        )
+        lines = importer.summary(report)
+        self.assertIn("  2 provisions, 2 versions: 2 files written, 0 already in the mirror", lines)
+        self.assertIn("  cut cleanly: yes", lines)
+        remarks = ("a37: two versions from 2026-10-23", "rank code '9999' is not in the table")
+        for count, ending in ((1, "1 remark"), (2, "2 remarks")):
+            cut = dataclasses.replace(report.cut, problems=remarks[:count])
+            lines = importer.summary(dataclasses.replace(report, cut=cut))
+            self.assertIn(f"  cut cleanly: no, {ending}", lines)
+            self.assertEqual(lines[-count:], [f"    {remark}" for remark in remarks[:count]])
+
+    def test_an_official_link_names_the_norm_to_import(self) -> None:
+        report = self.run_import(f"https://www.boe.es/buscar/act.php?id={NORM}")
+        self.assertEqual(report.written, (ARTICLE, FINAL))
+        self.assertEqual([url for _, url, _ in self.site.requests], [URL])
+
+    def test_a_link_off_the_approved_list_is_refused_before_any_fetch(self) -> None:
+        for link in (
+            f"https://www.boe.es.example/buscar/act.php?id={NORM}",
+            f"http://www.boe.es/buscar/act.php?id={NORM}",
+            f"https://boe.example/buscar/act.php?id={NORM}",
+        ):
+            with (
+                self.subTest(link),
+                self.assertRaisesRegex(importer.ImportRefusedError, "approved"),
+            ):
+                self.run_import(link)
+        self.assertEqual(self.site.requests, [])
+        self.assert_nothing_written()
+
+    def test_a_redirect_off_the_list_is_refused(self) -> None:
+        elsewhere = f"https://copies.example/{NORM}.xml"
+        site = Site(
+            {
+                URL: Response(302, head={"Location": elsewhere}),
+                elsewhere: Response(body=importer_fixtures.raw(NORM)),
+            }
+        )
+        with self.assertRaisesRegex(fetch.FetchError, "copies.example"):
+            self.run_import(steps=self.steps(site))
+        self.assertEqual([url for _, url, _ in site.requests], [URL])
+        self.assert_nothing_written()
+        self.assertFalse((self.folder / "evidence").exists())
+
+    def test_an_oversized_response_is_refused(self) -> None:
+        small = fetch.Limits(max_bytes=1000, timeout=60.0, max_redirects=5)
+        with self.assertRaisesRegex(fetch.FetchError, "limit of 1000 bytes"):
+            self.run_import(steps=self.steps(limits=small))
+        self.assert_nothing_written()
+        self.assertFalse((self.folder / "evidence").exists())
+
+    def test_a_second_import_of_a_version_with_different_text_is_refused(self) -> None:
+        self.run_import()
+        written = {path: (self.mirror / path).read_bytes() for path in (ARTICLE, FINAL)}
+        changed = importer_fixtures.raw(NORM).replace(b"queda modificada", b"queda cambiada")
+        site = Site({URL: Response(body=changed)})
+        with self.assertRaisesRegex(importer.ImportRefusedError, "another text") as caught:
+            self.run_import(steps=self.steps(site, fetched_at="2026-12-11T09:00:00Z"))
+        self.assertIn(ARTICLE, str(caught.exception))
+        self.assertNotIn(FINAL, str(caught.exception))
+        for path, data in written.items():
+            self.assertEqual((self.mirror / path).read_bytes(), data)
+        self.assertEqual(len(self.norm_lines()), 1)
+
+    def test_a_second_import_of_the_same_text_adds_only_a_new_norm_entry(self) -> None:
+        self.run_import()
+        again = self.run_import()
+        self.assertEqual((again.written, again.unchanged), ((), (ARTICLE, FINAL)))
+        self.assertIsNone(again.norm_file)
+        self.assertEqual(len(self.norm_lines()), 1)
+        updated = importer_fixtures.raw(NORM).replace(b"20251220T", b"20261211T")
+        site = Site({URL: Response(body=updated)})
+        later = self.run_import(steps=self.steps(site, fetched_at="2026-12-11T09:00:00Z"))
+        self.assertEqual(later.written, ())
+        self.assertEqual(later.norm_file, importer.norm_file("ES", NORM))
+        self.assertEqual(
+            [line["updated"] for line in self.norm_lines()], ["2025-12-20", "2026-12-11"]
+        )
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+
+    def test_a_jurisdiction_without_a_publisher_format_is_refused(self) -> None:
+        with self.assertRaisesRegex(importer.ImportRefusedError, "no publisher format"):
+            self.run_import("ZZ-A-2025-7", jurisdiction="ZZ")
+        with self.assertRaises(registry.RegistryError):
+            self.run_import("X-1", jurisdiction="FR")
+        self.assertEqual(self.site.requests, [])
+
+    def test_a_link_or_identifier_that_names_no_norm_is_refused(self) -> None:
+        for target in ("https://www.boe.es/buscar/index.php", "BOE-A-2018", "../../etc"):
+            with self.subTest(target), self.assertRaises(importer.ImportRefusedError):
+                self.run_import(target)
+        self.assertEqual(self.site.requests, [])
+
+    def test_the_page_of_another_norm_is_refused(self) -> None:
+        site = Site({URL: Response(body=importer_fixtures.raw("BOE-A-2007-5585"))})
+        with self.assertRaisesRegex(importer.ImportRefusedError, "page of BOE-A-2007-5585"):
+            self.run_import(steps=self.steps(site))
+        self.assert_nothing_written()
+
+    def test_a_page_that_is_not_a_consolidated_text_is_refused(self) -> None:
+        site = Site({URL: Response(body=b"<html><body>Mantenimiento</body></html>")})
+        with self.assertRaises(importer.ImportRefusedError):
+            self.run_import(steps=self.steps(site))
+        self.assert_nothing_written()
+
+    def test_the_account_that_asked_is_recorded(self) -> None:
+        self.run_import(requested_by="octo-cat")
+        self.assertEqual(self.fields(ARTICLE)["requested_by"], "octo-cat")
+
+    def test_anything_but_an_account_name_is_refused(self) -> None:
+        for wrong in ("-octocat", "octo--cat", "octo cat", "a" * 40, ""):
+            with self.subTest(wrong), self.assertRaises(importer.ImportRefusedError):
+                self.run_import(requested_by=wrong)
+        self.assertEqual(self.site.requests, [])
+
+    def test_a_capture_that_is_made_is_recorded_with_its_link(self) -> None:
+        asked: list[str] = []
+
+        def made(url: str) -> str:
+            asked.append(url)
+            return f"https://web.archive.org/web/20261210084420/{url}"
+
+        report = self.run_import(steps=self.steps(capture=made))
+        self.assertEqual(asked, [URL])
+        fields = self.fields(ARTICLE)
+        self.assertEqual(
+            (fields["capture"], fields["capture_url"]),
+            ("captured", f"https://web.archive.org/web/20261210084420/{URL}"),
+        )
+        self.assertIn(f"  capture: captured, {fields['capture_url']}", importer.summary(report))
+
+    def test_a_capture_that_fails_is_recorded_as_failed(self) -> None:
+        self.run_import(steps=self.steps(capture=lambda url: None))
+        fields = self.fields(ARTICLE)
+        self.assertEqual((fields["capture"], fields["capture_url"]), ("failed", None))
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+
+    def test_what_the_mirror_s_checks_refuse_is_undone(self) -> None:
+        checked: list[Path] = []
+
+        def refuse(root: Path) -> list[str]:
+            checked.append(root)
+            return ["a problem"] if len(checked) == 1 else []
+
+        steps = self.steps()
+        steps = importer.Steps(steps.keep, steps.fetch_page, None, refuse)
+        with self.assertRaisesRegex(importer.ImportRefusedError, "a problem"):
+            self.run_import(steps=steps)
+        self.assert_nothing_written()
+        self.assertEqual(checked, [self.mirror, self.mirror])
+
+    def test_a_licence_the_mirror_does_not_accept_is_refused(self) -> None:
+        path = self.laws / "OWL" / "World" / "ES" / "jurisdiction.toml"
+        path.write_text(
+            importer_fixtures.ES_ENTRY.replace("es-boe-2024", "es-other-2020"), encoding="utf-8"
+        )
+        with self.assertRaisesRegex(importer.ImportRefusedError, "not accepted"):
+            self.run_import()
+        self.assertEqual(self.site.requests, [])
+
+
+class ListNorms(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.entry = registry.load(importer_fixtures.laws(folder), "ES")
+
+    def lister(
+        self, pages: dict[int, list[str]], asked: list[int]
+    ) -> Callable[[str, frozenset[str], fetch.Limits, str | None], fetch.Page]:
+        def get(
+            url: str, domains: frozenset[str], limits: fetch.Limits, accept: str | None
+        ) -> fetch.Page:
+            del limits
+            self.assertIn(urlsplit(url).hostname, domains)
+            self.assertEqual(accept, "application/xml")
+            offset = int(parse_qs(urlsplit(url).query)["offset"][0])
+            asked.append(offset)
+            items = "".join(
+                f"<item><identificador>{norm}</identificador></item>"
+                for norm in pages.get(offset, [])
+            )
+            body = f"<response><status><code>200</code></status><data>{items}</data></response>"
+            return fetch.Page(url, body.encode(), None, FETCHED_AT)
+
+        return get
+
+    def test_every_norm_is_listed_page_by_page_until_an_empty_page(self) -> None:
+        norms = list(importer_fixtures.NORMS)
+        asked: list[int] = []
+        get = self.lister({0: norms[:2], 2: norms[2:4], 4: norms[4:]}, asked)
+        self.assertEqual(importer.list_norms(self.entry, boe.ADAPTER, LIMITS, get), norms)
+        self.assertEqual(asked, [0, 2, 4, 5])
+
+    def test_a_page_that_is_not_a_page_of_the_list_is_refused(self) -> None:
+        def get(
+            url: str, domains: frozenset[str], limits: fetch.Limits, accept: str | None
+        ) -> fetch.Page:
+            del domains, limits, accept
+            return fetch.Page(url, b"<html><body>Mantenimiento</body></html>", None, FETCHED_AT)
+
+        with self.assertRaisesRegex(importer.ImportRefusedError, "offset=0"):
+            importer.list_norms(self.entry, boe.ADAPTER, LIMITS, get)
+
+    def test_a_list_that_repeats_itself_is_refused(self) -> None:
+        norms = list(importer_fixtures.NORMS)
+        for pages in ({0: norms[:2], 2: norms[:2]}, {0: [norms[0], norms[0]]}):
+            get = self.lister(pages, [])
+            with (
+                self.subTest(pages),
+                self.assertRaisesRegex(importer.ImportRefusedError, "repeats"),
+            ):
+                importer.list_norms(self.entry, boe.ADAPTER, LIMITS, get)
+
+
+class CommandLine(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.laws = importer_fixtures.laws(self.folder / "laws")
+        self.mirror = importer_fixtures.mirror(self.folder / "mirror")
+        self.raw = self.folder / f"{NORM}.xml"
+        self.raw.write_bytes(importer_fixtures.raw(NORM))
+        self.fetched = mock.Mock(side_effect=AssertionError("these tests fetch nothing"))
+
+    def main(self, *arguments: str, kept: str | None = None) -> tuple[int, str, str]:
+        out, err = io.StringIO(), io.StringIO()
+        base = ["import", "ES", NORM, "--laws", str(self.laws), "--mirror", str(self.mirror)]
+        spec = kept or f"local:{self.folder / 'evidence'}"
+        with (
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+            mock.patch.object(importer, "mirror_checks", importer_fixtures.check),
+            mock.patch.object(fetch, "fetch", self.fetched),
+        ):
+            status = importer.main([*base, "--store", spec, *arguments])
+        return status, out.getvalue(), err.getvalue()
+
+    def test_a_raw_copy_saved_earlier_is_cut_without_fetching(self) -> None:
+        status, out, err = self.main("--raw", str(self.raw), "--fetched-at", FETCHED_AT)
+        self.assertEqual((status, err), (0, ""))
+        self.assertIn("2 files written", out)
+        self.assertTrue((self.mirror / ARTICLE).is_file())
+
+    def test_a_raw_copy_needs_its_fetch_time_and_no_capture(self) -> None:
+        for extra in (
+            [],
+            ["--fetched-at", "2026-12-10"],
+            ["--fetched-at", FETCHED_AT, "--capture"],
+        ):
+            with self.subTest(extra):
+                status, _, err = self.main("--raw", str(self.raw), *extra)
+                self.assertEqual(status, 1)
+                self.assertTrue(err.startswith("refused: "))
+        self.assertFalse((self.mirror / "ES").exists())
+
+    def test_the_r2_store_without_its_secrets_is_refused_before_any_fetch(self) -> None:
+        with mock.patch.dict(os.environ, {}, clear=True):
+            status, _, err = self.main(kept="r2")
+        self.assertEqual(status, 1)
+        self.assertIn("the R2 store needs CLOUDFLARE_ACCOUNT_ID", err)
+        self.fetched.assert_not_called()
+        self.assertFalse((self.mirror / "ES").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
