@@ -64,8 +64,18 @@
       "entries": 1
     },
     {
+      "path": "manifest/ZZ/snapshots/d0.jsonl",
+      "file_sha256": "44c5db1d8694d7006c21ddc2c4e6492d1b8fcbd53a2e546bc49a2a87b7dab7b1",
+      "entries": 1
+    },
+    {
       "path": "manifest/ZZ/snapshots/e1.jsonl",
       "file_sha256": "1cc858f51f296fccb82ade88dba44760178caa376d262376c4c3bab1479bfa38",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ/snapshots/ea.jsonl",
+      "file_sha256": "cc37fdc1ffc4f9ff12fd339abb8d1afbe0bb033460e5cf85f51e905ce378557d",
       "entries": 1
     }
   ],
