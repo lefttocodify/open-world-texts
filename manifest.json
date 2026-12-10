@@ -1,0 +1,18 @@
+{
+  "schema": "texts-manifest/1",
+  "licences": [
+    {
+      "licence": "cc-by-4.0",
+      "name": "Creative Commons Attribution 4.0 International",
+      "url": "https://creativecommons.org/licenses/by/4.0/",
+      "licence_class": "open"
+    },
+    {
+      "licence": "es-boe-2024",
+      "name": "Condiciones de reutilización de la Agencia Estatal Boletín Oficial del Estado (licencia tipo de 27 de junio de 2024)",
+      "url": "https://www.boe.es/informacion/aviso_legal/index.php#reutilizacion",
+      "licence_class": "open"
+    }
+  ],
+  "jurisdictions": []
+}

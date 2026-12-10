@@ -1,8 +1,9 @@
-"""Invented snapshots and throwaway repositories for the tests."""
+"""Invented snapshots, norm entries and throwaway repositories for the tests."""
 
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -52,6 +53,36 @@ def fields(text: bytes = TEXT, **overrides: front_matter.Value) -> dict[str, fro
 def snapshot(text: bytes = TEXT, **overrides: front_matter.Value) -> bytes:
     """Return the bytes of a snapshot file holding a text."""
     return b"---\n" + front_matter.render(fields(text, **overrides)) + b"---\n" + text
+
+
+def norm_entry(**overrides: object) -> dict[str, object]:
+    """Return a valid norm entry, with some fields changed."""
+    entry: dict[str, object] = {
+        "jurisdiction": "ZZ",
+        "norm": "ZZ-A-2026-1",
+        "title": "Example Act 2026",
+        "rank": "statute",
+        "dated": "2026-01-10",
+        "published": "2026-01-15",
+        "in_force_from": "2026-02-01",
+        "ended": None,
+        "updated": None,
+        "status": "in-force",
+        "publisher": "Zedland Office of Legislation",
+        "url": "https://laws.zz.example/consolidated/example-act",
+        "raw_sha256": RAW,
+        "fetched_at": "2026-12-09T09:00:00Z",
+        "licence": "cc-by-4.0",
+        "licence_class": "open",
+    }
+    entry.update(overrides)
+    return entry
+
+
+def norm_line(**overrides: object) -> str:
+    """Return a norm entry as one line of a norm file."""
+    entry = norm_entry(**overrides)
+    return json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
 
 
 def git(root: Path, *arguments: str) -> str:
