@@ -1,6 +1,7 @@
 """Run the import in the import workflow, and open the pull request with what it wrote.
 
     python tools/importer/job.py prepare --laws ../laws --result "$RUNNER_TEMP/result"
+    python tools/importer/job.py collect --laws ../laws --result "$RUNNER_TEMP/result"
     python tools/importer/job.py publish --result "$RUNNER_TEMP/result"
 
 The workflow, .github/workflows/import.yml, runs prepare in one job and
@@ -10,7 +11,10 @@ event that started the run, imports the norm into the checkout, and leaves
 the files that changed, the commit message and the pull request's text in
 the result folder. publish checks that folder again, then commits the files
 on a new branch and opens the pull request through the GitHub API, with a
-token of the mirror's GitHub App. README.md says how a maintainer starts a run.
+token of the mirror's GitHub App. collect does for the collection workflow,
+.github/workflows/collection.yml, what prepare does for the import: it
+records a batch of a collection's norms without cutting them. README.md says
+how a maintainer starts a run.
 """
 
 from __future__ import annotations
@@ -23,6 +27,7 @@ import re
 import shutil
 import sys
 import textwrap
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -31,7 +36,9 @@ from urllib.parse import quote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mirror"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "store"))
 
+import adapter
 import capture
+import collection
 import evidence
 import fetch
 import gitrepo
@@ -55,7 +62,10 @@ RESULT_MAX = 64 * 1024 * 1024
 """The most bytes publish accepts in the files of one result."""
 FILES, REQUEST, MESSAGE, BODY = "files", "request.json", "message.txt", "body.md"
 WRAP = 72
-BRANCH_RE = re.compile(r"import/[A-Za-z0-9-]+/[A-Za-z0-9-]+")
+BRANCH_RE = re.compile(r"(?:import|collection)/[A-Za-z0-9-]+/[A-Za-z0-9-]+")
+LIMIT_RE = re.compile(r"[0-9]{1,6}")
+COLLECTION_MINUTES = 40
+"""A run of the collection workflow takes no further norm after this many minutes."""
 SHARD_RE = re.compile(r"manifest/(?P<folder>[^/]+)/(?:snapshots|norms|captures)/[0-9a-f]{2}\.jsonl")
 PART_RE = re.compile(r"manifest/(?P<folder>[^/]+)\.json")
 HEADING_RE = re.compile(r"^### (.+?)[ \t]*$", re.MULTILINE)
@@ -306,12 +316,7 @@ def prepare(
     """
     event = json.loads(Path(environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     ask = read_request(environ.get("GITHUB_EVENT_NAME", ""), event)
-    if result.exists() and any(result.iterdir()):
-        message = f"{result} is not empty"
-        raise JobError(message)
-    if changed_files(mirror):
-        message = f"the checkout in {mirror} has changes before the import"
-        raise JobError(message)
+    _ready(mirror, result, "the import")
     missing = missing_settings(environ)
     spec = evidence.R2 if not missing else f"{evidence.LOCAL}{result.parent / 'evidence'}"
     asks_capture = ask.capture and not ask.stored and not missing
@@ -322,10 +327,7 @@ def prepare(
     lines = importer.summary(report)
     result.mkdir(parents=True, exist_ok=True)
     if changed:
-        for path in changed:
-            target = result / FILES / path
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(mirror / path, target)
+        _keep(mirror, result, changed)
         details = {**asdict(ask), "norm": report.cut.norm.norm, "branch": branch_name(report)}
         details["title"] = subject(report)
         (result / REQUEST).write_text(json.dumps(details, indent=2) + "\n", encoding="utf-8")
@@ -350,6 +352,198 @@ def prepare(
     _append(
         environ.get("GITHUB_STEP_SUMMARY"),
         "## Import\n\n```text\n" + "\n".join(lines) + "\n```\n\n" + verdict + "\n",
+    )
+    print("\n".join([*lines, verdict]))
+    return 0
+
+
+@dataclass(frozen=True)
+class Batch:
+    """What a run of the collection workflow was asked to record."""
+
+    jurisdiction: str
+    limit: int
+    """The most norms to fetch, in whole norm files."""
+
+
+def read_batch(event_name: str, event: Mapping[str, object]) -> Batch:
+    """Read what a run of the collection workflow was asked for, from the workflow's inputs.
+
+    Raises:
+        JobError: the run was not started by hand, or an input is not one it takes.
+    """
+    if event_name != "workflow_dispatch":
+        message = f"the collection workflow does not run on {event_name!r}"
+        raise JobError(message)
+    given = event.get("inputs")
+    inputs = given if isinstance(given, dict) else {}
+    jurisdiction = _text(inputs.get("jurisdiction"))
+    limit = str(inputs.get("limit", importer.BATCH)).strip()
+    if not jurisdiction or LIMIT_RE.fullmatch(limit) is None or int(limit) < 1:
+        message = "the run needs a jurisdiction, and a limit of 1 to 999999 norms"
+        raise JobError(message)
+    return Batch(jurisdiction, int(limit))
+
+
+@dataclass(frozen=True)
+class Reach:
+    """How a run of the collection reaches the world, so that a test can stand in for it."""
+
+    make_steps: MakeSteps
+    listed: Callable[[str], list[adapter.Listed]]
+    """Fetches the list of a jurisdiction's collection."""
+    branches: Callable[[], list[str]]
+    """Lists the branches of this repository on GitHub."""
+    now: Callable[[], str]
+    """Tells the time, YYYY-MM-DDTHH:MM:SSZ."""
+
+
+def live_reach(mirror: Path, laws: Path, environ: Mapping[str, str]) -> Reach:
+    """Return how a real run reaches the world: the publisher's list, and the branches of origin."""
+
+    def listed(jurisdiction: str) -> list[adapter.Listed]:
+        chosen = importer.ADAPTERS.get(jurisdiction)
+        if chosen is None:
+            message = f"no publisher format is written for {jurisdiction}"
+            raise importer.ImportRefusedError(message)
+        entry = registry.load(laws, jurisdiction)
+        return importer.list_norms(entry, chosen, fetch.load_limits(mirror))
+
+    def now() -> str:
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+    return Reach(
+        live_steps(mirror, environ), listed, lambda: importer.open_branches(mirror, "origin"), now
+    )
+
+
+def batch_subject(done: importer.Collected) -> str:
+    """Return the subject of a batch's commit, which is also the pull request's title."""
+    shards, count = done.shards, len(done.entries)
+    files = (
+        f"norm file {shards[0]}" if len(shards) == 1 else f"norm files {shards[0]} to {shards[-1]}"
+    )
+    norms = f"{count} norm{'s' if count != 1 else ''}"
+    return f"feat({done.jurisdiction}): record {norms} without their texts, {files}"
+
+
+def batch_message(done: importer.Collected) -> str:
+    """Return a batch's commit message, without the sign-off that publish adds."""
+    paragraphs = [
+        _paragraph(
+            f"Recorded by the collection workflow from the publisher's list of {done.listed} "
+            "norms. For each norm of the batch, the page was fetched, its raw copy kept in the "
+            "evidence store, and a norm entry added, without cutting the text."
+        ),
+        _paragraph(
+            f"{len(done.entries)} new norm entries in {len(done.shards)} norm files, and the "
+            f"manifest. Of the other norms of the batch, {len(done.unchanged)} were unchanged "
+            f"and {len(done.refused)} were refused, as the pull request says."
+        ),
+    ]
+    return f"{batch_subject(done)}\n\n" + "\n\n".join(paragraphs) + "\n"
+
+
+def batch_body(done: importer.Collected, run_url: str | None) -> str:
+    """Return the text of a batch's pull request."""
+    run = f" The run: {run_url}" if run_url else ""
+    lines = [
+        f"The collection workflow recorded a batch of the norms of {done.jurisdiction}, without "
+        f"cutting them. Started by hand.{run}",
+        "",
+        "```text",
+        *importer.collected_summary(done),
+        "```",
+        "",
+        "Each new norm entry records a fetch of the norm's page, whose raw copy is kept in the "
+        "evidence store, and no snapshot file is added: a norm's texts are cut when someone asks "
+        "for them, by the import workflow with from_store. The mirror's checks judge this pull "
+        "request like any other, and a maintainer reviews it.",
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def _ready(mirror: Path, result: Path, what: str) -> None:
+    """Check that the result folder is empty and the checkout as committed.
+
+    Raises:
+        JobError: it is not.
+    """
+    if result.exists() and any(result.iterdir()):
+        message = f"{result} is not empty"
+        raise JobError(message)
+    if changed_files(mirror):
+        message = f"the checkout in {mirror} has changes before {what}"
+        raise JobError(message)
+
+
+def _keep(mirror: Path, result: Path, changed: list[str]) -> None:
+    """Copy the files that changed into the result folder."""
+    for path in changed:
+        target = result / FILES / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(mirror / path, target)
+
+
+def collect(
+    mirror: Path,
+    laws: Path,
+    result: Path,
+    environ: Mapping[str, str],
+    reach: Reach | None = None,
+) -> int:
+    """Record a batch of a collection's norms, and leave what changed in the result folder.
+
+    Without the evidence store's secrets or the mirror's GitHub App, the run is a dry
+    run, as for an import.
+
+    Raises:
+        JobError, importer.ImportRefusedError and the errors of the collection:
+            the request or the batch is refused.
+    """
+    event = json.loads(Path(environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    batch = read_batch(environ.get("GITHUB_EVENT_NAME", ""), event)
+    _ready(mirror, result, "the run")
+    missing = missing_settings(environ)
+    spec = evidence.R2 if not missing else f"{evidence.LOCAL}{result.parent / 'evidence'}"
+    world = reach or live_reach(mirror, laws, environ)
+    steps = world.make_steps(spec, False, False)
+    started_at = world.now()
+    listed = tuple(world.listed(batch.jurisdiction))
+    held = frozenset(collection.held_shards(world.branches(), batch.jurisdiction))
+    order = importer.Order(
+        batch.jurisdiction, listed, held, batch.limit, importer.deadline(COLLECTION_MINUTES)
+    )
+    done = importer.collect(order, mirror, laws, steps)
+    changed = changed_files(mirror)
+    lines = importer.collected_summary(done)
+    result.mkdir(parents=True, exist_ok=True)
+    if changed:
+        _keep(mirror, result, changed)
+        branch = collection.branch_name(batch.jurisdiction, done.shards, started_at)
+        details = {**asdict(batch), "branch": branch, "title": batch_subject(done)}
+        (result / REQUEST).write_text(json.dumps(details, indent=2) + "\n", encoding="utf-8")
+        (result / MESSAGE).write_text(batch_message(done), encoding="utf-8")
+        body = batch_body(done, _run_url(environ))
+        (result / BODY).write_text(body, encoding="utf-8")
+    publish = bool(changed) and not missing
+    _append(
+        environ.get("GITHUB_OUTPUT"),
+        f"changed={str(bool(changed)).lower()}\npublish={str(publish).lower()}\n",
+    )
+    if not changed:
+        verdict = "No norm of the batch needs a new entry, so there is no pull request to open."
+    elif publish:
+        verdict = f"{len(changed)} files changed; the next job opens the pull request."
+    else:
+        verdict = (
+            f"A dry run: {len(changed)} files changed, kept as this run's artifact. Nothing "
+            f"was kept in the evidence store and no pull request is opened, because the "
+            f"environment evidence lacks {', '.join(missing)}."
+        )
+    _append(
+        environ.get("GITHUB_STEP_SUMMARY"),
+        "## Collection\n\n```text\n" + "\n".join(lines) + "\n```\n\n" + verdict + "\n",
     )
     print("\n".join([*lines, verdict]))
     return 0
@@ -510,7 +704,7 @@ def publish(result: Path, mirror: Path, environ: Mapping[str, str], api: Api) ->
     details = json.loads((result / REQUEST).read_text(encoding="utf-8"))
     branch, title = str(details.get("branch")), str(details.get("title"))
     if BRANCH_RE.fullmatch(branch) is None:
-        message = f"{branch!r} is not a branch the import makes"
+        message = f"{branch!r} is not a branch the import or the collection makes"
         raise JobError(message)
     repo, base = f"/repos/{environ['GITHUB_REPOSITORY']}", environ["GITHUB_SHA"]
     bot = f"{environ['APP_SLUG']}[bot]"
@@ -558,6 +752,10 @@ def main(argv: list[str] | None = None) -> int:
     first.add_argument("--laws", type=Path, required=True, help="a checkout of open-world-laws")
     first.add_argument("--result", type=Path, required=True, help="the folder to leave it in")
     first.add_argument("--mirror", type=Path, default=importer.ROOT, help="the mirror's checkout")
+    batch = commands.add_parser("collect", help="record a batch of a collection's norms")
+    batch.add_argument("--laws", type=Path, required=True, help="a checkout of open-world-laws")
+    batch.add_argument("--result", type=Path, required=True, help="the folder to leave it in")
+    batch.add_argument("--mirror", type=Path, default=importer.ROOT, help="the mirror's checkout")
     second = commands.add_parser("publish", help="open the pull request of a result")
     second.add_argument("--result", type=Path, required=True, help="the folder prepare left")
     second.add_argument("--mirror", type=Path, default=importer.ROOT, help="the mirror's checkout")
@@ -566,6 +764,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if arguments.command == "prepare":
             return prepare(mirror, arguments.laws, arguments.result, os.environ)
+        if arguments.command == "collect":
+            return collect(mirror, arguments.laws, arguments.result, os.environ)
         token = os.environ.get("GH_TOKEN", "")
         api = github_api(os.environ.get("GITHUB_API_URL", "https://api.github.com"), token)
         return publish(arguments.result, mirror, os.environ, api)
