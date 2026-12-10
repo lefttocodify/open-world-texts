@@ -1,0 +1,7 @@
+# Style kit 1: every Open World Laws repository starts from these lines.
+.DS_Store
+.lake/
+.venv/
+__pycache__/
+.mypy_cache/
+.ruff_cache/

@@ -1,0 +1,98 @@
+# The lint set for this repository.
+#
+# The hooks between "BEGIN style kit" and "END style kit" are the same in all
+# three Open World Laws repositories. Change them in all three together, and
+# raise the kit number. Hooks that only this repository needs go after the END
+# line.
+#
+# Run everything:   uvx --python 3.12 pre-commit run --all-files
+# Install the hooks: uvx --python 3.12 pre-commit install
+minimum_pre_commit_version: "4.0.0"
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
+repos:
+  # BEGIN style kit 1
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=512]
+      - id: check-case-conflict
+      - id: check-illegal-windows-names
+      - id: check-merge-conflict
+      - id: check-symlinks
+      - id: check-json
+      - id: check-toml
+      - id: check-yaml
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: detect-private-key
+      - id: fix-byte-order-marker
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+
+  - repo: https://github.com/pre-commit/mirrors-mypy
+    rev: ad26ebfa797fcb9b8f83275937c1c1d6e126719c  # frozen: v2.4.1
+    hooks:
+      - id: mypy
+        files: ^tools/
+        # The configuration is in mypy.ini. Tools use the standard library
+        # only, so mypy needs no extra packages to check them.
+        args: []
+
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: d4df4cec471ce155946474590d7b95920f623ccb  # frozen: v0.24.2
+    hooks:
+      - id: markdownlint-cli2
+
+  - repo: https://github.com/adrienverge/yamllint
+    rev: cba56bcde1fdd01c1deb3f945e69764c291a6530  # frozen: v1.38.0
+    hooks:
+      - id: yamllint
+        args: [--strict]
+
+  - repo: https://github.com/ComPWA/taplo-pre-commit
+    rev: 23eab0f0eedcbedebff420f5fdfb284744adc7b3  # frozen: v0.9.3
+    hooks:
+      - id: taplo-format
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca  # frozen: v1.7.12
+    hooks:
+      - id: actionlint
+
+  - repo: https://github.com/woodruffw/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
+    hooks:
+      - id: zizmor
+
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: d1da4c0f8c655437c971dd11256394e34b4dbedd  # frozen: 0.40.0
+    hooks:
+      - id: check-github-workflows
+      - id: check-dependabot
+      - id: check-metaschema
+        files: (^|/)schemas/.*\.schema\.json$
+
+  - repo: local
+    hooks:
+      - id: lean-style
+        name: Lean style
+        entry: python tools/lint/lean_style.py
+        language: python
+        files: \.lean$
+      - id: commit-message
+        name: Commit message
+        entry: python tools/lint/commit_msg.py
+        language: python
+        stages: [commit-msg]
+  # END style kit 1

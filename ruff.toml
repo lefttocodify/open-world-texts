@@ -1,0 +1,48 @@
+# Style kit 1: the same rules in every Open World Laws repository.
+target-version = "py312"
+line-length = 100
+
+[format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true
+
+[lint]
+select = [
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # pyflakes
+  "I",   # import order
+  "N",   # naming
+  "D",   # docstrings
+  "UP",  # modern syntax
+  "ANN", # type annotations
+  "S",   # security
+  "B",   # likely bugs
+  "A",   # shadowed builtins
+  "C4",  # comprehensions
+  "PTH", # pathlib over os.path
+  "RET", # return statements
+  "SIM", # simplifications
+  "PL",  # pylint
+  "RUF", # ruff's own rules
+]
+ignore = [
+  "D203", # one blank line before a class docstring: conflicts with D211
+  "D213", # summary on the second line: conflicts with D212
+  "S603", # subprocess call: the tools run git and lake with fixed arguments
+  "S607", # partial executable path: git and lake are found on PATH
+]
+
+[lint.pydocstyle]
+convention = "google"
+
+[lint.per-file-ignores]
+"**/tests/**" = [
+  "D",       # tests explain themselves by name
+  "S101",    # assert is what tests are for
+  "PLR2004", # literal values in comparisons
+]
+
+[lint.isort]
+force-single-line = false

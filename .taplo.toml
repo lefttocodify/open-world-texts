@@ -1,0 +1,8 @@
+# Style kit 1: the same rules in every Open World Laws repository.
+[formatting]
+column_width = 100
+indent_string = "  "
+array_auto_expand = true
+array_auto_collapse = false
+reorder_keys = false
+allowed_blank_lines = 1
