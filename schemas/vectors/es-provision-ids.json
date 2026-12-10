@@ -1,0 +1,3027 @@
+{
+  "schema": "es-provision-ids-vectors/1",
+  "about": "Test vectors for the ids of provisions in Spain's consolidated texts, by the rule that schemas/README.md states under Provision ids from Spain's gazette. Each case is one norm: its identifier, and its blocks in the order of its page. A block's kind is heading (a block of kind encabezado), precepto (a block of kind precepto with at least one version) or annex (a heading block that holds an annex's text). headings, where a precepto has it, lists its versions' headings, null for a version without one; a precepto without it carries only its title's numbers. part is the part a block is in, the empty string outside any part. provision is the id a block is given, null for one left out; a heading has none. A reader that holds no annexes reads each annex as a heading, since no annex changes another block's id. The cases TEST-1 to TEST-13 are made up. The others are the blocks of real pages, fetched on 10 December 2026, none of which has a heading that opens a part, so their headings are left out.",
+  "cases": [
+    {
+      "name": "a title's numbers, in each shape the rule reads",
+      "norm": "TEST-1",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo 5",
+          "anchor": "a5",
+          "part": "",
+          "provision": "test-1/articulo-5"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 5 bis",
+          "anchor": "a5bis",
+          "part": "",
+          "provision": "test-1/articulo-5-bis"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 6bis",
+          "anchor": "a6bis",
+          "part": "",
+          "provision": "test-1/articulo-6-bis"
+        },
+        {
+          "kind": "precepto",
+          "title": "ARTÍCULO 7.º",
+          "anchor": "a7",
+          "part": "",
+          "provision": "test-1/articulo-7"
+        },
+        {
+          "kind": "precepto",
+          "title": "Art. 8",
+          "anchor": "a8",
+          "part": "",
+          "provision": "test-1/articulo-8"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 9.2",
+          "anchor": "a9-2",
+          "part": "",
+          "provision": "test-1/articulo-9-2"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 10. Objeto y ámbito.",
+          "anchor": "a10",
+          "part": "",
+          "provision": "test-1/articulo-10"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo único",
+          "anchor": "au",
+          "part": "",
+          "provision": "test-1/articulo-unico"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional primera",
+          "anchor": "daprimera",
+          "part": "",
+          "provision": "test-1/disposicion-adicional-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional segunda bis",
+          "anchor": "dasegundabis",
+          "part": "",
+          "provision": "test-1/disposicion-adicional-segunda-bis"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria única",
+          "anchor": "dtunica",
+          "part": "",
+          "provision": "test-1/disposicion-transitoria-unica"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición derogatoria",
+          "anchor": "dd",
+          "part": "",
+          "provision": "test-1/disposicion-derogatoria"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición final",
+          "anchor": "df",
+          "part": "",
+          "provision": "test-1/disposicion-final"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición primera",
+          "anchor": "dprimera",
+          "part": "",
+          "provision": "test-1/disposicion-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Primero.",
+          "anchor": "pr",
+          "part": "",
+          "provision": "test-1/primero"
+        },
+        {
+          "kind": "precepto",
+          "title": "Segunda. Publicación.",
+          "anchor": "se",
+          "part": "",
+          "provision": "test-1/segunda"
+        },
+        {
+          "kind": "precepto",
+          "title": "Único.",
+          "anchor": "un",
+          "part": "",
+          "provision": "test-1/unico"
+        },
+        {
+          "kind": "precepto",
+          "title": "Sección 3.ª",
+          "anchor": "s3",
+          "part": "",
+          "provision": "test-1/seccion-3"
+        }
+      ]
+    },
+    {
+      "name": "an article's number in words is written in digits",
+      "norm": "TEST-2",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo cuarto",
+          "anchor": "a4",
+          "part": "",
+          "provision": "test-2/articulo-4"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo quinto bis",
+          "anchor": "a5bis",
+          "part": "",
+          "provision": "test-2/articulo-5-bis"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo diez",
+          "anchor": "a10",
+          "part": "",
+          "provision": "test-2/articulo-10"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo undécimo",
+          "anchor": "a11",
+          "part": "",
+          "provision": "test-2/articulo-11"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo duodécimo",
+          "anchor": "a12",
+          "part": "",
+          "provision": "test-2/articulo-12"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo decimotercero",
+          "anchor": "a13",
+          "part": "",
+          "provision": "test-2/articulo-13"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo décimo cuarto",
+          "anchor": "a14",
+          "part": "",
+          "provision": "test-2/articulo-14"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo decimoctavo",
+          "anchor": "a18",
+          "part": "",
+          "provision": "test-2/articulo-18"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo diecinueve",
+          "anchor": "a19",
+          "part": "",
+          "provision": "test-2/articulo-19"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo vigésimo",
+          "anchor": "a20",
+          "part": "",
+          "provision": "test-2/articulo-20"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo veintiuno",
+          "anchor": "a21",
+          "part": "",
+          "provision": "test-2/articulo-21"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo vigesimosegundo",
+          "anchor": "a22",
+          "part": "",
+          "provision": "test-2/articulo-22"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo vigésimo tercero",
+          "anchor": "a23",
+          "part": "",
+          "provision": "test-2/articulo-23"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo treinta y seis",
+          "anchor": "a36",
+          "part": "",
+          "provision": "test-2/articulo-36"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo cuarenta",
+          "anchor": "a40",
+          "part": "",
+          "provision": "test-2/articulo-40"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo quincuagésimo noveno",
+          "anchor": "a59",
+          "part": "",
+          "provision": "test-2/articulo-59"
+        }
+      ]
+    },
+    {
+      "name": "an ordinal stays in words in a disposition and alone",
+      "norm": "TEST-3",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional décima",
+          "anchor": "dadecima",
+          "part": "",
+          "provision": "test-3/disposicion-adicional-decima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional undécima",
+          "anchor": "daundecima",
+          "part": "",
+          "provision": "test-3/disposicion-adicional-undecima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional decimotercera",
+          "anchor": "da13",
+          "part": "",
+          "provision": "test-3/disposicion-adicional-decimotercera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional decimoctava",
+          "anchor": "da18",
+          "part": "",
+          "provision": "test-3/disposicion-adicional-decimoctava"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigésima",
+          "anchor": "da20",
+          "part": "",
+          "provision": "test-3/disposicion-adicional-vigesima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigésima primera",
+          "anchor": "da21",
+          "part": "",
+          "provision": "test-3/disposicion-adicional-vigesima-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigesimosegunda",
+          "anchor": "da22",
+          "part": "",
+          "provision": "test-3/disposicion-adicional-vigesimosegunda"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigésimotercera",
+          "anchor": "da23",
+          "part": "",
+          "provision": "test-3/disposicion-adicional-vigesimotercera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigesimoctava",
+          "anchor": "da28",
+          "part": "",
+          "provision": "test-3/disposicion-adicional-vigesimoctava"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición final trigésima",
+          "anchor": "df30",
+          "part": "",
+          "provision": "test-3/disposicion-final-trigesima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Decimoctavo.",
+          "anchor": "o18",
+          "part": "",
+          "provision": "test-3/decimoctavo"
+        },
+        {
+          "kind": "precepto",
+          "title": "Vigésimo primero.",
+          "anchor": "o21",
+          "part": "",
+          "provision": "test-3/vigesimo-primero"
+        },
+        {
+          "kind": "precepto",
+          "title": "Tercera",
+          "anchor": "o3",
+          "part": "",
+          "provision": "test-3/tercera"
+        }
+      ]
+    },
+    {
+      "name": "a Roman numeral stays as written",
+      "norm": "TEST-4",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo I",
+          "anchor": "ai",
+          "part": "",
+          "provision": "test-4/articulo-i"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo IV",
+          "anchor": "aiv",
+          "part": "",
+          "provision": "test-4/articulo-iv"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo IX. Dividendos.",
+          "anchor": "aix",
+          "part": "",
+          "provision": "test-4/articulo-ix"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XIV bis",
+          "anchor": "axivbis",
+          "part": "",
+          "provision": "test-4/articulo-xiv-bis"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XL",
+          "anchor": "axl",
+          "part": "",
+          "provision": "test-4/articulo-xl"
+        }
+      ]
+    },
+    {
+      "name": "a title that carries no number gives the block's anchor",
+      "norm": "TEST-5",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículos manufacturados",
+          "anchor": "am",
+          "part": "",
+          "provision": "test-5/am"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo mil",
+          "anchor": "amil",
+          "part": "",
+          "provision": "test-5/amil"
+        },
+        {
+          "kind": "precepto",
+          "title": "Norma primera",
+          "anchor": "np",
+          "part": "",
+          "provision": "test-5/np"
+        },
+        {
+          "kind": "precepto",
+          "title": "[Información relacionada]",
+          "anchor": "informacionrelacionada",
+          "part": "",
+          "provision": "test-5/informacionrelacionada"
+        },
+        {
+          "kind": "precepto",
+          "title": "Capítulo uno",
+          "anchor": "CU-1",
+          "part": "",
+          "provision": "test-5/cu-1"
+        },
+        {
+          "kind": "precepto",
+          "title": "Preliminar",
+          "anchor": "",
+          "part": "",
+          "provision": "test-5/precepto"
+        }
+      ]
+    },
+    {
+      "name": "a title with two numbers or a range",
+      "norm": "TEST-6",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículos 123 a 134",
+          "anchor": "a123",
+          "part": "",
+          "provision": "test-6/articulo-123-a-134"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículos 1 y 2",
+          "anchor": "a1",
+          "part": "",
+          "provision": "test-6/articulo-1-a-2"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículos primero a tercero",
+          "anchor": "ap",
+          "part": "",
+          "provision": "test-6/articulo-1-a-3"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículos 5 al 7",
+          "anchor": "a5",
+          "part": "",
+          "provision": "test-6/articulo-5-a-7"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículos 200 a 300",
+          "anchor": "a200",
+          "part": "",
+          "provision": "test-6/articulo-200-a-300"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículos 10 bis y 10 ter",
+          "anchor": "a10bis",
+          "part": "",
+          "provision": "test-6/articulo-10-bis-a-ter"
+        }
+      ]
+    },
+    {
+      "name": "a number that the decree and the regulation it approves both carry",
+      "norm": "TEST-7",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo único",
+          "anchor": "au",
+          "part": "",
+          "provision": "test-7/articulo-unico"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición final primera",
+          "anchor": "dfprimera",
+          "part": "",
+          "provision": "test-7/disposicion-final-primera"
+        },
+        {
+          "kind": "heading",
+          "title": "REGLAMENTO GENERAL DE PRUEBA",
+          "part": "reglamento"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 1",
+          "anchor": "a1",
+          "part": "reglamento",
+          "provision": "test-7/articulo-1"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición final primera",
+          "anchor": "dfprimera-2",
+          "part": "reglamento",
+          "provision": "test-7/reglamento.disposicion-final-primera"
+        }
+      ]
+    },
+    {
+      "name": "a part lasts up to the next part, whatever headings come between",
+      "norm": "TEST-8",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo 1",
+          "anchor": "a1",
+          "part": "",
+          "provision": "test-8/articulo-1"
+        },
+        {
+          "kind": "heading",
+          "title": "ANEXO",
+          "part": "anexo"
+        },
+        {
+          "kind": "heading",
+          "title": "CAPÍTULO PRIMERO",
+          "part": "anexo"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 1",
+          "anchor": "an1",
+          "part": "anexo",
+          "provision": "test-8/anexo.articulo-1"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 2",
+          "anchor": "an2",
+          "part": "anexo",
+          "provision": "test-8/articulo-2"
+        }
+      ]
+    },
+    {
+      "name": "a version's heading carries numbers too",
+      "norm": "TEST-9",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo único",
+          "anchor": "au",
+          "headings": [
+            "Artículo 1. Objeto.",
+            null
+          ],
+          "part": "",
+          "provision": "test-9/articulo-unico"
+        },
+        {
+          "kind": "heading",
+          "title": "ANEXO I",
+          "part": "anexo-i"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 1",
+          "anchor": "ai1",
+          "part": "anexo-i",
+          "provision": "test-9/anexo-i.articulo-1"
+        }
+      ]
+    },
+    {
+      "name": "parts whose titles give one name are one part",
+      "norm": "TEST-10",
+      "blocks": [
+        {
+          "kind": "heading",
+          "title": "ANEXO II",
+          "part": "anexo-ii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 1",
+          "anchor": "an2a1",
+          "part": "anexo-ii",
+          "provision": "test-10/an2a1"
+        },
+        {
+          "kind": "heading",
+          "title": "ANEXO II BIS",
+          "part": "anexo-ii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 1",
+          "anchor": "an2ba1",
+          "part": "anexo-ii",
+          "provision": "test-10/an2ba1"
+        }
+      ]
+    },
+    {
+      "name": "parts with other names",
+      "norm": "TEST-11",
+      "blocks": [
+        {
+          "kind": "heading",
+          "title": "ANEXO I",
+          "part": "anexo-i"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 1",
+          "anchor": "ai1",
+          "part": "anexo-i",
+          "provision": "test-11/anexo-i.articulo-1"
+        },
+        {
+          "kind": "heading",
+          "title": "NUEVO ANEXO III",
+          "part": "nuevo-anexo-iii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 1",
+          "anchor": "aiii1",
+          "part": "nuevo-anexo-iii",
+          "provision": "test-11/nuevo-anexo-iii.articulo-1"
+        },
+        {
+          "kind": "heading",
+          "title": "TEXTO REFUNDIDO DE LA LEY DE PRUEBA",
+          "part": "texto-refundido"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 2",
+          "anchor": "tr2",
+          "part": "texto-refundido",
+          "provision": "test-11/articulo-2"
+        },
+        {
+          "kind": "heading",
+          "title": "ANEXOS",
+          "part": "anexo"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 3",
+          "anchor": "an3",
+          "part": "anexo",
+          "provision": "test-11/articulo-3"
+        }
+      ]
+    },
+    {
+      "name": "blocks that would share an id take their anchors; blocks that still do are left out",
+      "norm": "TEST-12",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo 3",
+          "anchor": "a3",
+          "part": "",
+          "provision": "test-12/a3"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 3",
+          "anchor": "a3-2",
+          "part": "",
+          "provision": "test-12/a3-2"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 4",
+          "anchor": "a4",
+          "part": "",
+          "provision": null
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 4",
+          "anchor": "a4",
+          "part": "",
+          "provision": null
+        },
+        {
+          "kind": "precepto",
+          "title": "Primero.",
+          "anchor": "pr",
+          "part": "",
+          "provision": null
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 9",
+          "anchor": "a9",
+          "part": "",
+          "provision": "test-12/a9"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 9",
+          "anchor": "primero",
+          "part": "",
+          "provision": null
+        }
+      ]
+    },
+    {
+      "name": "annexes, which only the mirror stores, are named by their titles",
+      "norm": "TEST-13",
+      "blocks": [
+        {
+          "kind": "annex",
+          "title": "ANEXO I",
+          "anchor": "ai",
+          "part": "anexo-i",
+          "provision": "test-13/anexo-i"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO II BIS",
+          "anchor": "ai-3",
+          "part": "anexo-ii",
+          "provision": "test-13/anexo-ii-bis"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO III A)",
+          "anchor": "ai-4",
+          "part": "anexo-iii",
+          "provision": "test-13/anexo-iii-a"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEJO",
+          "anchor": "an",
+          "part": "anexo-iii",
+          "provision": "test-13/anejo"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO IV",
+          "anchor": "ai-5",
+          "part": "anexo-iv",
+          "provision": "test-13/ai-5"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO IV",
+          "anchor": "ai-6",
+          "part": "anexo-iv",
+          "provision": "test-13/ai-6"
+        },
+        {
+          "kind": "precepto",
+          "title": "Anexo V",
+          "anchor": "anexo-v",
+          "part": "anexo-iv",
+          "provision": "test-13/anexo-v"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO V",
+          "anchor": "av",
+          "part": "anexo-v",
+          "provision": "test-13/av"
+        }
+      ]
+    },
+    {
+      "name": "BOE-A-1981-12774: articles numbered in words",
+      "norm": "BOE-A-1981-12774",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo primero",
+          "anchor": "aprimero",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-1"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo segundo",
+          "anchor": "asegundo",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-2"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo tercero",
+          "anchor": "atercero",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-3"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo cuarto",
+          "anchor": "acuao",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-4"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo quinto",
+          "anchor": "aquinto",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-5"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo sexto",
+          "anchor": "asexto",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-6"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo séptimo",
+          "anchor": "aseptimo",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-7"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo octavo",
+          "anchor": "aoctavo",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-8"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo noveno",
+          "anchor": "anoveno",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-9"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo diez",
+          "anchor": "adiez",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-10"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo once",
+          "anchor": "aonce",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-11"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo doce",
+          "anchor": "adoce",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-12"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo trece",
+          "anchor": "atrece",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-13"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo catorce",
+          "anchor": "acatorce",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-14"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo quince",
+          "anchor": "aquince",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-15"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo dieciséis",
+          "anchor": "adieciseis",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-16"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo diecisiete",
+          "anchor": "adiecisiete",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-17"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo dieciocho",
+          "anchor": "adieciocho",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-18"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo diecinueve",
+          "anchor": "adiecinueve",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-19"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo veinte",
+          "anchor": "aveinte",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-20"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo veintiuno",
+          "anchor": "aveintiuno",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-21"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo veintidós",
+          "anchor": "aveintidos",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-22"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo veintitrés",
+          "anchor": "aveintitres",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-23"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo veinticuatro",
+          "anchor": "aveinticuatro",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-24"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo veinticinco",
+          "anchor": "aveinticinco",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-25"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo veintiséis",
+          "anchor": "aveintiseis",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-26"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo veintisiete",
+          "anchor": "aveintisiete",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-27"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo veintiocho",
+          "anchor": "aveintiocho",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-28"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo veintinueve",
+          "anchor": "aveintinueve",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-29"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo treinta",
+          "anchor": "atreinta",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-30"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo treinta y uno",
+          "anchor": "atreintayuno",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-31"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo treinta y dos",
+          "anchor": "atreintaydos",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-32"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo treinta y tres",
+          "anchor": "atreintaytres",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-33"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo treinta y cuatro",
+          "anchor": "atreintaycuatro",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-34"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo treinta y cinco",
+          "anchor": "atreintaycinco",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-35"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo treinta y seis",
+          "anchor": "atreintayseis",
+          "part": "",
+          "provision": "boe-a-1981-12774/articulo-36"
+        },
+        {
+          "kind": "precepto",
+          "title": "DISPOSICIÓN DEROGATORIA",
+          "anchor": "dd",
+          "part": "",
+          "provision": "boe-a-1981-12774/disposicion-derogatoria"
+        },
+        {
+          "kind": "precepto",
+          "title": "DISPOSICIÓN FINAL",
+          "anchor": "df",
+          "part": "",
+          "provision": "boe-a-1981-12774/disposicion-final"
+        }
+      ]
+    },
+    {
+      "name": "BOE-A-1945-7401: articles numbered in words",
+      "norm": "BOE-A-1945-7401",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo primero",
+          "anchor": "ap",
+          "part": "",
+          "provision": "boe-a-1945-7401/articulo-1"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo segundo",
+          "anchor": "as",
+          "part": "",
+          "provision": "boe-a-1945-7401/articulo-2"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo tercero",
+          "anchor": "at",
+          "part": "",
+          "provision": "boe-a-1945-7401/articulo-3"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo cuarto",
+          "anchor": "ac",
+          "part": "",
+          "provision": "boe-a-1945-7401/articulo-4"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo quinto",
+          "anchor": "aq",
+          "part": "",
+          "provision": "boe-a-1945-7401/articulo-5"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo sexto",
+          "anchor": "as-2",
+          "part": "",
+          "provision": "boe-a-1945-7401/articulo-6"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo séptimo",
+          "anchor": "as-3",
+          "part": "",
+          "provision": "boe-a-1945-7401/articulo-7"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo octavo",
+          "anchor": "ao",
+          "part": "",
+          "provision": "boe-a-1945-7401/articulo-8"
+        },
+        {
+          "kind": "precepto",
+          "title": "DISPOSICIÓN ADICIONAL",
+          "anchor": "da",
+          "part": "",
+          "provision": "boe-a-1945-7401/disposicion-adicional"
+        }
+      ]
+    },
+    {
+      "name": "BOE-A-1976-15545: articles numbered in words",
+      "norm": "BOE-A-1976-15545",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo primero",
+          "anchor": "aprimero",
+          "part": "",
+          "provision": "boe-a-1976-15545/articulo-1"
+        },
+        {
+          "kind": "precepto",
+          "title": "Articulo segundo",
+          "anchor": "asegundo",
+          "part": "",
+          "provision": "boe-a-1976-15545/articulo-2"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo tercero",
+          "anchor": "atercero",
+          "part": "",
+          "provision": "boe-a-1976-15545/articulo-3"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo cuarto",
+          "anchor": "acuarto",
+          "part": "",
+          "provision": "boe-a-1976-15545/articulo-4"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria primera",
+          "anchor": "primera",
+          "part": "",
+          "provision": "boe-a-1976-15545/disposicion-transitoria-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria segunda",
+          "anchor": "segunda",
+          "part": "",
+          "provision": "boe-a-1976-15545/disposicion-transitoria-segunda"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria tercera",
+          "anchor": "tercera",
+          "part": "",
+          "provision": "boe-a-1976-15545/disposicion-transitoria-tercera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria cuarta",
+          "anchor": "cuarta",
+          "part": "",
+          "provision": "boe-a-1976-15545/disposicion-transitoria-cuarta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición final primera",
+          "anchor": "primera-2",
+          "part": "",
+          "provision": "boe-a-1976-15545/disposicion-final-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición final segunda",
+          "anchor": "segunda-2",
+          "part": "",
+          "provision": "boe-a-1976-15545/disposicion-final-segunda"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición final tercera",
+          "anchor": "tercera-2",
+          "part": "",
+          "provision": "boe-a-1976-15545/disposicion-final-tercera"
+        }
+      ]
+    },
+    {
+      "name": "BOE-A-1991-28517: articles numbered in words",
+      "norm": "BOE-A-1991-28517",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo primero",
+          "anchor": "ap",
+          "part": "",
+          "provision": "boe-a-1991-28517/articulo-1"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo segundo",
+          "anchor": "as",
+          "part": "",
+          "provision": "boe-a-1991-28517/articulo-2"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo tercero",
+          "anchor": "at",
+          "part": "",
+          "provision": "boe-a-1991-28517/articulo-3"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional primera",
+          "anchor": "da",
+          "part": "",
+          "provision": "boe-a-1991-28517/disposicion-adicional-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional segunda",
+          "anchor": "da-2",
+          "part": "",
+          "provision": "boe-a-1991-28517/disposicion-adicional-segunda"
+        }
+      ]
+    },
+    {
+      "name": "BOE-A-1992-20655: a range of articles",
+      "norm": "BOE-A-1992-20655",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo 1",
+          "anchor": "a1",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-1"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 2",
+          "anchor": "a2",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-2"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 3",
+          "anchor": "a3",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-3"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 4",
+          "anchor": "a4",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-4"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 5",
+          "anchor": "a5",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-5"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 6",
+          "anchor": "a6",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-6"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 7",
+          "anchor": "a7",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-7"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 8",
+          "anchor": "a8",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-8"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 9",
+          "anchor": "a9",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-9"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 10",
+          "anchor": "a10",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-10"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 11",
+          "anchor": "a11",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-11"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 12",
+          "anchor": "a12",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-12"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 13",
+          "anchor": "a13",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-13"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 14",
+          "anchor": "a14",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-14"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 15",
+          "anchor": "a15",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-15"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 16",
+          "anchor": "a16",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-16"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 17",
+          "anchor": "a17",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-17"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 18",
+          "anchor": "a18",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-18"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 19",
+          "anchor": "a19",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-19"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 20",
+          "anchor": "a20",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-20"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 21",
+          "anchor": "a21",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-21"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 22",
+          "anchor": "a22",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-22"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 23",
+          "anchor": "a23",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-23"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 24",
+          "anchor": "a24",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-24"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 25",
+          "anchor": "a25",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-25"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 26",
+          "anchor": "a26",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-26"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 27",
+          "anchor": "a27",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-27"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 28",
+          "anchor": "a28",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-28"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 29",
+          "anchor": "a29",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-29"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 30",
+          "anchor": "a30",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-30"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 31",
+          "anchor": "a31",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-31"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 32",
+          "anchor": "a32",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-32"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 33",
+          "anchor": "a33",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-33"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 34",
+          "anchor": "a34",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-34"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 35",
+          "anchor": "a35",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-35"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 36",
+          "anchor": "a36",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-36"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 37",
+          "anchor": "a37",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-37"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 38",
+          "anchor": "a38",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-38"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 39",
+          "anchor": "a39",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-39"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 40",
+          "anchor": "a40",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-40"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 41",
+          "anchor": "a41",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-41"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 42",
+          "anchor": "a42",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-42"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 43",
+          "anchor": "a43",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-43"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 44",
+          "anchor": "a44",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-44"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 45",
+          "anchor": "a45",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-45"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 46",
+          "anchor": "a46",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-46"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 47",
+          "anchor": "a47",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-47"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 48",
+          "anchor": "a48",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-48"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 49",
+          "anchor": "a49",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-49"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 50",
+          "anchor": "a50",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-50"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 51",
+          "anchor": "a51",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-51"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículos 51 a 56",
+          "anchor": "as51a56",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-51-a-56"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 52",
+          "anchor": "a52",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-52"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 53",
+          "anchor": "a53",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-53"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 54",
+          "anchor": "a54",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-54"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 55",
+          "anchor": "a55",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-55"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 56",
+          "anchor": "a56",
+          "part": "",
+          "provision": "boe-a-1992-20655/articulo-56"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional primera",
+          "anchor": "primera",
+          "part": "",
+          "provision": "boe-a-1992-20655/disposicion-adicional-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional segunda",
+          "anchor": "segunda",
+          "part": "",
+          "provision": "boe-a-1992-20655/disposicion-adicional-segunda"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria primera",
+          "anchor": "primera-2",
+          "part": "",
+          "provision": "boe-a-1992-20655/disposicion-transitoria-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria segunda",
+          "anchor": "segunda-2",
+          "part": "",
+          "provision": "boe-a-1992-20655/disposicion-transitoria-segunda"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria tercera",
+          "anchor": "tercera",
+          "part": "",
+          "provision": "boe-a-1992-20655/disposicion-transitoria-tercera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria cuarta",
+          "anchor": "cuaa",
+          "part": "",
+          "provision": "boe-a-1992-20655/disposicion-transitoria-cuarta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición derogatoria",
+          "anchor": "dd",
+          "part": "",
+          "provision": "boe-a-1992-20655/disposicion-derogatoria"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición final primera",
+          "anchor": "primera-3",
+          "part": "",
+          "provision": "boe-a-1992-20655/disposicion-final-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición final segunda",
+          "anchor": "segunda-3",
+          "part": "",
+          "provision": "boe-a-1992-20655/disposicion-final-segunda"
+        }
+      ]
+    },
+    {
+      "name": "BOE-A-2015-11430: additional provisions numbered by ordinals written as one word",
+      "norm": "BOE-A-2015-11430",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo único",
+          "anchor": "aunico",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-unico"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición derogatoria única",
+          "anchor": "ddunica",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-derogatoria-unica"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 1",
+          "anchor": "a1",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-1"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 2",
+          "anchor": "a2",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-2"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 3",
+          "anchor": "a3",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-3"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 4",
+          "anchor": "a4",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-4"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 5",
+          "anchor": "a5",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-5"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 6",
+          "anchor": "a6",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-6"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 7",
+          "anchor": "a7",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-7"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 8",
+          "anchor": "a8",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-8"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 9",
+          "anchor": "a9",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-9"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 10",
+          "anchor": "a10",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-10"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 11",
+          "anchor": "a11",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-11"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 12",
+          "anchor": "a12",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-12"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 13",
+          "anchor": "a13",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-13"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 14",
+          "anchor": "a14",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-14"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 15",
+          "anchor": "a15",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-15"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 16",
+          "anchor": "a16",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-16"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 17",
+          "anchor": "a17",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-17"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 18",
+          "anchor": "a18",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-18"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 19",
+          "anchor": "a19",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-19"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 20",
+          "anchor": "a20",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-20"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 20 bis",
+          "anchor": "a2-2",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-20-bis"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 21",
+          "anchor": "a21",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-21"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 21 bis",
+          "anchor": "a2-3",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-21-bis"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 22",
+          "anchor": "a22",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-22"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 23",
+          "anchor": "a23",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-23"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 24",
+          "anchor": "a24",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-24"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 25",
+          "anchor": "a25",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-25"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 26",
+          "anchor": "a26",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-26"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 27",
+          "anchor": "a27",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-27"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 28",
+          "anchor": "a28",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-28"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 29",
+          "anchor": "a29",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-29"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 30",
+          "anchor": "a30",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-30"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 31",
+          "anchor": "a31",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-31"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 32",
+          "anchor": "a32",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-32"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 33",
+          "anchor": "a33",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-33"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 34",
+          "anchor": "a34",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-34"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 35",
+          "anchor": "a35",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-35"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 36",
+          "anchor": "a36",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-36"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 37",
+          "anchor": "a37",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-37"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 38",
+          "anchor": "a38",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-38"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 39",
+          "anchor": "a39",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-39"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 40",
+          "anchor": "a40",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-40"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 41",
+          "anchor": "a41",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-41"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 42",
+          "anchor": "a42",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-42"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 43",
+          "anchor": "a43",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-43"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 44",
+          "anchor": "a44",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-44"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 45",
+          "anchor": "a45",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-45"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 46",
+          "anchor": "a46",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-46"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 47",
+          "anchor": "a47",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-47"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 47 bis",
+          "anchor": "a4-2",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-47-bis"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 48",
+          "anchor": "a48",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-48"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 48 bis",
+          "anchor": "a4-3",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-48-bis"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 49",
+          "anchor": "a49",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-49"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 50",
+          "anchor": "a50",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-50"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 51",
+          "anchor": "a51",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-51"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 52",
+          "anchor": "a52",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-52"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 53",
+          "anchor": "a53",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-53"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 54",
+          "anchor": "a54",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-54"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 55",
+          "anchor": "a55",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-55"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 56",
+          "anchor": "a56",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-56"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 57",
+          "anchor": "a57",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-57"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 58",
+          "anchor": "a58",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-58"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 59",
+          "anchor": "a59",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-59"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 60",
+          "anchor": "a60",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-60"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 61",
+          "anchor": "a61",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-61"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 62",
+          "anchor": "a62",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-62"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 63",
+          "anchor": "a63",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-63"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 64",
+          "anchor": "a64",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-64"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 65",
+          "anchor": "a65",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-65"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 66",
+          "anchor": "a66",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-66"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 67",
+          "anchor": "a67",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-67"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 68",
+          "anchor": "a68",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-68"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 69",
+          "anchor": "a69",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-69"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 70",
+          "anchor": "a70",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-70"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 71",
+          "anchor": "a71",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-71"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 72",
+          "anchor": "a72",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-72"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 73",
+          "anchor": "a73",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-73"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 74",
+          "anchor": "a74",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-74"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 75",
+          "anchor": "a75",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-75"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 76",
+          "anchor": "a76",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-76"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 77",
+          "anchor": "a77",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-77"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 78",
+          "anchor": "a78",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-78"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 79",
+          "anchor": "a79",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-79"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 80",
+          "anchor": "a80",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-80"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 81",
+          "anchor": "a81",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-81"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 82",
+          "anchor": "a82",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-82"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 83",
+          "anchor": "a83",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-83"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 84",
+          "anchor": "a84",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-84"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 85",
+          "anchor": "a85",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-85"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 86",
+          "anchor": "a86",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-86"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 87",
+          "anchor": "a87",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-87"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 88",
+          "anchor": "a88",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-88"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 89",
+          "anchor": "a89",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-89"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 90",
+          "anchor": "a90",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-90"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 91",
+          "anchor": "a91",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-91"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo 92",
+          "anchor": "a92",
+          "part": "",
+          "provision": "boe-a-2015-11430/articulo-92"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional primera",
+          "anchor": "daprimera",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional segunda",
+          "anchor": "dasegunda",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-segunda"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional tercera",
+          "anchor": "datercera",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-tercera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional cuarta",
+          "anchor": "dacuaa",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-cuarta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional quinta",
+          "anchor": "daquinta",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-quinta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional sexta",
+          "anchor": "dasexta",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-sexta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional séptima",
+          "anchor": "daseptima",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-septima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional octava",
+          "anchor": "daoctava",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-octava"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional novena",
+          "anchor": "danovena",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-novena"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional décima",
+          "anchor": "dadecima",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-decima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional undécima",
+          "anchor": "daundecima",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-undecima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional duodécima",
+          "anchor": "daduodecima",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-duodecima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional decimotercera",
+          "anchor": "dadecimotercera",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-decimotercera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional decimocuarta",
+          "anchor": "dadecimocuaa",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-decimocuarta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional decimoquinta",
+          "anchor": "dadecimoquinta",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-decimoquinta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional decimosexta",
+          "anchor": "dadecimosexta",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-decimosexta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional decimoséptima",
+          "anchor": "dadecimoseptima",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-decimoseptima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional decimoctava",
+          "anchor": "dadecimoctava",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-decimoctava"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional decimonovena",
+          "anchor": "dadecimonovena",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-decimonovena"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigésima",
+          "anchor": "davigesima",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-vigesima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigesimoprimera",
+          "anchor": "davigesimoprimera",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-vigesimoprimera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigesimosegunda",
+          "anchor": "da",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-vigesimosegunda"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigesimotercera",
+          "anchor": "da-2",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-vigesimotercera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigesimocuarta",
+          "anchor": "da-3",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-vigesimocuarta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigesimoquinta",
+          "anchor": "da-4",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-vigesimoquinta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigesimosexta",
+          "anchor": "da-5",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-vigesimosexta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigesimoséptima",
+          "anchor": "da-6",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-vigesimoseptima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigesimoctava",
+          "anchor": "da-7",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-vigesimoctava"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional vigesimonovena",
+          "anchor": "da-8",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-vigesimonovena"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición adicional trigésima",
+          "anchor": "da-9",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-adicional-trigesima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria primera",
+          "anchor": "dtprimera",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria segunda",
+          "anchor": "dtsegunda",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-segunda"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria tercera",
+          "anchor": "dttercera",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-tercera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria cuarta",
+          "anchor": "dtcuaa",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-cuarta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria quinta",
+          "anchor": "dtquinta",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-quinta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria sexta",
+          "anchor": "dtsexta",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-sexta"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria séptima",
+          "anchor": "dtseptima",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-septima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria octava",
+          "anchor": "dtoctava",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-octava"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria novena",
+          "anchor": "dtnovena",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-novena"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria décima",
+          "anchor": "dtdecima",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-decima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria undécima",
+          "anchor": "dtundecima",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-undecima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria duodécima",
+          "anchor": "dtduodecima",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-duodecima"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición transitoria decimotercera",
+          "anchor": "dt",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-transitoria-decimotercera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición final primera",
+          "anchor": "dfprimera",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-final-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición final segunda",
+          "anchor": "dfsegunda",
+          "part": "",
+          "provision": "boe-a-2015-11430/disposicion-final-segunda"
+        }
+      ]
+    },
+    {
+      "name": "BOE-A-1980-21211: a treaty, its articles numbered in Roman numerals",
+      "norm": "BOE-A-1980-21211",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo I",
+          "anchor": "ai",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-i"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo II",
+          "anchor": "ai-2",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-ii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo III",
+          "anchor": "ai-3",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-iii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo IV",
+          "anchor": "ai-4",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-iv"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo V",
+          "anchor": "av",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-v"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo VI",
+          "anchor": "av-2",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-vi"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo VII",
+          "anchor": "av-3",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-vii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo VIII",
+          "anchor": "av-4",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-viii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo IX",
+          "anchor": "ai-5",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-ix"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo X",
+          "anchor": "ax",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-x"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XI",
+          "anchor": "ax-2",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xi"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XII",
+          "anchor": "ax-3",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XIII",
+          "anchor": "ax-4",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xiii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XIV",
+          "anchor": "ax-5",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xiv"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XV",
+          "anchor": "ax-6",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xv"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XVI",
+          "anchor": "ax-7",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xvi"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XVII",
+          "anchor": "ax-8",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xvii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XVIII",
+          "anchor": "ax-9",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xviii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XIX",
+          "anchor": "ax-10",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xix"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XX",
+          "anchor": "ax-11",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xx"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XXI",
+          "anchor": "ax-12",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xxi"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XXII",
+          "anchor": "ax-13",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xxii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XXIII",
+          "anchor": "ax-14",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xxiii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XXIV",
+          "anchor": "ax-15",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xxiv"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XXV",
+          "anchor": "ax-16",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xxv"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XXVI",
+          "anchor": "ax-17",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xxvi"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XXVII",
+          "anchor": "ax-18",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xxvii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XXVIII",
+          "anchor": "ax-19",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xxviii"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XXIX",
+          "anchor": "ax-20",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xxix"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XXX",
+          "anchor": "ax-21",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xxx"
+        },
+        {
+          "kind": "precepto",
+          "title": "Artículo XXXI",
+          "anchor": "ax-22",
+          "part": "",
+          "provision": "boe-a-1980-21211/articulo-xxxi"
+        }
+      ]
+    },
+    {
+      "name": "BOE-A-2019-2444: paragraphs numbered by ordinals alone, in the feminine",
+      "norm": "BOE-A-2019-2444",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Primera",
+          "anchor": "pr-2",
+          "part": "",
+          "provision": "boe-a-2019-2444/primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Segunda",
+          "anchor": "se",
+          "part": "",
+          "provision": "boe-a-2019-2444/segunda"
+        },
+        {
+          "kind": "precepto",
+          "title": "Tercera",
+          "anchor": "te",
+          "part": "",
+          "provision": "boe-a-2019-2444/tercera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Cuarta",
+          "anchor": "cu",
+          "part": "",
+          "provision": "boe-a-2019-2444/cuarta"
+        }
+      ]
+    },
+    {
+      "name": "BOE-A-1990-3265: dispositions without a kind",
+      "norm": "BOE-A-1990-3265",
+      "blocks": [
+        {
+          "kind": "precepto",
+          "title": "Artículo único",
+          "anchor": "au",
+          "part": "",
+          "provision": "boe-a-1990-3265/articulo-unico"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición derogatoria",
+          "anchor": "ed",
+          "part": "",
+          "provision": "boe-a-1990-3265/disposicion-derogatoria"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición primera",
+          "anchor": "pp",
+          "part": "",
+          "provision": "boe-a-1990-3265/disposicion-primera"
+        },
+        {
+          "kind": "precepto",
+          "title": "Disposición segunda",
+          "anchor": "ps",
+          "part": "",
+          "provision": "boe-a-1990-3265/disposicion-segunda"
+        }
+      ]
+    }
+  ]
+}
