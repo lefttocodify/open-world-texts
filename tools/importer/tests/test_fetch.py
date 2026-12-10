@@ -1,0 +1,151 @@
+"""Tests for fetching a page within the approved domains and the limits."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import fetch
+import importer_fixtures
+from importer_fixtures import LIMITS, Response, Site
+
+DOMAINS = frozenset({"www.boe.es", "boe.es"})
+PAGE = "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2018-16672"
+BODY = b"<response>the page</response>\n"
+
+
+class Fetch(unittest.TestCase):
+    def test_a_page_on_the_list_is_fetched_byte_for_byte(self) -> None:
+        site = Site({PAGE: Response(body=BODY, head={"Content-Type": "application/xml"})})
+        page = fetch.fetch(PAGE, DOMAINS, LIMITS, "application/xml", site.open)
+        self.assertEqual(page.data, BODY)
+        self.assertEqual(page.url, PAGE)
+        self.assertEqual(page.content_type, "application/xml")
+        self.assertRegex(page.fetched_at, r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+        self.assertEqual(site.requests, [("GET", PAGE, {"Accept": "application/xml"})])
+
+    def test_a_fragment_is_not_sent(self) -> None:
+        site = Site({PAGE: Response(body=BODY)})
+        fetch.fetch(PAGE + "#a1", DOMAINS, LIMITS, None, site.open)
+        self.assertEqual(site.requests, [("GET", PAGE, {})])
+
+    def test_a_link_off_the_list_is_refused_before_any_request(self) -> None:
+        site = Site({})
+        for url in ("https://example.com/", "http://www.boe.es/x", "https://www.boe.es:8443/x"):
+            with self.subTest(url), self.assertRaisesRegex(fetch.FetchError, "approved domain"):
+                fetch.fetch(url, DOMAINS, LIMITS, None, site.open)
+        self.assertEqual(site.requests, [])
+
+    def test_a_redirect_on_the_list_is_followed(self) -> None:
+        moved = "https://boe.es/elsewhere"
+        site = Site({PAGE: Response(301, head={"Location": moved}), moved: Response(body=BODY)})
+        page = fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+        self.assertEqual(page.url, moved)
+        self.assertEqual(page.data, BODY)
+
+    def test_a_relative_redirect_stays_on_its_host(self) -> None:
+        site = Site(
+            {
+                PAGE: Response(302, head={"Location": "/other?id=1"}),
+                "https://www.boe.es/other?id=1": Response(body=BODY),
+            }
+        )
+        page = fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+        self.assertEqual(page.url, "https://www.boe.es/other?id=1")
+
+    def test_a_redirect_off_the_list_is_refused_and_not_followed(self) -> None:
+        for location in ("https://evil.example/page", "http://www.boe.es/page"):
+            site = Site({PAGE: Response(302, head={"Location": location})})
+            with self.subTest(location), self.assertRaisesRegex(fetch.FetchError, location):
+                fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+            self.assertEqual([url for _, url, _ in site.requests], [PAGE])
+
+    def test_too_many_redirects_are_refused(self) -> None:
+        site = Site({PAGE: Response(302, head={"Location": PAGE})})
+        with self.assertRaisesRegex(fetch.FetchError, "more than 5 redirects"):
+            fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+        self.assertEqual(len(site.requests), 6)
+
+    def test_a_redirect_without_a_location_is_refused(self) -> None:
+        site = Site({PAGE: Response(302)})
+        with self.assertRaisesRegex(fetch.FetchError, "nowhere"):
+            fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+
+    def test_an_oversized_response_is_refused(self) -> None:
+        small = fetch.Limits(max_bytes=10, timeout=60.0, max_redirects=5)
+        cases = {
+            "said": Response(body=BODY, head={"Content-Length": str(len(BODY))}),
+            "unsaid": Response(body=BODY),
+            "understated": Response(body=BODY, head={"Content-Length": "5"}),
+        }
+        for name, response in cases.items():
+            site = Site({PAGE: response})
+            with self.subTest(name), self.assertRaisesRegex(fetch.FetchError, "limit of 10"):
+                fetch.fetch(PAGE, DOMAINS, small, None, site.open)
+
+    def test_a_page_of_exactly_the_limit_is_kept(self) -> None:
+        exact = fetch.Limits(max_bytes=len(BODY), timeout=60.0, max_redirects=5)
+        site = Site({PAGE: Response(body=BODY, head={"Content-Length": str(len(BODY))})})
+        self.assertEqual(fetch.fetch(PAGE, DOMAINS, exact, None, site.open).data, BODY)
+
+    def test_a_compressed_body_is_refused(self) -> None:
+        site = Site({PAGE: Response(body=BODY, head={"Content-Encoding": "gzip"})})
+        with self.assertRaisesRegex(fetch.FetchError, "compressed"):
+            fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+
+    def test_an_error_from_the_publisher_is_refused(self) -> None:
+        site = Site({PAGE: Response(500)})
+        with self.assertRaisesRegex(fetch.FetchError, "answered 500"):
+            fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+        with self.assertRaisesRegex(fetch.FetchError, "answered 404"):
+            fetch.fetch(PAGE + "/missing", DOMAINS, LIMITS, None, site.open)
+
+    def test_a_fetch_slower_than_the_time_limit_is_refused(self) -> None:
+        site = Site({PAGE: Response(body=BODY)})
+        clock = iter([0.0, 61.0])
+        with (
+            mock.patch.object(time, "monotonic", lambda: next(clock)),
+            self.assertRaisesRegex(fetch.FetchError, "longer than 60 seconds"),
+        ):
+            fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+
+    def test_a_connection_that_fails_is_a_fetch_error(self) -> None:
+        def refuse(host: str, timeout: float) -> fetch.Connection:
+            raise ConnectionRefusedError(host)
+
+        with self.assertRaisesRegex(fetch.FetchError, "www.boe.es"):
+            fetch.fetch(PAGE, DOMAINS, LIMITS, None, refuse)
+
+
+class Settings(unittest.TestCase):
+    def test_the_repository_settings_hold_the_limits(self) -> None:
+        limits = fetch.load_limits(importer_fixtures.ROOT)
+        self.assertGreater(limits.max_bytes, 1024 * 1024)
+        self.assertGreater(limits.timeout, 0)
+        self.assertGreater(limits.max_redirects, 0)
+
+    def test_limits_that_are_not_positive_whole_numbers_are_refused(self) -> None:
+        cases = (
+            "[fetch]\nmax_bytes = 0\ntimeout = 1\nmax_redirects = 1\n",
+            "[fetch]\nmax_bytes = 1\ntimeout = 1.5\nmax_redirects = 1\n",
+            "[fetch]\nmax_bytes = 1\ntimeout = 1\n",
+            "[fetch]\nmax_bytes = true\ntimeout = 1\nmax_redirects = 1\n",
+            "",
+        )
+        for text in cases:
+            with self.subTest(text), tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / fetch.SETTINGS
+                path.parent.mkdir(parents=True)
+                path.write_text(text, encoding="utf-8")
+                with self.assertRaises(fetch.FetchError):
+                    fetch.load_limits(Path(folder))
+
+
+if __name__ == "__main__":
+    unittest.main()

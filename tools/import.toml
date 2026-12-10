@@ -8,3 +8,19 @@
 bucket = "owl-evidence"
 # The public address of those copies: this, then sha256/<raw_sha256>.
 public_url = "https://evidence.lefttocodify.com/"
+
+[fetch]
+# The largest page the import keeps, in bytes, the longest a fetch may take,
+# in seconds, redirects included, and the most redirects it follows. Every
+# link, redirects included, must be on a domain the jurisdiction approves.
+max_bytes = 33554432
+timeout = 120
+max_redirects = 5
+
+[capture]
+# A public web archive, asked for a capture of each fetched page: the link of
+# the page is added to save_url, and a capture's link starts with
+# capture_prefix. The import waits at most timeout seconds for it.
+save_url = "https://web.archive.org/save/"
+capture_prefix = "https://web.archive.org/web/"
+timeout = 120
