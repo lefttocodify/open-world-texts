@@ -4,6 +4,11 @@
   "folder": "ZZ--harbour",
   "snapshot_files": [
     {
+      "path": "manifest/ZZ--harbour/snapshots/0a.jsonl",
+      "file_sha256": "750f91801141809bb405a2abc3dd2aafa48933bb158a29fd31ccc089aa3bcd8c",
+      "entries": 1
+    },
+    {
       "path": "manifest/ZZ--harbour/snapshots/0d.jsonl",
       "file_sha256": "9b8351bd1a5123e0ae76511ccadd2e1b2adb67a8000432c241fc587d89af51bd",
       "entries": 1
