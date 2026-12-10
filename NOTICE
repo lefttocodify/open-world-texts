@@ -99,3 +99,20 @@ are for information only, and a snapshot taken from one is marked
 The conditions do not cover the works in the agency's Biblioteca
 Jurídica Digital, which carry their own licence, nor the agency's
 domains, design, marks and logos. None of these is imported.
+
+
+Third-party material in the tools
+=================================
+
+tools/store/tests/vectors/sigv4.json holds test cases copied from AWS
+C Auth, https://github.com/awslabs/aws-c-auth, at commit
+fb4ec3c199bacbb7872853eb4c574dd2de9267a2, which is licensed under the
+Apache License, Version 2.0, with this notice:
+
+  AWS C Auth
+  Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+  SPDX-License-Identifier: Apache-2.0.
+
+The same file repeats the request fields and signatures of the four
+worked examples in the Amazon S3 API Reference, on its page about
+signature calculations for the Authorization header, to test against.
