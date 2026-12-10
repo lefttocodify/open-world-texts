@@ -76,6 +76,8 @@ class Ask:
     capture: bool
     issue: int | None
     """The source request the run came from; None for a run started by hand."""
+    stored: bool = False
+    """Cut the raw copy of the norm's current entry, from the evidence store, without fetching."""
 
 
 def form_field(body: str, label: str) -> str | None:
@@ -147,6 +149,7 @@ def read_request(event_name: str, event: Mapping[str, object]) -> Ask:
             requested_by=_text(inputs.get("requested_by")) or None,
             capture=inputs.get("capture", True) in (True, "true"),
             issue=None,
+            stored=inputs.get("from_store", False) in (True, "true"),
         )
     elif event_name == "issues":
         ask = _from_issue(event)
@@ -226,6 +229,8 @@ def commit_message(report: importer.Report, ask: Ask) -> str:
 def pull_request_body(report: importer.Report, ask: Ask, run_url: str | None) -> str:
     """Return the text of an import's pull request."""
     origin = f"Requested in #{ask.issue}." if ask.issue is not None else "Started by hand."
+    if ask.stored:
+        origin += " It cut the raw copy of the norm's current entry, read back from the store."
     run = f" The run: {run_url}" if run_url else ""
     lines = [
         f"The import workflow imported {report.cut.norm.norm} for "
@@ -257,15 +262,18 @@ def _append(name: str | None, text: str) -> None:
             out.write(text)
 
 
-MakeSteps = Callable[[str, bool], importer.Steps]
-"""Build the import's steps from a store spec, and whether to ask for a capture."""
+MakeSteps = Callable[[str, bool, bool], importer.Steps]
+"""Build the import's steps from a store spec, whether to ask for a capture, and whether to cut
+the raw copy of the norm's current entry instead of fetching."""
 
 
 def live_steps(mirror: Path, environ: Mapping[str, str]) -> MakeSteps:
     """Return what builds the steps of a real run: the store a spec names, and fetching."""
 
-    def make(spec: str, capture_pages: bool) -> importer.Steps:
+    def make(spec: str, capture_pages: bool, stored: bool) -> importer.Steps:
         keep = evidence.open_store(spec, mirror, environ)
+        if stored:
+            return importer.stored_steps(keep, mirror)
         return importer.fetching_steps(keep, mirror, capture_pages=capture_pages)
 
     return make
@@ -289,7 +297,8 @@ def prepare(
 
     Without the evidence store's secrets or the mirror's GitHub App, the run is a dry
     run: it keeps the raw copy in a folder that ends with the run, asks for no
-    capture, and opens no pull request.
+    capture, and opens no pull request. A run that cuts the raw copy the
+    mirror keeps asks for no capture either: the page was fetched before.
 
     Raises:
         JobError, importer.ImportRefusedError and the errors of the import:
@@ -305,7 +314,8 @@ def prepare(
         raise JobError(message)
     missing = missing_settings(environ)
     spec = evidence.R2 if not missing else f"{evidence.LOCAL}{result.parent / 'evidence'}"
-    steps = (make_steps or live_steps(mirror, environ))(spec, ask.capture and not missing)
+    asks_capture = ask.capture and not ask.stored and not missing
+    steps = (make_steps or live_steps(mirror, environ))(spec, asks_capture, ask.stored)
     request = importer.Request(ask.jurisdiction, ask.target, ask.requested_by)
     report = importer.import_norm(request, mirror, laws, steps)
     changed = changed_files(mirror)
