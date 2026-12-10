@@ -110,6 +110,8 @@ repos:
   - repo: https://github.com/python-jsonschema/check-jsonschema
     rev: d1da4c0f8c655437c971dd11256394e34b4dbedd  # frozen: 0.40.0
     hooks:
+      - id: check-github-issue-forms
+      - id: check-github-issue-config
       - id: check-jsonschema
         name: Validate the front matter example (contract texts-snapshot/1)
         files: ^schemas/examples/texts-snapshot\.json$

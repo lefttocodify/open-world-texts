@@ -1,0 +1,59 @@
+name: Ask for a source
+description: Ask for law text that the mirror does not hold yet, or for a newer version.
+title: "Source: "
+labels: [source request]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Ask for the text of provisions that the mirror does not hold, or for a newer
+        version of one that it does. A maintainer checks that the link is the
+        publisher's official page and that the publisher's terms let the mirror hold
+        the text, and then imports it in a pull request that links back here. Put the
+        jurisdiction id and the norm in the title, after "Source: ".
+  - type: input
+    id: jurisdiction
+    attributes:
+      label: Jurisdiction
+      description: The jurisdiction id, such as ES, ES-CT or US-WA/seattle.
+      placeholder: ES
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Official link
+      description: >-
+        The publisher's own page for the text, such as the official gazette's page for
+        the act. A link to a copy on another site cannot be imported.
+      placeholder: https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430
+    validations:
+      required: true
+  - type: textarea
+    id: provisions
+    attributes:
+      label: Which provisions
+      description: >-
+        The provisions you need, cited the way the publisher cites them, such as
+        "article 27", "articles 1 to 5" or "the whole act", and the language. Say so
+        if you need a version other than the one in force today.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: >-
+        What you need the text for, such as the cell you are encoding or the claim you
+        hold.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checked
+    attributes:
+      label: Before you ask
+      options:
+        - label: >-
+            I looked for these provisions in the manifest, and the mirror does not hold
+            the version I need.
+          required: true

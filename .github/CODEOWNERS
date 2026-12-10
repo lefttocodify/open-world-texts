@@ -1,0 +1,6 @@
+# Code owners. The last pattern that matches a file decides its owners.
+#
+# The maintainer owns everything: the law text, the manifest, the contract, the
+# tools, CI and the documents. Every text pull request is reviewed by a person.
+
+*    @KarlaS99

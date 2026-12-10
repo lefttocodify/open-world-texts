@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a vulnerability, or ask for a takedown
+    url: https://github.com/lefttocodify/open-world-laws/security/advisories/new
+    about: Privately, through GitHub, in the main repository. SECURITY.md says what belongs here.
+  - name: Report a mistake in an encoded law, or dispute one
+    url: https://github.com/lefttocodify/open-world-laws/issues/new/choose
+    about: Cells, disputes and findings belong to the main repository, not to the text mirror.

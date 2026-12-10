@@ -1,0 +1,25 @@
+# Every label that the issue form, the pull request template and Dependabot use.
+# Maintainers create them from this list; nothing applies it automatically.
+# Colours are six hexadecimal digits without "#". Descriptions stay under 100
+# characters.
+
+# Issue form.
+- name: source request
+  color: "1d76db"
+  description: A request for law text that the mirror does not hold yet, or for a newer version.
+
+# Kinds of pull request.
+- name: "kind: text"
+  color: "c2e0c6"
+  description: New snapshot files, new norm entries and the manifest, and nothing else.
+- name: "kind: maintenance"
+  color: "c2e0c6"
+  description: A maintainers' change to the contract, the tools, CI or the documents.
+
+# Dependabot's own labels.
+- name: dependencies
+  color: "0366d6"
+  description: Pull requests that update a dependency.
+- name: github_actions
+  color: "000000"
+  description: Pull requests that update GitHub Actions.
