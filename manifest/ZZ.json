@@ -19,6 +19,11 @@
       "entries": 1
     },
     {
+      "path": "manifest/ZZ/snapshots/45.jsonl",
+      "file_sha256": "8633d00038633fb6b3405a37edb2b090aa7aa6f801ffb8f5cd8bbd207a2e6283",
+      "entries": 1
+    },
+    {
       "path": "manifest/ZZ/snapshots/47.jsonl",
       "file_sha256": "6f7a45af38129d994ffe44846e1d3a1c4cdd30581d993797b144d86db4403b99",
       "entries": 1
@@ -80,6 +85,11 @@
     }
   ],
   "norm_files": [
+    {
+      "path": "manifest/ZZ/norms/10.jsonl",
+      "file_sha256": "fbf36a61927ded4203d22a16bde562bd83041cad6793ade2c624c2d00cb01831",
+      "entries": 1
+    },
     {
       "path": "manifest/ZZ/norms/3a.jsonl",
       "file_sha256": "91949f33eb1eae436a5bd4b11e35fe579dfb1144265a5eaf0474248561626e88",
