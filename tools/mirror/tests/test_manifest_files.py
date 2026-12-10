@@ -21,6 +21,7 @@ import snapshots
 FRENCH = "ZZ/example-act/1@2026-01-01.fr.md"
 SNAPSHOT_SHARD = f"manifest/ZZ/snapshots/{layout.shard('example-act/1')}.jsonl"
 NORM_SHARD = f"manifest/ZZ/norms/{layout.shard('ZZ-A-2026-1')}.jsonl"
+CAPTURE_SHARD = f"manifest/ZZ/captures/{layout.shard(fixtures.RAW)}.jsonl"
 
 
 class ManifestTest(unittest.TestCase):
@@ -32,18 +33,30 @@ class ManifestTest(unittest.TestCase):
     def tearDown(self) -> None:
         self.folder.cleanup()
 
-    def inputs(self) -> tuple[list[snapshots.Snapshot], list[manifest_files.Entry]]:
+    def inputs(
+        self,
+    ) -> tuple[list[snapshots.Snapshot], list[manifest_files.Entry], list[manifest_files.Entry]]:
         paths = gitrepo.files(self.root)
         found, problems = snapshots.check_all(self.root, paths)
         norms, more = manifest_files.read_norm_entries(self.root, paths, self.accepted)
-        self.assertEqual(problems + more, [])
-        return found, norms
+        fetched = manifest_files.raw_copies(found, norms)
+        captures, most = manifest_files.read_capture_entries(self.root, paths, fetched)
+        self.assertEqual(problems + more + most, [])
+        return found, norms, captures
 
     def build(self) -> dict[str, bytes]:
-        found, norms = self.inputs()
-        built = manifest_files.build(found, norms, self.accepted)
+        found, norms, captures = self.inputs()
+        built = manifest_files.build(found, norms, captures, self.accepted)
         self.assertEqual(manifest_files.self_check(self.root, built), [])
         return built
+
+    def capture_problems(self, path: str, data: bytes | str) -> list[str]:
+        fixtures.write(self.root, path, data)
+        paths = gitrepo.files(self.root)
+        found = snapshots.check_all(self.root, paths)[0]
+        norms = manifest_files.read_norm_entries(self.root, paths, self.accepted)[0]
+        fetched = manifest_files.raw_copies(found, norms)
+        return manifest_files.read_capture_entries(self.root, [path], fetched)[1]
 
     def norm_problems(self, path: str, data: bytes | str) -> list[str]:
         fixtures.write(self.root, path, data)
@@ -133,9 +146,9 @@ class Files(ManifestTest):
         )
 
     def test_the_same_inputs_give_the_same_bytes_in_any_order(self) -> None:
-        found, norms = self.inputs()
-        first = manifest_files.build(found, norms, self.accepted)
-        second = manifest_files.build(found[::-1], norms[::-1], self.accepted)
+        found, norms, captures = self.inputs()
+        first = manifest_files.build(found, norms, captures, self.accepted)
+        second = manifest_files.build(found[::-1], norms[::-1], captures[::-1], self.accepted)
         self.assertEqual(first, second)
 
 
@@ -230,6 +243,95 @@ class NormEntries(ManifestTest):
         for path in ("manifest/ZZ/norms/a.json", "manifest/ZZ/snapshots/a.jsonl", "norms/a.jsonl"):
             with self.subTest(path=path):
                 self.assertEqual(self.norm_problems(path, "not JSON\n"), [])
+
+
+class CaptureEntries(ManifestTest):
+    def setUp(self) -> None:
+        super().setUp()
+        fixtures.write(self.root, fixtures.PATH, fixtures.snapshot())
+
+    def test_entries_go_to_the_shard_of_their_raw_copy_in_time_order(self) -> None:
+        later = fixtures.capture_line(
+            captured_at="2026-12-17T06:00:00Z", capture_url="https://archive.example/2"
+        )
+        fixtures.write(self.root, "manifest/ZZ/captures/a.jsonl", later + fixtures.capture_line())
+        built = self.build()
+        lines = built[CAPTURE_SHARD].decode().split("\n")[:-1]
+        self.assertEqual(
+            [json.loads(line)["captured_at"] for line in lines],
+            ["2026-12-10T06:00:00Z", "2026-12-17T06:00:00Z"],
+        )
+        part = json.loads(built["manifest/ZZ.json"])
+        self.assertEqual(
+            [(found["path"], found["entries"]) for found in part["capture_files"]],
+            [(CAPTURE_SHARD, 2)],
+        )
+
+    def test_a_jurisdiction_without_capture_entries_lists_none(self) -> None:
+        self.assertEqual(json.loads(self.build()["manifest/ZZ.json"])["capture_files"], [])
+
+    def test_a_raw_copy_that_only_a_norm_entry_names_is_known(self) -> None:
+        (self.root / fixtures.PATH).unlink()
+        fixtures.write(self.root, "manifest/ZZ/norms/a.jsonl", fixtures.norm_line())
+        problems = self.capture_problems("manifest/ZZ/captures/a.jsonl", fixtures.capture_line())
+        self.assertEqual(problems, [])
+
+    def test_bad_entries(self) -> None:
+        path = "manifest/ZZ/captures/aa.jsonl"
+        cases: dict[str, tuple[bytes | str, str]] = {
+            "not JSON": ("{\n", "not a JSON object on one line"),
+            "an unknown field": (fixtures.capture_line(colour="blue"), "colour: is not a known"),
+            "a missing field": (
+                json.dumps({k: v for k, v in fixtures.capture_entry().items() if k != "url"})
+                + "\n",
+                "url: is missing",
+            ),
+            "a link": (fixtures.capture_line(capture_url="web.archive.org/web/1"), "capture_url:"),
+            "a time": (
+                fixtures.capture_line(captured_at="2026-02-30T09:00:00Z"),
+                "captured_at '2026-02-30T09:00:00Z' is not a real time",
+            ),
+            "the folder": (
+                fixtures.capture_line(jurisdiction="ZZ/harbour"),
+                "jurisdiction 'ZZ/harbour' does not own folder ZZ",
+            ),
+            "an unknown raw copy": (
+                fixtures.capture_line(raw_sha256="1" * 64),
+                f"raw_sha256 {'1' * 64} is the raw copy of no snapshot or norm entry of ZZ",
+            ),
+            "a capture before the fetch": (
+                fixtures.capture_line(captured_at="2026-12-09T08:59:59Z"),
+                "captured_at 2026-12-09T08:59:59Z is before the raw copy was fetched, "
+                "2026-12-09T09:00:00Z",
+            ),
+            "no final line feed": (fixtures.capture_line().rstrip("\n"), "does not end with a"),
+        }
+        for name, (data, message) in cases.items():
+            with self.subTest(name):
+                problems = self.capture_problems(path, data)
+                self.assertTrue(any(message in problem for problem in problems), problems)
+
+    def test_a_raw_copy_of_another_jurisdiction_is_unknown(self) -> None:
+        line = fixtures.capture_line(jurisdiction="ZZ/harbour")
+        problems = self.capture_problems("manifest/ZZ--harbour/captures/a.jsonl", line)
+        self.assertEqual(
+            problems,
+            [
+                "manifest/ZZ--harbour/captures/a.jsonl:1: raw_sha256 "
+                f"{fixtures.RAW} is the raw copy of no snapshot or norm entry of ZZ/harbour"
+            ],
+        )
+
+    def test_one_entry_per_raw_copy_and_capture(self) -> None:
+        data = fixtures.capture_line() + fixtures.capture_line(captured_at="2026-12-11T00:00:00Z")
+        problems = self.capture_problems("manifest/ZZ/captures/a.jsonl", data)
+        self.assertEqual(
+            problems,
+            [
+                "manifest/ZZ/captures/a.jsonl:2: the same raw copy and capture as "
+                "manifest/ZZ/captures/a.jsonl:1"
+            ],
+        )
 
 
 class KeepingCurrent(ManifestTest):

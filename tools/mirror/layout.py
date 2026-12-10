@@ -37,6 +37,8 @@ MANIFEST_FILE = "manifest.json"
 MANIFEST_FOLDER = "manifest"
 # A file of norm entries for the jurisdiction whose folder is <folder>.
 NORM_FILE_RE = re.compile(r"manifest/(?P<folder>[^/]+)/norms/[^/]+\.jsonl")
+# A file of capture entries for the jurisdiction whose folder is <folder>.
+CAPTURE_FILE_RE = re.compile(r"manifest/(?P<folder>[^/]+)/captures/[^/]+\.jsonl")
 
 
 class LayoutError(ValueError):
@@ -95,6 +97,15 @@ def is_date(text: str) -> bool:
     return True
 
 
+def is_time(text: str) -> bool:
+    """Say whether a string is a real time in UTC written YYYY-MM-DDTHH:MM:SSZ."""
+    try:
+        datetime.datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return False
+    return True
+
+
 def snapshot_path(key: SnapshotKey) -> str:
     """Return the path, relative to the repository root, of the file a key names."""
     return f"{folder_of(key.jurisdiction)}/{key.provision}@{key.version}.{key.language}.md"
@@ -135,7 +146,8 @@ def parse_snapshot_path(path: str) -> SnapshotKey:
 def shard(key: str) -> str:
     """Return the shard of a manifest entry: two hex characters of the SHA-256 of its key.
 
-    The key is a snapshot's provision id or a norm's id, as UTF-8.
+    The key is a snapshot's provision id, a norm's id, or the raw_sha256 of
+    a capture entry, as UTF-8.
     """
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:2]
 

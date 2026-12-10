@@ -1,14 +1,17 @@
 """Check that the text mirror only grows.
 
-Between two commits, snapshot files and norm entries may be added, but never
-changed, renamed or removed. A range of commits is checked one commit at a
-time against its parent, because each commit lands on main as it is.
+Between two commits, snapshot files, norm entries and capture entries may be
+added, but never changed, renamed or removed. A range of commits is checked
+one commit at a time against its parent, because each commit lands on main as
+it is.
 """
 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 import gitrepo
@@ -22,7 +25,33 @@ WHAT = {
     "U": "left unmerged",
 }
 
-type Key = tuple[str, str, str]
+type Key = tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Kind:
+    """A kind of manifest entry that is only ever added: where it lives and what names it."""
+
+    name: str
+    files: re.Pattern[str]
+    key: tuple[str, ...]
+    label: str  # Says which entry a key names: str.format of the label with the key's values.
+
+
+KINDS = (
+    Kind(
+        "norm entry",
+        layout.NORM_FILE_RE,
+        ("jurisdiction", "norm", "fetched_at"),
+        "norm entry {1} of {0}, fetched {2}",
+    ),
+    Kind(
+        "capture entry",
+        layout.CAPTURE_FILE_RE,
+        ("jurisdiction", "raw_sha256", "capture_url"),
+        "capture entry {2} of raw copy {1} of {0}",
+    ),
+)
 
 
 def _snapshot_problems(changes: Iterable[gitrepo.Change]) -> list[str]:
@@ -38,14 +67,14 @@ def _snapshot_problems(changes: Iterable[gitrepo.Change]) -> list[str]:
     return problems
 
 
-def _norm_entries(
-    root: Path, commit: str, folders: set[str]
+def _entries(
+    root: Path, commit: str, folders: set[str], kind: Kind
 ) -> tuple[dict[Key, dict[str, object]], list[str]]:
-    """Read the norm entries of some jurisdiction folders at a commit, by key."""
+    """Read the entries of one kind in some jurisdiction folders at a commit, by key."""
     paths = [
         path
         for path in gitrepo.tree_files(root, commit, layout.MANIFEST_FOLDER)
-        if (match := layout.NORM_FILE_RE.fullmatch(path)) and match["folder"] in folders
+        if (match := kind.files.fullmatch(path)) and match["folder"] in folders
     ]
     entries: dict[Key, dict[str, object]] = {}
     problems: list[str] = []
@@ -55,16 +84,40 @@ def _norm_entries(
                 continue
             try:
                 entry = json.loads(raw)
-                key = (str(entry["jurisdiction"]), str(entry["norm"]), str(entry["fetched_at"]))
+                key = tuple(str(entry[name]) for name in kind.key)
             except (ValueError, TypeError, KeyError):
-                problems.append(f"{path}:{number}: cannot read this norm entry at {commit[:12]}")
+                problems.append(f"{path}:{number}: cannot read this {kind.name} at {commit[:12]}")
                 continue
             entries[key] = entry
     return entries, problems
 
 
+def _entry_problems(
+    root: Path, old: str, new: str, changes: list[gitrepo.Change], kind: Kind
+) -> list[str]:
+    """Report every entry of one kind that new changes or removes, wherever it moved."""
+    folders = {
+        match["folder"]
+        for change in changes
+        for path in (change.path, change.new_path)
+        if (match := kind.files.fullmatch(path))
+    }
+    if not folders:
+        return []
+    before, problems = _entries(root, old, folders, kind)
+    after, found = _entries(root, new, folders, kind)
+    problems += found
+    for key, entry in sorted(before.items()):
+        label = kind.label.format(*key)
+        if key not in after:
+            problems.append(f"{label}: removed")
+        elif after[key] != entry:
+            problems.append(f"{label}: changed")
+    return problems
+
+
 def check_pair(root: Path, old: str, new: str) -> list[str]:
-    """Report every snapshot file or norm entry that new changes, renames or removes.
+    """Report every snapshot file or entry that new changes, renames or removes.
 
     Args:
         root: the repository.
@@ -73,22 +126,8 @@ def check_pair(root: Path, old: str, new: str) -> list[str]:
     """
     changes = gitrepo.changes(root, old, new)
     problems = _snapshot_problems(changes)
-    folders = {
-        match["folder"]
-        for change in changes
-        for path in (change.path, change.new_path)
-        if (match := layout.NORM_FILE_RE.fullmatch(path))
-    }
-    if folders:
-        before, found_before = _norm_entries(root, old, folders)
-        after, found_after = _norm_entries(root, new, folders)
-        problems += found_before + found_after
-        for key, entry in sorted(before.items()):
-            label = f"norm entry {key[1]} of {key[0]}, fetched {key[2]}"
-            if key not in after:
-                problems.append(f"{label}: removed")
-            elif after[key] != entry:
-                problems.append(f"{label}: changed")
+    for kind in KINDS:
+        problems += _entry_problems(root, old, new, changes, kind)
     return problems
 
 

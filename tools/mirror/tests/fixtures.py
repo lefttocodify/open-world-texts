@@ -85,6 +85,25 @@ def norm_line(**overrides: object) -> str:
     return json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
 
 
+def capture_entry(**overrides: object) -> dict[str, object]:
+    """Return a valid capture entry for the raw copy RAW, with some fields changed."""
+    entry: dict[str, object] = {
+        "jurisdiction": "ZZ",
+        "raw_sha256": RAW,
+        "url": "https://laws.zz.example/acts/2026/1/en",
+        "capture_url": "https://web.archive.org/web/20261210060000/https://laws.zz.example/acts/2026/1/en",
+        "captured_at": "2026-12-10T06:00:00Z",
+    }
+    entry.update(overrides)
+    return entry
+
+
+def capture_line(**overrides: object) -> str:
+    """Return a capture entry as one line of a capture file."""
+    entry = capture_entry(**overrides)
+    return json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+
+
 def git(root: Path, *arguments: str) -> str:
     """Run git in a test repository, untouched by the user's hooks and signing setup."""
     command = [

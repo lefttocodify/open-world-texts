@@ -30,12 +30,16 @@ def snapshot_files() -> dict[str, bytes]:
     }
 
 
-def norm_entries() -> list[dict[str, object]]:
+def entries(kind: str) -> list[dict[str, object]]:
     return [
         json.loads(line)
-        for path in sorted((ROOT / "manifest" / "ZZ" / "norms").glob("*.jsonl"))
+        for path in sorted((ROOT / "manifest" / "ZZ" / kind).glob("*.jsonl"))
         for line in path.read_text(encoding="utf-8").splitlines()
     ]
+
+
+def norm_entries() -> list[dict[str, object]]:
+    return entries("norms")
 
 
 class Example(unittest.TestCase):
@@ -83,6 +87,9 @@ class Example(unittest.TestCase):
         self.assertIn("manual", [f["verification"] for f in fields])
         self.assertGreaterEqual(len(norm_entries()), 2)
         self.assertTrue(self._a_wording_returns(), "a wording that returns to an earlier one")
+        failed = {f["raw_sha256"] for f in fields if f["capture"] == "failed"}
+        later = [entry for entry in entries("captures") if entry["raw_sha256"] in failed]
+        self.assertTrue(later, "a capture made after an import whose own request failed")
 
     def _a_wording_returns(self) -> bool:
         texts: defaultdict[tuple[str, str], list[tuple[str, object]]] = defaultdict(list)
@@ -110,6 +117,8 @@ class Example(unittest.TestCase):
         self.assertIn(entry, lines)
         norm = json.loads((examples / "texts-norm-entry.json").read_text(encoding="utf-8"))
         self.assertIn(norm, norm_entries())
+        capture = json.loads((examples / "texts-capture-entry.json").read_text(encoding="utf-8"))
+        self.assertIn(capture, entries("captures"))
 
 
 if __name__ == "__main__":

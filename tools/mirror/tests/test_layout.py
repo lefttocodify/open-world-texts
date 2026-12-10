@@ -105,6 +105,12 @@ class Dates(unittest.TestCase):
 
 
 class Shards(unittest.TestCase):
+    def test_real_times_in_utc_only(self) -> None:
+        self.assertTrue(layout.is_time("2024-02-29T23:59:59Z"))
+        for text in ("2026-02-30T09:00:00Z", "2026-12-09T24:00:00Z", "2026-12-09T09:00:00", ""):
+            with self.subTest(text):
+                self.assertFalse(layout.is_time(text))
+
     def test_the_shard_is_two_hex_characters_of_the_key_hash(self) -> None:
         self.assertEqual(layout.shard("wage-act/3"), "9e")
         self.assertEqual(layout.shard("ZZ-A-2025-7"), "3d")

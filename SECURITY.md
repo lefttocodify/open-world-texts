@@ -8,7 +8,7 @@ Report a security problem privately, through the main repository's [private vuln
 
 In the text mirror, these count as security problems:
 
-- a way to change, rename or remove a snapshot or a norm entry that is already on `main` without the append-only check failing;
+- a way to change, rename or remove a snapshot, a norm entry or a capture entry that is already on `main` without the append-only check failing;
 - a way to get text into the mirror whose hash does not match it, or that was not taken from the publisher its front matter names;
 - a way for a pull request to run code in a job that holds a secret or can write to the repository.
 

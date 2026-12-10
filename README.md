@@ -36,7 +36,7 @@ Text arrives in pull requests, and only from the publisher's official page.
 
 ## Only added, never changed
 
-Once a snapshot file is on `main`, it is never changed, renamed or removed, and neither is a norm entry. A new wording is a new file, with a new version date. So a cell that quotes a provision, a version and a language will find the same bytes at every later commit of the mirror, and moving the pin forward never breaks a quote. The `mirror` check rejects a pull request in which any commit changes, renames or removes a snapshot file or a norm entry.
+Once a snapshot file is on `main`, it is never changed, renamed or removed, and neither is a norm entry or a capture entry. A new wording is a new file, with a new version date. So a cell that quotes a provision, a version and a language will find the same bytes at every later commit of the mirror, and moving the pin forward never breaks a quote. A web-archive capture that succeeds after the import is a capture entry added beside the snapshot, never a change to it. The `mirror` check rejects a pull request in which any commit changes, renames or removes a snapshot file, a norm entry or a capture entry.
 
 The one exception is a takedown: the maintainers can switch a source to link-only and stop holding its text, as [SECURITY.md](SECURITY.md) says.
 
