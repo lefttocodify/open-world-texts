@@ -120,7 +120,7 @@ class Report:
     written: tuple[str, ...]
     unchanged: tuple[str, ...]
     norm_file: str | None
-    """The norm file the new norm entry went to; None when the mirror had that entry."""
+    """The norm file the new norm entry went to; None when the current entry names this raw copy."""
 
 
 def resolve(entry: registry.Entry, chosen: adapter.Adapter, target: str) -> Source:
@@ -232,15 +232,17 @@ def capture_file(jurisdiction: str, raw_sha256: str) -> str:
     return f"manifest/{folder}/captures/{layout.shard(raw_sha256)}.jsonl"
 
 
-def _has_entry(path: Path, norm: str, raw_sha256: str) -> bool:
-    """Say whether a norm file holds an entry for a norm and a raw copy."""
+def current_entry(mirror: Path, jurisdiction: str, norm: str) -> dict[str, object] | None:
+    """Return a norm's current entry: of its entries in the mirror, the latest fetched; or None."""
+    path = mirror / norm_file(jurisdiction, norm)
     if not path.is_file():
-        return False
-    for line in path.read_text(encoding="utf-8").splitlines():
-        entry = json.loads(line)
-        if entry.get("norm") == norm and entry.get("raw_sha256") == raw_sha256:
-            return True
-    return False
+        return None
+    entries: list[dict[str, object]] = [
+        entry
+        for entry in map(json.loads, path.read_text(encoding="utf-8").splitlines())
+        if entry.get("norm") == norm
+    ]
+    return max(entries, key=lambda entry: str(entry.get("fetched_at")), default=None)
 
 
 def compare(mirror: Path, files: Mapping[str, bytes]) -> tuple[dict[str, bytes], list[str]]:
@@ -349,8 +351,9 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
     copy = Copy(page, raw_sha256, steps.keep.name, state, capture_url)
     new, unchanged = compare(mirror, snapshot_files(source, cut, copy, requested_by))
     entry_path = norm_file(jurisdiction, cut.norm.norm)
+    current = current_entry(mirror, jurisdiction, cut.norm.norm)
     line = None
-    if not _has_entry(mirror / entry_path, cut.norm.norm, raw_sha256):
+    if current is None or current.get("raw_sha256") != raw_sha256:
         line = manifest_files.line(norm_entry(source, cut, copy, accepted.licence_class))
     undo = _write(mirror, new, (entry_path, line) if line is not None else None)
     problems = steps.check(mirror)
@@ -399,7 +402,11 @@ def summary(report: Report) -> list[str]:
         f"  {cut.provisions} provisions, {len(cut.versions)} versions: "
         f"{len(report.written)} files written, {len(report.unchanged)} already in the mirror",
         "  norm entry: "
-        + (f"added to {report.norm_file}" if report.norm_file else "already in the mirror"),
+        + (
+            f"added to {report.norm_file}"
+            if report.norm_file
+            else "none added, since the current one names this raw copy"
+        ),
     ]
     if cut.left_out:
         parts = ", ".join(f"{kind} {count}" for kind, count in cut.left_out)
