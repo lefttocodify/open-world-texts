@@ -10,7 +10,7 @@ event that started the run, imports the norm into the checkout, and leaves
 the files that changed, the commit message and the pull request's text in
 the result folder. publish checks that folder again, then commits the files
 on a new branch and opens the pull request through the GitHub API, with a
-token of the import app. README.md says how a maintainer starts a run.
+token of the mirror's GitHub App. README.md says how a maintainer starts a run.
 """
 
 from __future__ import annotations
@@ -46,9 +46,9 @@ ACCEPTED_LABEL = "source accepted"
 REQUEST_LABEL = "source request"
 TEXT_LABEL = "kind: text"
 BASE_BRANCH = "main"
-APP_CONFIGURED = "IMPORT_APP_CONFIGURED"
-"""Set by the workflow to true when the import app's client id and private key are both set."""
-APP_SETTINGS = ("IMPORT_APP_CLIENT_ID", "IMPORT_APP_PRIVATE_KEY")
+APP_CONFIGURED = "APP_CONFIGURED"
+"""Set by the workflow to true when the App's client id and private key are both set."""
+APP_SETTINGS = ("APP_CLIENT_ID", "APP_PRIVATE_KEY")
 NO_RESPONSE = "_No response_"
 TARGET_MAX = 2000
 RESULT_MAX = 64 * 1024 * 1024
@@ -287,7 +287,7 @@ def prepare(
 ) -> int:
     """Import the norm a run was asked for, and leave what changed in the result folder.
 
-    Without the evidence store's secrets or the import app, the run is a dry
+    Without the evidence store's secrets or the mirror's GitHub App, the run is a dry
     run: it keeps the raw copy in a folder that ends with the run, asks for no
     capture, and opens no pull request.
 
