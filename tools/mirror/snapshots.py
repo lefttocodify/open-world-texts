@@ -1,0 +1,181 @@
+"""Check the snapshot files of the text mirror.
+
+Each file must sit where its name says, carry front matter that the schema
+accepts, hold text whose hash is the one its front matter states, and keep the
+stored form of its normalisation version. Across files, no two versions of a
+provision in one language may hold the same text, and no provision id may be a
+subdivision of another in the same jurisdiction.
+"""
+
+from __future__ import annotations
+
+import datetime
+import hashlib
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+
+import front_matter
+import json_schema
+import layout
+import licences
+
+SCHEMA_FILE = "schemas/texts-snapshot.schema.json"
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """One snapshot file that passed its checks."""
+
+    path: str
+    key: layout.SnapshotKey
+    fields: dict[str, front_matter.Value]
+    text_sha256: str
+    file_sha256: str
+
+
+def snapshot_paths(paths: list[str]) -> list[str]:
+    """Return the paths that lie inside a jurisdiction folder."""
+    return [
+        path for path in paths if "/" in path and layout.is_jurisdiction_folder(path.split("/")[0])
+    ]
+
+
+def _is_time(value: str) -> bool:
+    try:
+        datetime.datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return False
+    return True
+
+
+def _field_problems(
+    key: layout.SnapshotKey,
+    fields: dict[str, front_matter.Value],
+    accepted: dict[str, licences.Licence],
+) -> list[str]:
+    """Check what the schema cannot: agreement with the path, real dates, known licences."""
+    problems = [
+        f"{name} is '{fields[name]}' but the file name says '{getattr(key, name)}'"
+        for name in ("provision", "version", "language")
+        if fields[name] != getattr(key, name)
+    ]
+    retrieved, fetched_at = str(fields["retrieved"]), fields["fetched_at"]
+    if not layout.is_date(retrieved):
+        problems.append(f"retrieved '{retrieved}' is not a real date")
+    if isinstance(fetched_at, str):
+        if not _is_time(fetched_at):
+            problems.append(f"fetched_at '{fetched_at}' is not a real time")
+        elif fetched_at[:10] != retrieved:
+            problems.append(f"retrieved is {retrieved} but fetched_at is on {fetched_at[:10]}")
+    licence = accepted.get(str(fields["licence"]))
+    if licence is None:
+        problems.append(f"licence '{fields['licence']}' is not in {licences.LICENCES_FILE}")
+    elif licence.licence_class != "open":
+        problems.append(
+            f"licence '{licence.licence}' is {licence.licence_class}: "
+            "the mirror holds text only under an open licence"
+        )
+    return problems
+
+
+def check_file(
+    root: Path,
+    path: str,
+    validator: json_schema.Validator,
+    accepted: dict[str, licences.Licence],
+) -> tuple[Snapshot | None, list[str]]:
+    """Check one snapshot file.
+
+    Returns:
+        The snapshot, if it passed, and the problems found, each starting with
+        the file's path.
+    """
+    full = root / path
+    if full.is_symlink() or not full.is_file():
+        return None, [f"{path}: a jurisdiction folder holds only regular files, not links"]
+    try:
+        key = layout.parse_snapshot_path(path)
+        data = full.read_bytes()
+        parts = front_matter.split(data)
+    except (layout.LayoutError, front_matter.FrontMatterError) as error:
+        return None, [f"{path}: {error}"]
+    fields, problems = front_matter.parse(parts.front_matter)
+    if not problems:
+        problems = validator.errors(fields)
+    if not problems:
+        problems = _field_problems(key, fields, accepted)
+    if problems:
+        return None, [f"{path}: {problem}" for problem in problems]
+    text_sha256 = hashlib.sha256(parts.text).hexdigest()
+    found = []
+    if fields["sha256"] != text_sha256:
+        found.append(f"sha256 is {fields['sha256']} but the text hashes to {text_sha256}")
+    norm = fields["norm"]
+    found += front_matter.text_problems(
+        parts.text, norm if isinstance(norm, int) else 0, parts.text_line
+    )
+    if found:
+        return None, [f"{path}: {problem}" for problem in found]
+    return Snapshot(path, key, fields, text_sha256, hashlib.sha256(data).hexdigest()), []
+
+
+def _repeated_texts(snapshots: list[Snapshot]) -> list[str]:
+    """Find versions of one provision, in one language, that hold the same text."""
+    seen: dict[tuple[str, str, str, str], str] = {}
+    problems: list[str] = []
+    for snapshot in sorted(snapshots, key=lambda s: s.path):
+        group = (
+            snapshot.key.jurisdiction,
+            snapshot.key.provision,
+            snapshot.key.language,
+            snapshot.text_sha256,
+        )
+        if group in seen:
+            problems.append(
+                f"{snapshot.path}: holds the same text as {seen[group]}; "
+                "a new version needs new wording"
+            )
+        else:
+            seen[group] = snapshot.path
+    return problems
+
+
+def _nested(snapshots: list[Snapshot]) -> list[str]:
+    """Find provision ids that are subdivisions of another in the same jurisdiction."""
+    by_jurisdiction: defaultdict[str, set[str]] = defaultdict(set)
+    for snapshot in snapshots:
+        by_jurisdiction[snapshot.key.jurisdiction].add(snapshot.key.provision)
+    return [
+        f"{jurisdiction}: provision '{inner}' lies inside provision '{outer}'; "
+        "one of them must be renamed"
+        for jurisdiction, provisions in sorted(by_jurisdiction.items())
+        for inner, outer in layout.nested_provisions(provisions)
+    ]
+
+
+def check_all(root: Path, paths: list[str]) -> tuple[list[Snapshot], list[str]]:
+    """Check every snapshot file among the given paths, and the rules across files.
+
+    Args:
+        root: the repository root.
+        paths: every file in the repository, relative to the root.
+
+    Returns:
+        The snapshots that passed, sorted by path, and every problem found.
+    """
+    problems: list[str] = []
+    try:
+        validator = json_schema.Validator(json_schema.load(root / SCHEMA_FILE))
+        accepted = licences.load(root)
+    except (OSError, ValueError) as error:
+        return [], [str(error)]
+    snapshots: list[Snapshot] = []
+    for path in snapshot_paths(paths):
+        snapshot, found = check_file(root, path, validator, accepted)
+        problems += found
+        if snapshot is not None:
+            snapshots.append(snapshot)
+    problems += _repeated_texts(snapshots)
+    problems += _nested(snapshots)
+    return sorted(snapshots, key=lambda s: s.path), problems

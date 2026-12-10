@@ -1,0 +1,215 @@
+"""Tests for the snapshot check: one file at a time, and the rules across files."""
+
+from __future__ import annotations
+
+import hashlib
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import fixtures
+import snapshots
+
+RESTRICTED = """
+[[licences]]
+licence = "zz-restricted"
+name = "Invented restricted terms"
+url = "https://laws.zz.example/terms"
+licence_class = "restricted"
+"""
+
+
+class SnapshotCheck(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = tempfile.TemporaryDirectory()
+        self.root = fixtures.make_repo(Path(self.folder.name))
+
+    def tearDown(self) -> None:
+        self.folder.cleanup()
+
+    def check(self, files: dict[str, bytes]) -> tuple[list[snapshots.Snapshot], list[str]]:
+        for path, data in files.items():
+            fixtures.write(self.root, path, data)
+        return snapshots.check_all(self.root, sorted(files))
+
+    def problems(self, data: bytes, path: str = fixtures.PATH) -> list[str]:
+        return self.check({path: data})[1]
+
+    def assert_problem(self, data: bytes, message: str, path: str = fixtures.PATH) -> None:
+        problems = self.problems(data, path)
+        self.assertTrue(any(message in problem for problem in problems), problems)
+
+    def test_a_valid_snapshot(self) -> None:
+        data = fixtures.snapshot()
+        found, problems = self.check({fixtures.PATH: data})
+        self.assertEqual(problems, [])
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0].path, fixtures.PATH)
+        self.assertEqual(found[0].text_sha256, hashlib.sha256(fixtures.TEXT).hexdigest())
+        self.assertEqual(found[0].file_sha256, hashlib.sha256(data).hexdigest())
+        self.assertEqual(found[0].key.jurisdiction, "ZZ")
+
+    def test_valid_variants(self) -> None:
+        variants = {
+            "a manual import": fixtures.snapshot(
+                verification="manual", raw_sha256=None, fetched_at=None
+            ),
+            "a consolidated text": fixtures.snapshot(
+                authentic=False, gazette="https://laws.zz.example/gazette/2026/4"
+            ),
+            "a secondary source": fixtures.snapshot(authentic=False, tier="secondary"),
+            "a capture": fixtures.snapshot(
+                capture="captured",
+                capture_url="https://web.archive.org/web/20261209090000/https://laws.zz.example/",
+            ),
+            "a requested import": fixtures.snapshot(requested_by="ada-example"),
+            "no act": fixtures.snapshot(act=None),
+        }
+        for name, data in variants.items():
+            with self.subTest(name):
+                self.assertEqual(self.problems(data), [])
+
+    def test_the_front_matter_must_agree_with_the_path(self) -> None:
+        cases = {
+            "ZZ/example-act/2@2026-01-01.en.md": "the file name says 'example-act/2'",
+            "ZZ/example-act/1@2026-02-01.en.md": "the file name says '2026-02-01'",
+            "ZZ/example-act/1@2026-01-01.fr.md": "the file name says 'fr'",
+        }
+        for path, message in cases.items():
+            with self.subTest(path=path):
+                self.assert_problem(fixtures.snapshot(), message, path)
+                (self.root / path).unlink()
+
+    def test_the_hash_must_be_the_hash_of_the_text(self) -> None:
+        self.assert_problem(fixtures.snapshot(sha256="1" * 64), "but the text hashes to")
+
+    def test_the_text_must_be_in_stored_form(self) -> None:
+        self.assert_problem(fixtures.snapshot(b"Line.\r\n"), "carriage return")
+        self.assert_problem(fixtures.snapshot(b"One.\nTwo. \n"), "line 27: ends with a space")
+
+    def test_the_schema_rules(self) -> None:
+        cases = {
+            "status": (fixtures.snapshot(status="in force"), "status:"),
+            "fetched without raw copy": (
+                fixtures.snapshot(raw_sha256=None, fetched_at=None),
+                "raw_sha256: must not be empty",
+            ),
+            "fetch time without raw copy": (
+                fixtures.snapshot(verification="manual", raw_sha256=None),
+                "fetched_at: must be empty",
+            ),
+            "raw copy without fetch time": (
+                fixtures.snapshot(fetched_at=None),
+                "fetched_at: must not be empty",
+            ),
+            "captured without link": (
+                fixtures.snapshot(capture="captured"),
+                "capture_url: must not be empty",
+            ),
+            "link without capture": (
+                fixtures.snapshot(capture_url="https://web.archive.org/web/2026/x"),
+                "capture_url: must be empty",
+            ),
+            "official consolidated text without gazette": (
+                fixtures.snapshot(authentic=False),
+                "gazette: must not be empty",
+            ),
+            "unknown normalisation": (fixtures.snapshot(norm=2), "norm:"),
+            "bad login": (fixtures.snapshot(requested_by="-ada"), "requested_by:"),
+            "bad url": (fixtures.snapshot(url="ftp://laws.zz.example/"), "url:"),
+        }
+        for name, (data, message) in cases.items():
+            with self.subTest(name):
+                self.assert_problem(data, message)
+
+    def test_dates_must_be_real_and_agree(self) -> None:
+        self.assert_problem(
+            fixtures.snapshot(retrieved="2026-12-08"),
+            "retrieved is 2026-12-08 but fetched_at is on 2026-12-09",
+        )
+        self.assert_problem(
+            fixtures.snapshot(
+                verification="manual", raw_sha256=None, fetched_at=None, retrieved="2026-02-30"
+            ),
+            "retrieved '2026-02-30' is not a real date",
+        )
+
+    def test_the_licence_must_be_listed_and_open(self) -> None:
+        self.assert_problem(fixtures.snapshot(licence="mit"), "licence 'mit' is not in")
+        with (self.root / "tools" / "licences.toml").open("a", encoding="utf-8") as file:
+            file.write(RESTRICTED)
+        self.assert_problem(fixtures.snapshot(licence="zz-restricted"), "only under an open")
+
+    def test_a_file_that_is_not_a_snapshot(self) -> None:
+        self.assert_problem(b"# Notes\n", "not a snapshot file name", "ZZ/README.md")
+        self.assert_problem(b"# Notes\n", "does not start with a line '---'")
+
+    def test_files_outside_jurisdiction_folders_are_not_snapshots(self) -> None:
+        paths = ["README.md", "docs/a@2026-01-01.en.md", "manifest/ZZ.json", "tools/x.py"]
+        self.assertEqual(snapshots.snapshot_paths([*paths, fixtures.PATH]), [fixtures.PATH])
+
+    def test_a_link_is_refused(self) -> None:
+        target = fixtures.write(self.root, "elsewhere.md", fixtures.snapshot())
+        link = self.root / fixtures.PATH
+        link.parent.mkdir(parents=True)
+        link.symlink_to(target)
+        problems = snapshots.check_all(self.root, [fixtures.PATH])[1]
+        self.assertEqual(
+            problems,
+            [f"{fixtures.PATH}: a jurisdiction folder holds only regular files, not links"],
+        )
+
+    def test_a_new_version_needs_new_wording(self) -> None:
+        later = "ZZ/example-act/1@2026-06-01.en.md"
+        found, problems = self.check(
+            {
+                fixtures.PATH: fixtures.snapshot(),
+                later: fixtures.snapshot(version="2026-06-01"),
+            }
+        )
+        self.assertEqual(
+            problems,
+            [f"{later}: holds the same text as {fixtures.PATH}; a new version needs new wording"],
+        )
+        self.assertEqual(len(found), 2)
+
+    def test_the_same_wording_elsewhere_is_allowed(self) -> None:
+        problems = self.check(
+            {
+                fixtures.PATH: fixtures.snapshot(),
+                "ZZ/example-act/1@2026-01-01.fr.md": fixtures.snapshot(language="fr"),
+                "ZZ/example-act/2@2026-01-01.en.md": fixtures.snapshot(provision="example-act/2"),
+                "ZZ--harbour/example-act/1@2026-01-01.en.md": fixtures.snapshot(),
+            }
+        )[1]
+        self.assertEqual(problems, [])
+
+    def test_a_provision_may_not_lie_inside_another(self) -> None:
+        problems = self.check(
+            {
+                fixtures.PATH: fixtures.snapshot(),
+                "ZZ/example-act@2026-01-01.en.md": fixtures.snapshot(
+                    b"The whole act.\n", provision="example-act"
+                ),
+            }
+        )[1]
+        self.assertEqual(
+            problems,
+            [
+                "ZZ: provision 'example-act/1' lies inside provision 'example-act'; "
+                "one of them must be renamed"
+            ],
+        )
+
+    def test_a_missing_licence_list_is_reported(self) -> None:
+        (self.root / "tools" / "licences.toml").unlink()
+        problems = self.problems(fixtures.snapshot())
+        self.assertEqual(len(problems), 1)
+        self.assertIn("tools/licences.toml", problems[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

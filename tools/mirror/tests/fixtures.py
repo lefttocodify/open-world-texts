@@ -1,0 +1,90 @@
+"""Invented snapshots and throwaway repositories for the tests."""
+
+from __future__ import annotations
+
+import hashlib
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import front_matter
+
+ROOT = Path(__file__).resolve().parents[3]
+TEXT = b"1. Example\n\nAn invented text for a test.\n"
+PATH = "ZZ/example-act/1@2026-01-01.en.md"
+RAW = "0" * 64
+
+
+def fields(text: bytes = TEXT, **overrides: front_matter.Value) -> dict[str, front_matter.Value]:
+    """Return the front matter of a valid snapshot of example-act/1, with some fields changed."""
+    values: dict[str, front_matter.Value] = {
+        "provision": "example-act/1",
+        "version": "2026-01-01",
+        "language": "en",
+        "authentic": True,
+        "gazette": None,
+        "act": "ZZ-A-2026-1",
+        "status": "in-force",
+        "requested_by": None,
+        "title": "Example",
+        "publisher": "Zedland Office of Legislation",
+        "url": "https://laws.zz.example/acts/2026/1/en",
+        "retrieved": "2026-12-09",
+        "tier": "official",
+        "licence": "cc-by-4.0",
+        "verification": "fetched",
+        "norm": 1,
+        "extract": 1,
+        "rank": "statute",
+        "raw_sha256": RAW,
+        "fetched_at": "2026-12-09T09:00:00Z",
+        "capture": "none",
+        "capture_url": None,
+        "sha256": hashlib.sha256(text).hexdigest(),
+    }
+    values.update(overrides)
+    return values
+
+
+def snapshot(text: bytes = TEXT, **overrides: front_matter.Value) -> bytes:
+    """Return the bytes of a snapshot file holding a text."""
+    return b"---\n" + front_matter.render(fields(text, **overrides)) + b"---\n" + text
+
+
+def git(root: Path, *arguments: str) -> str:
+    """Run git in a test repository, untouched by the user's hooks and signing setup."""
+    command = [
+        "git",
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.org",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        "-C",
+        str(root),
+        *arguments,
+    ]
+    return subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def make_repo(folder: Path) -> Path:
+    """Make a git repository holding the real schemas and licence list, and nothing else."""
+    shutil.copytree(ROOT / "schemas", folder / "schemas")
+    (folder / "tools").mkdir()
+    shutil.copy(ROOT / "tools" / "licences.toml", folder / "tools" / "licences.toml")
+    git(folder, "init", "-q", "-b", "main")
+    return folder
+
+
+def write(root: Path, path: str, data: bytes | str) -> Path:
+    """Write a file in a test repository, making its folders."""
+    target = root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data.encode("utf-8") if isinstance(data, str) else data)
+    return target
