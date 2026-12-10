@@ -1,0 +1,391 @@
+{
+  "schema": "text-extraction-vectors/1",
+  "about": "Test vectors for text extraction, version 1 (tools/text/README.md). An xml input is the document in UTF-8; an html input is the page, already decoded. Every expected text was written by hand.",
+  "cases": [
+    {
+      "format": "xml",
+      "name": "paragraphs are separated by one empty line, and white space between them is dropped",
+      "input": "<version>\n  <p>Uno.</p>\n  <p>Dos.</p>\n</version>",
+      "text": "Uno.\n\nDos.",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "runs of ASCII white space become one space and none is left at the ends of a line; a no-break space stays",
+      "input": "<p>  Art\u00edculo\u00a01.\n\t  Texto  </p>",
+      "text": "Art\u00edculo\u00a01. Texto",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "inline elements are joined with no space added",
+      "input": "<p>pala<b>bra</b> y <i>otra</i></p>",
+      "text": "palabra y otra",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "br is a line break, and empty lines inside a paragraph are dropped",
+      "input": "<p>a<br/>b<br/><br/>c<br/></p>",
+      "text": "a\nb\nc",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "text before, inside and after a nested block is three paragraphs",
+      "input": "<div>antes<p>dentro</p>despu\u00e9s</div>",
+      "text": "antes\n\ndentro\n\ndespu\u00e9s",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "CDATA is text, and references are replaced",
+      "input": "<p><![CDATA[a < b]]> &amp; &lt; &#233; &#x4E2D;</p>",
+      "text": "a < b & < \u00e9 \u4e2d",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "a character reference to a line feed is white space; one to a no-break space is not",
+      "input": "<p>a&#160;b&#10;c</p>",
+      "text": "a\u00a0b c",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "comments and processing instructions are left out",
+      "input": "<?xml version=\"1.0\" encoding=\"utf-8\"?><p>a<!-- nota -->b<?pi x?>c</p>",
+      "text": "abc",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "an element's name is its tag after the last colon, in lowercase",
+      "input": "<r xmlns:h=\"http://www.w3.org/1999/xhtml\"><h:p>a</h:p><h:P>b</h:P></r>",
+      "text": "a\n\nb",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "a skipped element's content is not text",
+      "input": "<div><script>x()</script><style>p {}</style>texto</div>",
+      "text": "texto",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "an image is a loss",
+      "input": "<p>F\u00f3rmula: <img src=\"f.png\"/></p>",
+      "text": "F\u00f3rmula:",
+      "losses": [
+        "img"
+      ]
+    },
+    {
+      "format": "xml",
+      "name": "a formula is a loss, with everything inside it",
+      "input": "<p>x<math><mi>y</mi></math>z</p>",
+      "text": "xz",
+      "losses": [
+        "math"
+      ]
+    },
+    {
+      "format": "xml",
+      "name": "a table gives its caption, then its rows, cells joined by a tab; an empty row is dropped",
+      "input": "<table><caption>Tabla 1</caption><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2 <br/> 3</td></tr><tr><td> </td><td/></tr></table>",
+      "text": "Tabla 1\n\nA\tB\n1\t2 3",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "an empty first cell leaves a tab at the start of the line",
+      "input": "<table><tbody><tr><td/><td>x</td></tr></tbody></table>",
+      "text": "\tx",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "a nested table is part of its cell's text, on one line",
+      "input": "<table><tr><td>a<table><tr><td>b</td><td>c</td></tr></table></td><td>d</td></tr></table>",
+      "text": "a b c\td",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "paragraphs inside a cell are joined by a space",
+      "input": "<table><tr><td><p>uno</p><p>dos</p></td></tr></table>",
+      "text": "uno dos",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "a loss inside a cell is a loss",
+      "input": "<table><tr><td>a<img/></td></tr></table>",
+      "text": "a",
+      "losses": [
+        "img"
+      ]
+    },
+    {
+      "format": "xml",
+      "name": "text in a table outside every cell is left out, and is a loss",
+      "input": "<table>suelto<tr><td>a</td></tr></table>",
+      "text": "a",
+      "losses": [
+        "table"
+      ]
+    },
+    {
+      "format": "xml",
+      "name": "a table is a block of its own",
+      "input": "<div>antes<table><tr><td>a</td></tr></table>despu\u00e9s</div>",
+      "text": "antes\n\na\n\ndespu\u00e9s",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "text in pre keeps its white space; blank lines at its ends go",
+      "input": "<pre>\n  a  b\n\n  c  \n\n</pre>",
+      "text": "  a  b\n\n  c  ",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "an empty element gives an empty text",
+      "input": "<version/>",
+      "text": "",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "text in several scripts passes through as it is; only ASCII white space is collapsed",
+      "input": "<v><p>\u03ac\u03c1\u03b8\u03c1\u03bf  1</p><p>\u0441\u0442\u0430\u0442\u044c\u044f 1</p><p>\u0627\u0644\u0645\u0627\u062f\u0629 \u0661</p><p>\u05e1\u05e2\u05d9\u05e3 1</p><p>\u0927\u093e\u0930\u093e 1</p><p>\u7b2c\u4e00\u6761\u3000\u3000\u6cd5</p><p>\u7b2c\u4e00\u6761\u3000\u52b4\u50cd</p><p>\uc81c1\uc870</p><p>\u0e21\u0e32\u0e15\u0e23\u0e32 1</p></v>",
+      "text": "\u03ac\u03c1\u03b8\u03c1\u03bf 1\n\n\u0441\u0442\u0430\u0442\u044c\u044f 1\n\n\u0627\u0644\u0645\u0627\u062f\u0629 \u0661\n\n\u05e1\u05e2\u05d9\u05e3 1\n\n\u0927\u093e\u0930\u093e 1\n\n\u7b2c\u4e00\u6761\u3000\u3000\u6cd5\n\n\u7b2c\u4e00\u6761\u3000\u52b4\u50cd\n\n\uc81c1\uc870\n\n\u0e21\u0e32\u0e15\u0e23\u0e32 1",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "extraction does not normalise: a decomposed accent stays decomposed",
+      "input": "<p>Arti\u0301culo</p>",
+      "text": "Arti\u0301culo",
+      "losses": []
+    },
+    {
+      "format": "xml",
+      "name": "a document type declaration is refused",
+      "input": "<?xml version=\"1.0\"?><!DOCTYPE r [<!ENTITY e \"x\">]><r>&e;</r>",
+      "error": "document type"
+    },
+    {
+      "format": "xml",
+      "name": "a document type declaration is refused even without entities",
+      "input": "<!DOCTYPE r SYSTEM \"r.dtd\"><r/>",
+      "error": "document type"
+    },
+    {
+      "format": "xml",
+      "name": "an undeclared entity is not well-formed",
+      "input": "<r>&nbsp;</r>",
+      "error": "not well-formed"
+    },
+    {
+      "format": "xml",
+      "name": "unclosed elements are not well-formed",
+      "input": "<r><p></r>",
+      "error": "not well-formed"
+    },
+    {
+      "format": "xml",
+      "name": "an empty document is not well-formed",
+      "input": "",
+      "error": "not well-formed"
+    },
+    {
+      "format": "html",
+      "name": "a p start tag closes an open p",
+      "input": "<p>uno<p>dos",
+      "text": "uno\n\ndos",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "tag names are not case-sensitive",
+      "input": "<P>A</P><DIV>B</div>",
+      "text": "A\n\nB",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "named, legacy and numeric references are replaced",
+      "input": "<p>Art&iacute;culo&nbsp;1 &amp; 2 &copy &ampfoo; &#x80; &#1;x &unknown; &#0;</p>",
+      "text": "Art\u00edculo\u00a01 & 2 \u00a9 &foo; \u20ac x &unknown; \ufffd",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "comments, including empty ones, and the doctype are left out",
+      "input": "<!DOCTYPE html><!-- c --><p>a<!-->b<!--->c<!-- d -->e</p>",
+      "text": "abce",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "an unclosed comment runs to the end",
+      "input": "<p>a<!-- never closed <p>b",
+      "text": "a",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "script and style content is raw text and skipped, whatever it holds",
+      "input": "<p>a<script>if (x < 1) { y = \"</p>\"; }</script>b</p><style>p::before { content: \"<b>\" }</style>",
+      "text": "ab",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "a raw text element ends at its end tag in any case",
+      "input": "<script>x</SCRIPT >y",
+      "text": "y",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "a tag cut off by the end of the page is dropped",
+      "input": "<p>a</p><p class=\"x",
+      "text": "a",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "a < that starts no tag is text",
+      "input": "<p>1 < 2 and 3 <4 </ p></p>",
+      "text": "1 < 2 and 3 <4",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "</ followed by nothing is text",
+      "input": "<p>a</",
+      "text": "a</",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "a quoted attribute value may hold >",
+      "input": "<p title=\"a>b\" data-x='c>d'>texto</p>",
+      "text": "texto",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "an end tag named br is a line break",
+      "input": "<p>a</br>b</p>",
+      "text": "a\nb",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "an end tag with no open element of its name is ignored",
+      "input": "<p>a</span>b</p>",
+      "text": "ab",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "list items close the open item, and list markers are not text",
+      "input": "<ul><li>uno<li>dos</ul><ol><li>tres</li></ol>",
+      "text": "uno\n\ndos\n\ntres",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "definition terms and descriptions close each other",
+      "input": "<dl><dt>a<dd>b<dt>c</dl>",
+      "text": "a\n\nb\n\nc",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "table rows and cells close each other",
+      "input": "<table><tr><td>a<td>b<tr><td>c</table>",
+      "text": "a\tb\nc",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "table sections close each other",
+      "input": "<table><thead><tr><th>h<tbody><tr><td>d<tfoot><tr><td>f</table>",
+      "text": "h\nd\nf",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "a block start tag closes an open p, and inline elements inside it",
+      "input": "<p><b>a<div>b</div>c",
+      "text": "a\n\nb\n\nc",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "title and textarea content has references replaced; head is skipped",
+      "input": "<html><head><title>T &amp; t</title></head><body><textarea>x &lt; y</textarea></body></html>",
+      "text": "x < y",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "iframe content is raw text, and the iframe is a loss",
+      "input": "<p>a<iframe>inner <b>x</b></iframe>b</p>",
+      "text": "ab",
+      "losses": [
+        "iframe"
+      ]
+    },
+    {
+      "format": "html",
+      "name": "an image is a loss, and its description is not text",
+      "input": "<p>Ver <img alt=\"figura\" src=\"f.png\"> abajo</p>",
+      "text": "Ver abajo",
+      "losses": [
+        "img"
+      ]
+    },
+    {
+      "format": "html",
+      "name": "plaintext makes the rest of the page text",
+      "input": "<p>a</p><plaintext><b>x</b> &amp;",
+      "text": "a\n\n<b>x</b> &amp;",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "pre keeps its line breaks and spaces",
+      "input": "<pre>\nline 1\n  line 2\n</pre>after",
+      "text": "line 1\n  line 2\n\nafter",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "headings and rules are blocks",
+      "input": "<h1>T\u00edtulo</h1>texto<hr>m\u00e1s",
+      "text": "T\u00edtulo\n\ntexto\n\nm\u00e1s",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "noscript content is skipped",
+      "input": "<p>a<noscript><p>enable scripts</p></noscript>b</p>",
+      "text": "ab",
+      "losses": []
+    },
+    {
+      "format": "html",
+      "name": "an element with a prefix is known by its local name",
+      "input": "<o:p>a</o:p><o:p>b</o:p>",
+      "text": "a\n\nb",
+      "losses": []
+    }
+  ]
+}
