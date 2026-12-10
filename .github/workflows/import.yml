@@ -1,0 +1,133 @@
+# Import one norm from an approved publisher, and open a pull request with the
+# new snapshot files, the norm entry and the manifest, which CI then checks
+# like any other pull request. A maintainer starts it by hand, or by adding the
+# label "source accepted" to a source request. Both jobs run in the protected
+# environment evidence, which holds the evidence store's key and the import
+# app's key. Until both exist, a run is a dry run: it keeps what it would add
+# as an artifact of the run and opens nothing. The logic is in
+# tools/importer/job.py, and tools/importer/README.md says more.
+name: Import
+
+on:
+  workflow_dispatch:
+    inputs:
+      jurisdiction:
+        description: The jurisdiction id, such as ES
+        required: true
+        type: string
+      target:
+        description: The official link, or the norm's identifier
+        required: true
+        type: string
+      requested_by:
+        description: The GitHub account that asked for the text, if it was not the project
+        required: false
+        type: string
+        default: ""
+      capture:
+        description: Ask a public web archive for a capture of the page
+        required: false
+        type: boolean
+        default: true
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+jobs:
+  import:
+    name: import
+    # Only the workflow on main runs, by hand or for a source request that a
+    # maintainer accepted with the label.
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch'
+      || (github.event.label.name == 'source accepted'
+      && contains(github.event.issue.labels.*.name, 'source request')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: evidence
+    concurrency:
+      group: import-${{ github.event.issue.number || github.run_id }}
+      cancel-in-progress: false
+    permissions:
+      contents: read # check out the repository
+    outputs:
+      publish: ${{ steps.prepare.outputs.publish }}
+    steps:
+      - name: Check out the mirror
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: mirror
+          persist-credentials: false
+      - name: Check out the registry of the main repository, which is public
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lefttocodify/open-world-laws
+          ref: main
+          path: laws
+          sparse-checkout: OWL/World
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Import the norm into the checkout
+        id: prepare
+        working-directory: mirror
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          # Only whether the app is set up: its key stays out of this job.
+          IMPORT_APP_CONFIGURED: >-
+            ${{ vars.IMPORT_APP_CLIENT_ID != '' && secrets.IMPORT_APP_PRIVATE_KEY != '' }}
+        run: >-
+          uv run --python 3.12 --no-project python tools/importer/job.py prepare
+          --laws ../laws --result "$RUNNER_TEMP/result"
+      - name: Keep what the import changed
+        if: steps.prepare.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: import-result
+          path: ${{ runner.temp }}/result
+          if-no-files-found: error
+          retention-days: 14
+
+  pull-request:
+    name: pull request
+    needs: import
+    if: needs.import.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: evidence
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: Check out the mirror
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Fetch what the import changed
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: import-result
+          path: ${{ runner.temp }}/result
+      - name: Make a token of the import app for this repository only
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.IMPORT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.IMPORT_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
+        run: uv run --python 3.12 --no-project python tools/importer/job.py publish --result "$RUNNER_TEMP/result"

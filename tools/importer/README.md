@@ -3,6 +3,7 @@
 The one way text comes into the mirror from a publisher. Given a jurisdiction and an official link, or a norm's identifier, the import checks the link against the jurisdiction's approved publishers, fetches the page, keeps its bytes in the evidence store, cuts the text into provisions and versions, and writes the snapshot files and the norm entry, which the mirror's own checks then judge.
 
 - [`importer.py`](importer.py) is the command and the import itself.
+- [`job.py`](job.py) runs it in the import workflow and opens the pull request.
 - [`registry.py`](registry.py) reads a jurisdiction's approved publishers from the main repository.
 - [`fetch.py`](fetch.py) fetches a page within the approved domains and the limits.
 - [`capture.py`](capture.py) asks a public web archive for a capture of a page.
@@ -36,6 +37,23 @@ uv run --python 3.12 --no-project python tools/importer/importer.py capture ES <
 | `--mirror <folder>` | The checkout of this repository to write to; this one by default. |
 
 The command prints a summary and exits with 0, or prints a line that starts `refused:` and exits with 1. A refused import leaves the mirror as it was. The raw copy may stay in the evidence store, which only ever adds copies.
+
+## The import workflow
+
+[`.github/workflows/import.yml`](../../.github/workflows/import.yml) runs the import on GitHub and opens a pull request with what it wrote, which CI then checks like any other. [`job.py`](job.py) holds its logic.
+
+- **Starting it.** A maintainer starts it by hand, from the repository's Actions tab, with the jurisdiction, the official link or the norm's identifier, the account that asked for the text, if any, and whether to ask for a capture. Or a maintainer accepts a source request by adding the label `source accepted` to it: the run then takes the jurisdiction and the official link from the issue form, records the issue's author in `requested_by`, asks for a capture, and links the pull request to the issue. Only the workflow on `main` runs.
+- **Two jobs.** `import` checks out this repository and the registry of the main repository, which is public, imports the norm into the checkout, and keeps what changed as an artifact of the run. `pull request` takes that artifact, checks again that it holds only new snapshot files and manifest files of UTF-8 text, commits them on a new branch from the commit the run started from, and opens the pull request with the label `kind: text`. The branch is `import/<folder>/<norm>-<raw>`, where `<raw>` is the first 12 characters of the raw copy's SHA-256. The job that reads fetched pages never holds the key that writes to the repository, and neither job holds a key to any other repository.
+- **The environment `evidence`.** Both jobs run in it, so its protection rules apply to every run. It holds the settings below. The import app opens the pull request, rather than the workflow's own token, because GitHub starts no workflow for a pull request opened with that token, and CI must run on it.
+
+| Name | Kind | What it is |
+| --- | --- | --- |
+| `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | secrets | The evidence store's account and token, as [the store's README](../store/README.md) says. |
+| `IMPORT_APP_CLIENT_ID` | variable | The client id of the import app: a GitHub App installed on this repository only, which may write contents and pull requests. |
+| `IMPORT_APP_PRIVATE_KEY` | secret | A private key of the import app. |
+
+- **Until they exist.** Without the store's secrets or the app, a run is a dry run. It fetches and cuts the page, keeps the raw copy in a folder that ends with the run, asks for no capture, keeps what it would add as an artifact of the run, says in its summary what is missing, and opens nothing.
+- **Once more.** A run for a norm and a raw copy whose branch exists already opens nothing; to import that raw copy again after its pull request was closed, delete the branch first. A run that finds everything in the mirror already opens nothing either. A refused import fails the run, and its summary says why.
 
 ## What an import does
 
@@ -177,3 +195,4 @@ A version that comes into force after the day of the fetch is `not-yet-in-force`
 - The provision ids are tested against contract 1's vectors, [`schemas/vectors/es-provision-ids.json`](../../schemas/vectors/es-provision-ids.json), which the corpus audit checks too.
 - [`tests/fixtures/boe/`](tests/fixtures/boe/README.md) holds five raw copies from the gazette, compressed: the Constitution, the workers' statute (a long code with many versions), a short law, a repealed law and a regional law, with the credit the agency asks for.
 - The tests show the import refusing a link off the approved list, a redirect off the list, an oversized response and a second import of a version with another text, and undoing what it wrote when the mirror's checks refuse it.
+- The workflow's two steps are tested with a git checkout and a fake GitHub API: a dry run without the settings, a pull request with them, and a result holding anything but new snapshot files and manifest files refused before any call.
