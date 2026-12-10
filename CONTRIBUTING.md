@@ -1,0 +1,34 @@
+# Contributing
+
+The text mirror takes two kinds of pull request: text, and maintenance.
+
+## Text
+
+A text pull request adds law text and nothing else:
+
+- new snapshot files in the jurisdiction's folder, each holding the publisher's wording in the stored form that [schemas/README.md](schemas/README.md) describes;
+- new norm entries for the norms those snapshots belong to;
+- the manifest, written by `python tools/mirror manifest` in the same commit.
+
+It never changes, renames or removes a snapshot file or a norm entry. A new wording is a new file with a new version date. Use the [pull request template](.github/pull_request_template.md).
+
+Most text comes from the import workflow, so to get a text into the mirror, [ask for a source](https://github.com/lefttocodify/open-world-texts/issues/new?template=request-source.yml) rather than writing the files yourself. A maintainer imports by hand when the workflow cannot fetch or read a page.
+
+## Maintenance
+
+Changes to contract 1, the tools, CI or the documents. A change to the contract updates its schema, its example, `schemas/README.md` and the tools that read it, in one pull request. Open an issue first for anything larger than a fix.
+
+Security problems and takedown requests go privately to the maintainers, as [SECURITY.md](SECURITY.md) says, not in an issue here.
+
+## Every pull request
+
+- Sign off every commit with `git commit -s`. The sign-off is the Developer Certificate of Origin: the person named has the right to contribute the change.
+- Run the checks before you push:
+
+  ```sh
+  uvx --python 3.12 pre-commit run --all-files
+  uv run --python 3.12 --no-project python tools/ci/checks.py tests
+  uv run --python 3.12 --no-project python tools/mirror check --base main
+  ```
+
+- Follow [docs/style.md](docs/style.md): one change per commit, each commit passing every check on its own, and messages in its format.
