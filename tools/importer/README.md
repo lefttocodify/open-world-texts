@@ -1,13 +1,57 @@
 # The import
 
-The import is the one way text comes into the mirror from a publisher. Given a jurisdiction and an official link, it checks the link against the jurisdiction's approved publishers, fetches the page within limits, and cuts it into provisions and versions with the adapter of the publisher's format. These are its parts so far:
+The one way text comes into the mirror from a publisher. Given a jurisdiction and an official link, or a norm's identifier, the import checks the link against the jurisdiction's approved publishers, fetches the page, keeps its bytes in the evidence store, cuts the text into provisions and versions, and writes the snapshot files and the norm entry, which the mirror's own checks then judge.
 
+- [`importer.py`](importer.py) is the command and the import itself.
 - [`registry.py`](registry.py) reads a jurisdiction's approved publishers from the main repository.
 - [`fetch.py`](fetch.py) fetches a page within the approved domains and the limits.
 - [`capture.py`](capture.py) asks a public web archive for a capture of a page.
 - [`adapter.py`](adapter.py) says what a publisher format gives the import, and [`boe.py`](boe.py) is the first one: Spain's official gazette.
 
-They use the Python standard library only, with the mirror's tools in [`../mirror`](../mirror), and extraction and normalisation in [`../text`](../text/README.md).
+They use the Python standard library only, with the mirror's tools in [`../mirror`](../mirror), extraction and normalisation in [`../text`](../text/README.md), and the evidence store in [`../store`](../store/README.md).
+
+## Run it
+
+```sh
+# Import one norm, by its identifier or by an official link.
+uv run --python 3.12 --no-project python tools/importer/importer.py import ES BOE-A-2015-11430 \
+  --laws ../open-world-laws --store local:../evidence
+uv run --python 3.12 --no-project python tools/importer/importer.py import ES \
+  'https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430' --laws ../open-world-laws --store r2 --capture
+
+# List every norm of a jurisdiction's collection.
+uv run --python 3.12 --no-project python tools/importer/importer.py norms ES --laws ../open-world-laws
+```
+
+| Option | What it does |
+| --- | --- |
+| `--laws <folder>` | A checkout of [open-world-laws](https://github.com/lefttocodify/open-world-laws), whose registry approves the publishers. Required. |
+| `--store <spec>` | The evidence store: `local:<folder>`, or `r2` with its three variables in the environment, as [the store's README](../store/README.md) says. Required. |
+| `--capture` | Ask a public web archive for a capture of the fetched page. |
+| `--requested-by <account>` | The GitHub account that asked for the import, recorded in each new file's `requested_by`. Without it, `requested_by` is empty: the project's own import. |
+| `--raw <file>` and `--fetched-at <time>` | Cut a raw copy saved earlier instead of fetching the page: for dry runs. `--fetched-at` is when the copy was fetched, `YYYY-MM-DDTHH:MM:SSZ`, and it cannot go with `--capture`. |
+| `--mirror <folder>` | The checkout of this repository to write to; this one by default. |
+
+The command prints a summary and exits with 0, or prints a line that starts `refused:` and exits with 1. A refused import leaves the mirror as it was. The raw copy may stay in the evidence store, which only ever adds copies.
+
+## What an import does
+
+In this order, and it stops at the first refusal:
+
+1. **Who asked.** `--requested-by`, when given, must be a GitHub account name: letters, digits and single hyphens, at most 39 characters, not starting or ending with a hyphen.
+2. **The registry.** It reads the jurisdiction's approved publishers from the main repository, as [the registry](#the-registry) says, and refuses a jurisdiction with no entry.
+3. **The publisher format.** A jurisdiction's pages are cut by its adapter. Only `ES` has one so far. The texts of any other jurisdiction come in by hand, as [CONTRIBUTING.md](../../CONTRIBUTING.md) says.
+4. **The link.** A link must be on the jurisdiction's approved list before anything is fetched. The adapter finds the norm the link names, and refuses a link that names none. A norm's identifier is checked against the publisher's own form. The page the import fetches is the adapter's link for that norm, which must also be on an approved domain.
+5. **The licence.** The publisher's licence must be in [`tools/licences.toml`](../licences.toml) with the class `open`.
+6. **The fetch.** See [Fetching](#fetching).
+7. **The raw copy.** The bytes as fetched go into the evidence store under their SHA-256, which is the `raw_sha256` of every file cut from them.
+8. **The capture.** With `--capture`, the import asks a public web archive for a capture of the fetched page and records `capture: captured` with the capture's link, or `capture: failed`. A failed capture never stops the import; a capture made later is a capture entry, as [schemas/README.md](../../schemas/README.md) says. Without `--capture`, it records `capture: none`.
+9. **The cut.** The adapter reads the page as data and returns the norm entry's facts and each provision's versions, their text extracted and normalised (version 1 of each, in [`../text`](../text/README.md)). A page that is not one the adapter knows, or that is the page of another norm, is refused. The summary lists the adapter's remarks on what it could not cut cleanly.
+10. **One text per version.** A version the mirror does not hold is a new file. A version the mirror holds with the same text is left as it is: its file is not rewritten, so its front matter keeps the fetch it came from. A version the mirror holds with another text refuses the whole import, and nothing is written: a second import of a version may never change its text. A version taken down, whose file keeps only its front matter, refuses it the same way.
+11. **The norm entry.** A new norm entry records this fetch, unless the mirror holds an entry for the same norm and the same raw copy.
+12. **The checks.** The new files and the norm entry are written, then the mirror's own tool writes the manifest and checks the mirror: `tools/mirror manifest`, then `tools/mirror check`. If the checks find a problem, everything the import wrote is undone, the manifest is written again, and the import is refused.
+
+Each new snapshot file says `verification: fetched`, and takes its publisher, tier and licence from the registry, its `url` from the page as fetched, and `retrieved` from the day of `fetched_at`.
 
 ## The registry
 
@@ -38,6 +82,17 @@ max_redirects = 5
 ## The capture
 
 [`capture.py`](capture.py) asks the archive in the `[capture]` table of [`tools/import.toml`](../import.toml) for a capture: it opens `save_url` followed by the page's link, and takes the capture's link from the answer. It accepts only a link that starts with `capture_prefix` and has a 14-digit timestamp followed by the page's link, and gives up after `timeout` seconds. Anything else, the archive out of reach included, is a failed capture.
+
+## What the import never does
+
+- It runs no code from a contributor. A request names a jurisdiction and a link, and nothing else. Each publisher format is a module of this folder, reviewed like any other tool.
+- It never evaluates fetched content as code or fills a template from it. A page is read as data: [extraction](../text/README.md) builds a tree of elements and refuses a document that declares a document type, so no entity is ever declared or expanded. The text goes into a file as bytes, below front matter the import writes itself.
+- It never changes, renames or removes a file or an entry already in the mirror.
+- It needs no secret to cut, write or check. Only the R2 store needs its variables, and a local folder stands in for it everywhere else.
+
+## The list of a collection
+
+`norms <jurisdiction>` asks the adapter's list of every norm of the collection for one page of identifiers after another, 10,000 at a time, until a page is empty. It refuses a list that repeats an identifier. It prints the identifiers, one per line, and then their count to standard error. The full import of a collection starts from this list.
 
 ## A publisher format
 
@@ -112,7 +167,8 @@ A version that comes into force after the day of the fetch is `not-yet-in-force`
 
 ## Tests
 
-`python -m unittest discover -s tools/importer/tests`, or `tools/ci/checks.py tests` with the rest. They need no network and no secret: a fake site stands in for the web.
+`python -m unittest discover -s tools/importer/tests`, or `tools/ci/checks.py tests` with the rest. They need no network and no secret: a fake site stands in for the web, and a local folder for the evidence store.
 
 - The provision ids are tested against contract 1's vectors, [`schemas/vectors/es-provision-ids.json`](../../schemas/vectors/es-provision-ids.json), which the corpus audit checks too.
 - [`tests/fixtures/boe/`](tests/fixtures/boe/README.md) holds five raw copies from the gazette, compressed: the Constitution, the workers' statute (a long code with many versions), a short law, a repealed law and a regional law, with the credit the agency asks for.
+- The tests show the import refusing a link off the approved list, a redirect off the list, an oversized response and a second import of a version with another text, and undoing what it wrote when the mirror's checks refuse it.
