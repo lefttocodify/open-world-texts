@@ -29,6 +29,11 @@
       "entries": 1
     },
     {
+      "path": "manifest/ZZ/snapshots/64.jsonl",
+      "file_sha256": "38e09ddf0fc327f4123f8d1ec4334fe6db1484bd8fef07e6d12e608ef0169873",
+      "entries": 3
+    },
+    {
       "path": "manifest/ZZ/snapshots/68.jsonl",
       "file_sha256": "fa0f0105e7cebec284552c0bfd3d876f467023ae18fc021c1aa4e73c683fe5a1",
       "entries": 1
@@ -69,6 +74,11 @@
       "entries": 1
     },
     {
+      "path": "manifest/ZZ/snapshots/cc.jsonl",
+      "file_sha256": "1a659e34941c4e8be018563a57cdd2dbcb76b6c9346c683998a2b53b1000f95e",
+      "entries": 1
+    },
+    {
       "path": "manifest/ZZ/snapshots/d0.jsonl",
       "file_sha256": "44c5db1d8694d7006c21ddc2c4e6492d1b8fcbd53a2e546bc49a2a87b7dab7b1",
       "entries": 1
@@ -88,6 +98,11 @@
     {
       "path": "manifest/ZZ/norms/10.jsonl",
       "file_sha256": "fbf36a61927ded4203d22a16bde562bd83041cad6793ade2c624c2d00cb01831",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ/norms/34.jsonl",
+      "file_sha256": "fa3cc7fa2607a3b43cba6a276132214b41286166d29b67320589903feaa6917b",
       "entries": 1
     },
     {

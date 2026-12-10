@@ -172,9 +172,41 @@ class SnapshotCheck(unittest.TestCase):
         )
         self.assertEqual(
             problems,
-            [f"{later}: holds the same text as {fixtures.PATH}; a new version needs new wording"],
+            [
+                f"{later}: holds the same text as {fixtures.PATH}, the version before it; "
+                "a new version needs new wording"
+            ],
         )
         self.assertEqual(len(found), 2)
+
+    def test_a_wording_may_return_after_another(self) -> None:
+        other = b"1. Example\n\nAn amended text for a test.\n"
+        problems = self.check(
+            {
+                fixtures.PATH: fixtures.snapshot(),
+                "ZZ/example-act/1@2026-06-01.en.md": fixtures.snapshot(other, version="2026-06-01"),
+                "ZZ/example-act/1@2027-01-01.en.md": fixtures.snapshot(version="2027-01-01"),
+            }
+        )[1]
+        self.assertEqual(problems, [])
+
+    def test_versions_are_compared_in_the_order_of_their_dates(self) -> None:
+        other = b"1. Example\n\nAn amended text for a test.\n"
+        last = "ZZ/example-act/1@2027-01-01.en.md"
+        problems = self.check(
+            {
+                fixtures.PATH: fixtures.snapshot(),
+                "ZZ/example-act/1@2026-06-01.en.md": fixtures.snapshot(other, version="2026-06-01"),
+                last: fixtures.snapshot(other, version="2027-01-01"),
+            }
+        )[1]
+        self.assertEqual(
+            problems,
+            [
+                f"{last}: holds the same text as ZZ/example-act/1@2026-06-01.en.md, the version "
+                "before it; a new version needs new wording"
+            ],
+        )
 
     def test_the_same_wording_elsewhere_is_allowed(self) -> None:
         problems = self.check(
