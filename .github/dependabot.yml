@@ -1,0 +1,13 @@
+# Weekly updates for the pinned actions. The pre-commit hooks are left out:
+# the style kit pins them for all three repositories at once.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
