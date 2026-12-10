@@ -40,7 +40,7 @@ PSEUDO_RE = re.compile(r"BOE-A-([0-9]{4})-(9[0-9]{4})")
 """A version published in a regional gazette is listed under BOE-A and a number from 90000."""
 
 DAY_RE = re.compile(r"([0-9]{4})([0-9]{2})([0-9]{2})")
-STAMP_RE = re.compile(r"([0-9]{4})([0-9]{2})([0-9]{2})T[0-9]{6}Z")
+STAMP_RE = re.compile(r"([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z")
 MARK_RE = re.compile(r"\((Derogad[oa]s?|Suprimid[oa]s?|Sin efecto|Sin contenido)\)\.?")
 ANNULLED_RE = re.compile(r"\(Anulad[oa]s?\)\.?")
 
@@ -145,21 +145,31 @@ def _response_data(data: bytes) -> extract.Element:
     return found
 
 
-def parse_list(data: bytes) -> list[str]:
-    """Return the identifiers on one page of the list of consolidated norms.
+def parse_list(data: bytes) -> list[adapter.Listed]:
+    """Return the norms on one page of the list of consolidated norms, with their last update.
 
     Raises:
         CutError: the page is not a list of the interface.
     """
-    identifiers: list[str] = []
+    listed: list[adapter.Listed] = []
     for item in _response_data(data).elements("item"):
         found = item.first("identificador")
         identifier = found.text().strip() if found is not None else ""
         if ID_RE.fullmatch(identifier) is None:
             message = f"an item of the list has no identifier of the gazette: {identifier!r}"
             raise CutError(message)
-        identifiers.append(identifier)
-    return identifiers
+        listed.append(adapter.Listed(identifier, _stamp(_field(item, "fecha_actualizacion"))))
+    return listed
+
+
+def _stamp(value: str | None) -> str | None:
+    """Return an AAAAMMDDTHHMMSSZ time as YYYY-MM-DDTHH:MM:SSZ, or None when it is no real time."""
+    match = STAMP_RE.fullmatch((value or "").strip())
+    if match is None:
+        return None
+    year, month, day, hour, minute, second = match.groups()
+    time = f"{year}-{month}-{day}T{hour}:{minute}:{second}Z"
+    return time if layout.is_time(time) else None
 
 
 def _day(value: str | None) -> str | None:
@@ -205,8 +215,7 @@ def _norm(metadata: extract.Element, retrieved: str, problems: list[str]) -> ada
         status, ended = "not-yet-in-force", None
     else:
         status, ended = "in-force", None
-    stamp = STAMP_RE.fullmatch(_field(metadata, "fecha_actualizacion") or "")
-    updated = "-".join(stamp.groups()) if stamp is not None else None
+    updated = _stamp(_field(metadata, "fecha_actualizacion"))
     return adapter.Norm(
         norm=identifier,
         title=title,
@@ -215,7 +224,7 @@ def _norm(metadata: extract.Element, retrieved: str, problems: list[str]) -> ada
         published=_day(_field(metadata, "fecha_publicacion")),
         in_force_from=in_force_from,
         ended=ended,
-        updated=updated if updated is not None and layout.is_date(updated) else None,
+        updated=updated[:10] if updated is not None else None,
         status=status,
     )
 
@@ -424,6 +433,33 @@ def _blocks(
     return blocks
 
 
+def _parts(data: bytes) -> tuple[extract.Element, extract.Element]:
+    """Return the <metadatos> and the <texto> of a norm's page.
+
+    Raises:
+        CutError: the page is not a successful response that holds both.
+    """
+    found = _response_data(data)
+    metadata, text = found.first("metadatos"), found.first("texto")
+    if metadata is None or text is None:
+        message = "the page has no <metadatos> or no <texto>"
+        raise CutError(message)
+    return metadata, text
+
+
+def read_norm(data: bytes, retrieved: str) -> tuple[adapter.Norm, tuple[str, ...]]:
+    """Read what a norm's page says about the whole norm, without cutting its text.
+
+    The page must be one the cut takes, and the norm is the one its cut gives.
+
+    Raises:
+        CutError: the page is not a consolidated text of the interface.
+    """
+    metadata, _ = _parts(data)
+    problems: list[str] = []
+    return _norm(metadata, retrieved, problems), tuple(problems)
+
+
 def cut(data: bytes, retrieved: str) -> adapter.Cut:
     """Cut a norm's page into its norm entry and its provisions' versions.
 
@@ -434,11 +470,7 @@ def cut(data: bytes, retrieved: str) -> adapter.Cut:
     Raises:
         CutError: the page is not a consolidated text of the interface.
     """
-    found = _response_data(data)
-    metadata, text = found.first("metadatos"), found.first("texto")
-    if metadata is None or text is None:
-        message = "the page has no <metadatos> or no <texto>"
-        raise CutError(message)
+    metadata, text = _parts(data)
     problems: list[str] = []
     left_out: Counter[str] = Counter()
     norm = _norm(metadata, retrieved, problems)
@@ -486,9 +518,13 @@ class Gazette:
         """Return the link of one page of the list of every consolidated norm."""
         return list_url(offset, limit)
 
-    def parse_list(self, data: bytes) -> list[str]:
-        """Return the identifiers on one page of the list of consolidated norms."""
+    def parse_list(self, data: bytes) -> list[adapter.Listed]:
+        """Return the norms on one page of the list, with their last update."""
         return parse_list(data)
+
+    def read_norm(self, data: bytes, retrieved: str) -> tuple[adapter.Norm, tuple[str, ...]]:
+        """Read what a norm's page says about the whole norm, without cutting its text."""
+        return read_norm(data, retrieved)
 
     def cut(self, data: bytes, retrieved: str) -> adapter.Cut:
         """Cut a norm's page into its norm entry and its provisions' versions."""

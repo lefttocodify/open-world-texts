@@ -115,14 +115,15 @@ When a capture failed, `importer.py capture <jurisdiction> <raw_sha256>` asks ag
 
 ## The list of a collection
 
-`norms <jurisdiction>` asks the adapter's list of every norm of the collection for one page of identifiers after another, 10,000 at a time, until a page is empty. It refuses a list that repeats an identifier. It prints the identifiers, one per line, and then their count to standard error. The full import of a collection starts from this list.
+`norms <jurisdiction>` asks the adapter's list of every norm of the collection for one page of identifiers after another, 10,000 at a time, until a page is empty. It refuses a list that repeats an identifier. It prints one norm a line: its identifier and, where the list gives it, a tab and the time the publisher last changed the norm, `YYYY-MM-DDTHH:MM:SSZ`. Then it prints their count to standard error. The full import of a collection starts from this list.
 
 ## A publisher format
 
 An adapter, in [`adapter.py`](adapter.py), gives the import:
 
 - the link of a norm's page, from the norm's identifier, and the norm a publisher's link names;
-- the link of each page of the collection's list, and the identifiers on it;
+- the link of each page of the collection's list, and the norms on it, each with the time the publisher last changed it where the list gives one;
+- the norm's facts alone, read from a page without cutting its text: the same norm the cut of that page gives, with the remarks on it;
 - the cut of a page: the norm's facts for its norm entry, and every version of every provision with its title, its text in stored form, its status and, for a consolidated text, the link to the gazette issue behind it, together with remarks on what the adapter could not cut cleanly and a count of the parts of the page that are not provisions.
 
 It writes nothing and reaches nothing: the import fetches, and the adapter reads what was fetched. It is written from the publisher's own documentation, and tested on real raw copies kept as fixtures with the credit the publisher asks for.
@@ -136,7 +137,7 @@ It writes nothing and reaches nothing: the import fetches, and the adapter reads
 - A norm's page is `https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/<norm>`, in XML. The norm is the agency's identifier, such as `BOE-A-2015-11430`, and the raw copy is that page, byte for byte.
 - A link to the interface's page, to the consolidated text (`/buscar/act.php?id=<norm>`) or to the gazette item (`/buscar/doc.php?id=<norm>`) names the norm.
 - The collection includes laws of the autonomous communities that the agency consolidates, under their own prefixes, such as `DOGC-f-2019-90507` from the gazette of Catalonia. They are filed under `ES`, the collection they come from, in the agency's Spanish text.
-- The list of the collection is `/datosabiertos/api/legislacion-consolidada?offset=<n>&limit=<n>`.
+- The list of the collection is `/datosabiertos/api/legislacion-consolidada?offset=<n>&limit=<n>`, most recently updated first. Each item gives the norm's identifier, `identificador`, and the agency's last update of it, `fecha_actualizacion`, a time in UTC such as `20251216T110635Z`.
 
 ### The norm entry
 

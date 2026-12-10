@@ -423,7 +423,7 @@ def list_norms(
     chosen: adapter.Adapter,
     limits: fetch.Limits,
     get: Callable[[str, frozenset[str], fetch.Limits, str | None], fetch.Page] = fetch.fetch,
-) -> list[str]:
+) -> list[adapter.Listed]:
     """Return every norm of a jurisdiction's collection, page by page, until a page is empty.
 
     Raises:
@@ -431,22 +431,23 @@ def list_norms(
             repeats itself.
         fetch.FetchError: a page cannot be fetched.
     """
-    norms: list[str] = []
+    listed: list[adapter.Listed] = []
     seen: set[str] = set()
     while True:
-        page = get(chosen.list_url(len(norms), LIST_PAGE), entry.domains, limits, chosen.accept)
+        page = get(chosen.list_url(len(listed), LIST_PAGE), entry.domains, limits, chosen.accept)
         try:
             found = chosen.parse_list(page.data)
         except ValueError as error:
             message = f"{page.url}: {error}"
             raise ImportRefusedError(message) from error
         if not found:
-            return norms
-        if seen.intersection(found) or len(set(found)) < len(found):
-            message = f"the list repeats norms after the first {len(norms)}"
+            return listed
+        norms = [item.norm for item in found]
+        if seen.intersection(norms) or len(set(norms)) < len(norms):
+            message = f"the list repeats norms after the first {len(listed)}"
             raise ImportRefusedError(message)
-        seen.update(found)
-        norms.extend(found)
+        seen.update(norms)
+        listed.extend(found)
 
 
 def recapture(
@@ -592,9 +593,10 @@ def main(argv: list[str] | None = None) -> int:
                 message = f"no publisher format is written for {arguments.jurisdiction}"
                 raise ImportRefusedError(message)
             entry = registry.load(arguments.laws, arguments.jurisdiction)
-            norms = list_norms(entry, chosen, fetch.load_limits(ROOT))
-            print("\n".join(norms))
-            print(f"{len(norms)} norms", file=sys.stderr)
+            listed = list_norms(entry, chosen, fetch.load_limits(ROOT))
+            for item in listed:
+                print(f"{item.norm}\t{item.updated_at}" if item.updated_at else item.norm)
+            print(f"{len(listed)} norms", file=sys.stderr)
             return 0
         mirror = arguments.mirror.resolve()
         request = Request(arguments.jurisdiction, arguments.target, arguments.requested_by)
