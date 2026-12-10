@@ -208,6 +208,26 @@ class Import(unittest.TestCase):
         )
         self.assertEqual(importer_fixtures.check(self.mirror), [])
 
+    def test_a_page_that_changes_back_gains_an_entry_each_time(self) -> None:
+        first = importer_fixtures.raw(NORM)
+        updated = first.replace(b"20251220T", b"20261211T")
+        fetches = (
+            (first, FETCHED_AT),
+            (updated, "2026-12-11T09:00:00Z"),
+            (first, "2026-12-12T09:00:00Z"),
+        )
+        for body, fetched_at in fetches:
+            site = Site({URL: Response(body=body)})
+            report = self.run_import(steps=self.steps(site, fetched_at=fetched_at))
+            self.assertEqual(report.norm_file, importer.norm_file("ES", NORM))
+        lines = self.norm_lines()
+        self.assertEqual(
+            [(line["raw_sha256"], line["fetched_at"]) for line in lines],
+            [(store.digest(body), fetched_at) for body, fetched_at in fetches],
+        )
+        self.assertEqual(importer.current_entry(self.mirror, "ES", NORM), lines[2])
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+
     def test_a_jurisdiction_without_a_publisher_format_is_refused(self) -> None:
         with self.assertRaisesRegex(importer.ImportRefusedError, "no publisher format"):
             self.run_import("ZZ-A-2025-7", jurisdiction="ZZ")
