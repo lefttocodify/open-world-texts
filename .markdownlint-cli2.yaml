@@ -1,4 +1,4 @@
-# Style kit 1: the same rules in every Open World Laws repository.
+# Style kit: the same rules in every Open World Laws repository.
 config:
   default: true
   # Prose is written one paragraph per line; line length is not checked.

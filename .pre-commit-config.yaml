@@ -12,7 +12,7 @@ default_install_hook_types: [pre-commit, commit-msg]
 default_stages: [pre-commit]
 
 repos:
-  # BEGIN style kit 1
+  # BEGIN style kit 2
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # frozen: v6.0.0
     hooks:
@@ -53,8 +53,11 @@ repos:
       - id: mypy
         files: ^tools/
         # The configuration is in mypy.ini. Tools use the standard library
-        # only, so mypy needs no extra packages to check them.
-        args: []
+        # only, so mypy needs no extra packages to check them. It always
+        # checks the whole folder: a test file checked alone cannot find
+        # the module it tests.
+        args: [tools]
+        pass_filenames: false
 
   - repo: https://github.com/DavidAnson/markdownlint-cli2
     rev: d4df4cec471ce155946474590d7b95920f623ccb  # frozen: v0.24.2
@@ -70,7 +73,7 @@ repos:
         args: [--strict]
 
   - repo: https://github.com/ComPWA/taplo-pre-commit
-    rev: 23eab0f0eedcbedebff420f5fdfb284744adc7b3  # frozen: v0.9.3
+    rev: ade0f95ddcf661c697d4670d2cfcbe95d0048a0a  # frozen: v0.9.3
     hooks:
       - id: taplo-format
 
@@ -85,7 +88,7 @@ repos:
       - id: zizmor
 
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: d1da4c0f8c655437c971dd11256394e34b4dbedd  # frozen: 0.40.0
+    rev: 5cd68003238a7d47422b94d96a5fa492667cc92c  # frozen: 0.40.0
     hooks:
       - id: check-github-workflows
       - id: check-dependabot
@@ -104,11 +107,11 @@ repos:
         entry: python tools/lint/commit_msg.py
         language: python
         stages: [commit-msg]
-  # END style kit 1
+  # END style kit 2
 
   # Hooks for this repository only.
   - repo: https://github.com/python-jsonschema/check-jsonschema
-    rev: d1da4c0f8c655437c971dd11256394e34b4dbedd  # frozen: 0.40.0
+    rev: 5cd68003238a7d47422b94d96a5fa492667cc92c  # frozen: 0.40.0
     hooks:
       - id: check-github-issue-forms
       - id: check-github-issue-config

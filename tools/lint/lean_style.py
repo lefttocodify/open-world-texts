@@ -1,6 +1,6 @@
 """Check the layout of Lean source files.
 
-Style kit 1: the same file in every Open World Laws repository.
+Style kit: the same file in every Open World Laws repository.
 
     python tools/lint/lean_style.py <file.lean>...
 

@@ -1,4 +1,4 @@
-"""Tests for the commit message check. Style kit 1: the same file in every repository."""
+"""Tests for the commit message check. Style kit: the same file in every repository."""
 
 from __future__ import annotations
 
