@@ -1,0 +1,713 @@
+{
+  "schema": "text-normalisation-vectors/1",
+  "about": "Test vectors for text normalisation, version 1 (tools/text/README.md). Every output was written by hand; sha256 is the SHA-256 of the output in UTF-8.",
+  "stored": [
+    {
+      "script": "Latin",
+      "name": "a decomposed acute accent composes with its letter",
+      "input": "Arti\u0301culo 1",
+      "output": "Art\u00edculo 1\n",
+      "sha256": "edabb22c897e7020a99742b4db25a2022225fca7e341be9c030dcdce501a4088"
+    },
+    {
+      "script": "Latin",
+      "name": "a decomposed tilde composes",
+      "input": "Espan\u0303a",
+      "output": "Espa\u00f1a\n",
+      "sha256": "fa3a785cbd2a559e98ad4086fb98bc8bbbd1b8717733a4324d33c7fb64260ac4"
+    },
+    {
+      "script": "Latin",
+      "name": "a composed letter stays composed",
+      "input": "Espa\u00f1a",
+      "output": "Espa\u00f1a\n",
+      "sha256": "fa3a785cbd2a559e98ad4086fb98bc8bbbd1b8717733a4324d33c7fb64260ac4"
+    },
+    {
+      "script": "Latin",
+      "name": "Vietnamese: dot below then circumflex compose to one letter",
+      "input": "Vie\u0323\u0302t Nam",
+      "output": "Vi\u1ec7t Nam\n",
+      "sha256": "1a56dea06691d05c2f72ea25437f260102e12da71a17ebb7a3fd59cd253158ed"
+    },
+    {
+      "script": "Latin",
+      "name": "Vietnamese: circumflex then dot below are reordered, then compose",
+      "input": "Vie\u0302\u0323t Nam",
+      "output": "Vi\u1ec7t Nam\n",
+      "sha256": "1a56dea06691d05c2f72ea25437f260102e12da71a17ebb7a3fd59cd253158ed"
+    },
+    {
+      "script": "Latin",
+      "name": "two marks on one letter compose in order",
+      "input": "e\u0302\u0301",
+      "output": "\u1ebf\n",
+      "sha256": "c98a3302f504d3bfb7b32a3fad8266757394071737732ba024ccb85efc38f1b6"
+    },
+    {
+      "script": "Latin",
+      "name": "a mark with no composed form stays after its letter",
+      "input": "x\u0301 q\u0307",
+      "output": "x\u0301 q\u0307\n",
+      "sha256": "e038d3a9b11e518ee33847ceef69c62f67d4b5a565d31a9103a2868a9019bef5"
+    },
+    {
+      "script": "Latin",
+      "name": "canonical singletons become their target: angstrom, ohm, kelvin signs",
+      "input": "\u212b \u2126 \u212a",
+      "output": "\u00c5 \u03a9 K\n",
+      "sha256": "7c3c275c6f76882611e8f68ef7f1e665d5d4536af7db0554af41310b842227b8"
+    },
+    {
+      "script": "Latin",
+      "name": "compatibility characters are not folded: ligature, superscript, sharp s",
+      "input": "\ufb01n \u00b2 \u00df \u2460",
+      "output": "\ufb01n \u00b2 \u00df \u2460\n",
+      "sha256": "1fcfde4a52a057d59066ab6cbafbc2294d8101f20583aae459d6b5b3f0d0bf5c"
+    },
+    {
+      "script": "Latin",
+      "name": "case and punctuation stay as they are",
+      "input": "ART\u00cdCULO \u201cuno\u201d \u2014 1.\u00aa",
+      "output": "ART\u00cdCULO \u201cuno\u201d \u2014 1.\u00aa\n",
+      "sha256": "4ed1a73c1020fcf0da93c94645c9947ca2c3de1c6a2325af23ada2b26a4ab7cb"
+    },
+    {
+      "script": "Greek",
+      "name": "alpha and a decomposed acute compose to alpha with tonos",
+      "input": "\u03b1\u0301\u03c1\u03b8\u03c1\u03bf",
+      "output": "\u03ac\u03c1\u03b8\u03c1\u03bf\n",
+      "sha256": "22db6fe3b45a3130be1f11a21b0ab4e112a795ac10b7a54547a23eaef405abdb"
+    },
+    {
+      "script": "Greek",
+      "name": "iota, diaeresis and acute compose to one letter",
+      "input": "\u03b9\u0308\u0301",
+      "output": "\u0390\n",
+      "sha256": "904a77f7f78b9e4b12c040f1a896658191e465f2459a0305e79305ec0cb17706"
+    },
+    {
+      "script": "Greek",
+      "name": "alpha with oxia is a singleton for alpha with tonos",
+      "input": "\u1f71",
+      "output": "\u03ac\n",
+      "sha256": "4fc6559aecbd0ad081e510a16e2d4cbaaf0d2a8e7953761978be7e27a71351f2"
+    },
+    {
+      "script": "Greek",
+      "name": "the Greek question mark and ano teleia become semicolon and middle dot",
+      "input": "\u03c4\u03b9\u037e \u03bd\u03b1\u0387",
+      "output": "\u03c4\u03b9; \u03bd\u03b1\u00b7\n",
+      "sha256": "62ad91d0e60cddc5caca009c80fe7d0acfcc625c3c07e8fdf07a814a4dd252c5"
+    },
+    {
+      "script": "Cyrillic",
+      "name": "i and breve compose to short i",
+      "input": "\u0441\u0442\u0430\u0442\u044c\u044f \u0438\u0306",
+      "output": "\u0441\u0442\u0430\u0442\u044c\u044f \u0439\n",
+      "sha256": "de55c3e908eebcc4903b78ccc4fbc146e8fbfc8ab5f78e21eb29790596f2ffc0"
+    },
+    {
+      "script": "Cyrillic",
+      "name": "ie and diaeresis compose to io",
+      "input": "\u0435\u0308",
+      "output": "\u0451\n",
+      "sha256": "8a6a9080d7cf55039f5306589a2842a6af5f1344a3170a6b1ed47621e40c7aae"
+    },
+    {
+      "script": "Cyrillic",
+      "name": "Ukrainian capital i and diaeresis compose to yi",
+      "input": "\u0406\u0308",
+      "output": "\u0407\n",
+      "sha256": "35e1055477760012b5bfc197d7d366b39d5efb8d7b6e490a28318fc31c8ff225"
+    },
+    {
+      "script": "Arabic",
+      "name": "shadda and fatha are put in canonical order",
+      "input": "\u0628\u0651\u064e",
+      "output": "\u0628\u064e\u0651\n",
+      "sha256": "7b27af40e6c808df4534cb7d0dc9d224cda581a385c70aa5df0ff2607d905789"
+    },
+    {
+      "script": "Arabic",
+      "name": "alef with madda or hamza above composes",
+      "input": "\u0627\u0653 \u0627\u0654 \u0648\u0654 \u064a\u0654",
+      "output": "\u0622 \u0623 \u0624 \u0626\n",
+      "sha256": "13eac73a19db77c5931cb4dfb9e42fef4e101896a5d3ca28728a5a1c59b64976"
+    },
+    {
+      "script": "Arabic",
+      "name": "Arabic-Indic digits and a right-to-left mark stay",
+      "input": "\u0627\u0644\u0645\u0627\u062f\u0629 \u0661\u0662\u200f",
+      "output": "\u0627\u0644\u0645\u0627\u062f\u0629 \u0661\u0662\u200f\n",
+      "sha256": "def9e0b9b77a1a486d36070ce0b2326fae1d4fc04a5655ce2d6e7de54dbfd4f5"
+    },
+    {
+      "script": "Hebrew",
+      "name": "shin dot and dagesh are put in canonical order and do not compose",
+      "input": "\u05e9\u05c1\u05bc",
+      "output": "\u05e9\u05bc\u05c1\n",
+      "sha256": "71396dd3fecc2b8f3dff1978d447644e69dd5496acabab17f1363408a500bccb"
+    },
+    {
+      "script": "Hebrew",
+      "name": "a presentation form excluded from composition is decomposed",
+      "input": "\ufb2c",
+      "output": "\u05e9\u05bc\u05c1\n",
+      "sha256": "71396dd3fecc2b8f3dff1978d447644e69dd5496acabab17f1363408a500bccb"
+    },
+    {
+      "script": "Hebrew",
+      "name": "plain Hebrew text stays",
+      "input": "\u05e1\u05e2\u05d9\u05e3 1",
+      "output": "\u05e1\u05e2\u05d9\u05e3 1\n",
+      "sha256": "c4e4da67893999336ade5719edfc0faf8145d32df161e52566da3a9ba6ec2f83"
+    },
+    {
+      "script": "Devanagari",
+      "name": "a letter excluded from composition is decomposed",
+      "input": "\u0958",
+      "output": "\u0915\u093c\n",
+      "sha256": "a308eaeb95983bae2b17d78e0c926e00f96bf26d02e37879e3e9b4ddb85372b7"
+    },
+    {
+      "script": "Devanagari",
+      "name": "na and nukta compose",
+      "input": "\u0928\u093c",
+      "output": "\u0929\n",
+      "sha256": "ce6047b62e295fc3e48b7aed289e4ab65a65a429c4b128863916a67d404beee3"
+    },
+    {
+      "script": "Devanagari",
+      "name": "plain Devanagari text stays",
+      "input": "\u0915\u093e\u0928\u0942\u0928 \u0967",
+      "output": "\u0915\u093e\u0928\u0942\u0928 \u0967\n",
+      "sha256": "cbb4aab3aabca6ff696781eb3f9f56d757145bb52d0f5b8f4317807c1c1cb5aa"
+    },
+    {
+      "script": "Chinese",
+      "name": "a compatibility ideograph is a singleton for the unified one",
+      "input": "\uf900",
+      "output": "\u8c48\n",
+      "sha256": "754c26ff57eb76c5ca01ebf6dce0ac2cee87724dc57bc892bcf2e9a8e7f2d941"
+    },
+    {
+      "script": "Chinese",
+      "name": "a Kangxi radical is only a compatibility character and stays",
+      "input": "\u2f00",
+      "output": "\u2f00\n",
+      "sha256": "abac4393b8c096230626184e276db993df9af21800a2922ac60c4731e556ad92"
+    },
+    {
+      "script": "Chinese",
+      "name": "an ideographic space at the end of a line stays",
+      "input": "\u7b2c\u4e00\u6761\u3000\n\u6cd5\u5f8b",
+      "output": "\u7b2c\u4e00\u6761\u3000\n\u6cd5\u5f8b\n",
+      "sha256": "3c05996c6aa935788cfbdfd0e035401f7dc0a3933d908bca762bcbbd4748d571"
+    },
+    {
+      "script": "Chinese",
+      "name": "a character outside the basic plane stays",
+      "input": "\ud840\udc00\ud869\uded6",
+      "output": "\ud840\udc00\ud869\uded6\n",
+      "sha256": "26e05f7fd7db720760d577bb1d31120339f4074d4b0a076e666a8117c1e88542"
+    },
+    {
+      "script": "Japanese",
+      "name": "a kana and a combining voiced mark compose",
+      "input": "\u304b\u3099 \u30cf\u309a",
+      "output": "\u304c \u30d1\n",
+      "sha256": "2ea182843da20c3904f83130a345c1880578b291a46bd1de4ef9f9826e487670"
+    },
+    {
+      "script": "Japanese",
+      "name": "half-width katakana are not folded",
+      "input": "\uff76\uff9e",
+      "output": "\uff76\uff9e\n",
+      "sha256": "bc9cc57a6a7dd51b377e2da93c1124759122206fcf2683a337cd638b881a91c7"
+    },
+    {
+      "script": "Japanese",
+      "name": "plain Japanese text stays",
+      "input": "\u52b4\u50cd\u57fa\u6e96\u6cd5\u3000\u7b2c\u4e00\u6761",
+      "output": "\u52b4\u50cd\u57fa\u6e96\u6cd5\u3000\u7b2c\u4e00\u6761\n",
+      "sha256": "d5d0414f9fa282b29c24f8caf1811ccd44448eac6dffeafc904c11c736e5aaf5"
+    },
+    {
+      "script": "Korean",
+      "name": "leading and vowel jamo compose to a syllable",
+      "input": "\u1100\u1161",
+      "output": "\uac00\n",
+      "sha256": "bd11c1e19b82e8495d553c142a6ba622cf4484df0781ed5ce6400fb67cd92d4d"
+    },
+    {
+      "script": "Korean",
+      "name": "leading, vowel and trailing jamo compose to a syllable",
+      "input": "\u1100\u1161\u11a8",
+      "output": "\uac01\n",
+      "sha256": "e0a66ffafb57df6576fd5c0e089beb9a32437446bc696e5d4d122d2482629360"
+    },
+    {
+      "script": "Korean",
+      "name": "a syllable and a trailing jamo compose",
+      "input": "\uac00\u11a8",
+      "output": "\uac01\n",
+      "sha256": "e0a66ffafb57df6576fd5c0e089beb9a32437446bc696e5d4d122d2482629360"
+    },
+    {
+      "script": "Korean",
+      "name": "compatibility jamo are not folded",
+      "input": "\u3131\u314f",
+      "output": "\u3131\u314f\n",
+      "sha256": "843fda8a646a3cf98600d37ea680a166a632948c01bc1341d23e4efae237ea20"
+    },
+    {
+      "script": "Thai",
+      "name": "a tone mark and sara am stay as they are",
+      "input": "\u0e19\u0e49\u0e33",
+      "output": "\u0e19\u0e49\u0e33\n",
+      "sha256": "e8b1dc47af67883b9e5a05d5011da47f5f5af21518895a4165fa9606030a5817"
+    },
+    {
+      "script": "Thai",
+      "name": "a tone mark and a lower vowel are put in canonical order",
+      "input": "\u0e01\u0e48\u0e38",
+      "output": "\u0e01\u0e38\u0e48\n",
+      "sha256": "38500c784491357505736e06cae8b3faf3c8503d22d95a156fd6346ea456fe73"
+    },
+    {
+      "script": "Thai",
+      "name": "plain Thai text stays",
+      "input": "\u0e21\u0e32\u0e15\u0e23\u0e32 \u0e51",
+      "output": "\u0e21\u0e32\u0e15\u0e23\u0e32 \u0e51\n",
+      "sha256": "89370c1fcc5191b8e688e8655c3b155a070e641d84023b0c19a5c7a5d1d63392"
+    },
+    {
+      "script": "Common",
+      "name": "a byte-order mark at the start is removed",
+      "input": "\ufeffabc",
+      "output": "abc\n",
+      "sha256": "edeaaff3f1774ad2888673770c6d64097e391bc362d7d6fb34982ddf0efd18cb"
+    },
+    {
+      "script": "Common",
+      "name": "every byte-order mark at the start is removed",
+      "input": "\ufeff\ufeffabc",
+      "output": "abc\n",
+      "sha256": "edeaaff3f1774ad2888673770c6d64097e391bc362d7d6fb34982ddf0efd18cb"
+    },
+    {
+      "script": "Common",
+      "name": "a U+FEFF inside the text stays",
+      "input": "a\ufeffb",
+      "output": "a\ufeffb\n",
+      "sha256": "1709c425002fc57c286168f503665d58919fccf3dc15202eba89d588492f4f8a"
+    },
+    {
+      "script": "Common",
+      "name": "a U+FEFF after a line break at the start stays",
+      "input": "\n\ufeffa",
+      "output": "\n\ufeffa\n",
+      "sha256": "df9d2ed5da6ef6784d7c4c7541bc8734a5b56cd8be1c5a29fa9275e7fb81b50e"
+    },
+    {
+      "script": "Common",
+      "name": "CR LF becomes LF",
+      "input": "a\r\nb\r\n",
+      "output": "a\nb\n",
+      "sha256": "911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2"
+    },
+    {
+      "script": "Common",
+      "name": "a lone CR becomes LF",
+      "input": "a\rb\r",
+      "output": "a\nb\n",
+      "sha256": "911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2"
+    },
+    {
+      "script": "Common",
+      "name": "LF then CR is two line breaks",
+      "input": "a\n\rb",
+      "output": "a\n\nb\n",
+      "sha256": "770423513bd0765c18e500000baec91976bcd8267a245437b32572665c6ac370"
+    },
+    {
+      "script": "Common",
+      "name": "spaces and tabs at the end of a line are removed",
+      "input": "a \t \nb\t",
+      "output": "a\nb\n",
+      "sha256": "911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2"
+    },
+    {
+      "script": "Common",
+      "name": "a space before CR LF is removed",
+      "input": "a \r\nb",
+      "output": "a\nb\n",
+      "sha256": "911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2"
+    },
+    {
+      "script": "Common",
+      "name": "a no-break space at the end of a line stays",
+      "input": "a\u00a0\nb",
+      "output": "a\u00a0\nb\n",
+      "sha256": "fc35aeda82cbbee1966cae094416847b19ea1edb69297af27f83bb660d2f8b6a"
+    },
+    {
+      "script": "Common",
+      "name": "spaces at the start of a line stay",
+      "input": "  a\n\tb",
+      "output": "  a\n\tb\n",
+      "sha256": "3d403671e64824c8f15595fdb179520b94e93df76047c51f4b0f6a3b56ec056c"
+    },
+    {
+      "script": "Common",
+      "name": "tabs and runs of spaces inside a line stay",
+      "input": "a\tb   c",
+      "output": "a\tb   c\n",
+      "sha256": "cf7b292901ac9b32ad1e8ebf6de823449c0b7265bced85740efd48e7994746a5"
+    },
+    {
+      "script": "Common",
+      "name": "empty lines inside the text stay",
+      "input": "a\n\n\nb",
+      "output": "a\n\n\nb\n",
+      "sha256": "ebbfa3d605b9dd23739e36d89f299a2906608cde597a866dc890dd6816af3d7a"
+    },
+    {
+      "script": "Common",
+      "name": "a line of spaces inside the text becomes empty",
+      "input": "a\n   \nb",
+      "output": "a\n\nb\n",
+      "sha256": "770423513bd0765c18e500000baec91976bcd8267a245437b32572665c6ac370"
+    },
+    {
+      "script": "Common",
+      "name": "empty lines at the end are removed",
+      "input": "a\n\n\n",
+      "output": "a\n",
+      "sha256": "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+    },
+    {
+      "script": "Common",
+      "name": "lines of spaces and tabs at the end are removed",
+      "input": "a\n \n\t\n",
+      "output": "a\n",
+      "sha256": "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+    },
+    {
+      "script": "Common",
+      "name": "a final line feed is added",
+      "input": "a",
+      "output": "a\n",
+      "sha256": "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"
+    },
+    {
+      "script": "Common",
+      "name": "empty lines at the start stay",
+      "input": "\n\na",
+      "output": "\n\na\n",
+      "sha256": "2cbf90f289ddbbcfd893ffa83e68c5eecee197280bd05812607ccca601aff79c"
+    },
+    {
+      "script": "Common",
+      "name": "line and paragraph separators are not line breaks",
+      "input": "a\u2028b\u2029c",
+      "output": "a\u2028b\u2029c\n",
+      "sha256": "e5826c1da5e9b50cab942ac776c58fb8b11689d235e55e7b1f423fef6664f4ae"
+    },
+    {
+      "script": "Common",
+      "name": "vertical tab, form feed and next line stay",
+      "input": "a\u000bb\fc\u0085d",
+      "output": "a\u000bb\fc\u0085d\n",
+      "sha256": "33391375b5307e720813bc1408b5c4803565b29de5db7464837fa9f5a0b0690d"
+    },
+    {
+      "script": "Common",
+      "name": "a combining mark after a space stays",
+      "input": "a \u0301",
+      "output": "a \u0301\n",
+      "sha256": "dd0d0bebfa22a1387cb70ba755c81133dac2ff19c60b1fef3044324ab12c6ac0"
+    },
+    {
+      "script": "Common",
+      "name": "a space after a composed letter at the end of a line is removed",
+      "input": "e\u0301 ",
+      "output": "\u00e9\n",
+      "sha256": "edd3a863872a04239eb29ad4bc12fc892b3d4ae57cc7e786a3697816f8e141c2"
+    },
+    {
+      "script": "Common",
+      "name": "a zero-width space stays",
+      "input": "a\u200bb",
+      "output": "a\u200bb\n",
+      "sha256": "6c9052cf18cae8f4c907b94e087049bae39a4508ef8c71d90021d072cb1e75f0"
+    },
+    {
+      "script": "Common",
+      "name": "a character outside the basic plane is not folded",
+      "input": "\ud835\udc00 \ud83d\ude00",
+      "output": "\ud835\udc00 \ud83d\ude00\n",
+      "sha256": "ead923a30ad31b112c10a6667b35510da4d8e3291536ccb47526dedda207d0c9"
+    },
+    {
+      "script": "Common",
+      "name": "a separator control is kept when there is other text",
+      "input": "a\u001cb",
+      "output": "a\u001cb\n",
+      "sha256": "f7c8094c31bcf4bd397fb3cc3a99d7c9018df933626379ca83970c6e91bb7728"
+    },
+    {
+      "script": "Common",
+      "name": "nothing at all",
+      "input": "",
+      "error": "empty"
+    },
+    {
+      "script": "Common",
+      "name": "only line breaks",
+      "input": "\n\r\n\r",
+      "error": "empty"
+    },
+    {
+      "script": "Common",
+      "name": "only spaces, tabs and line breaks",
+      "input": " \t \r\n\t",
+      "error": "empty"
+    },
+    {
+      "script": "Common",
+      "name": "only a byte-order mark",
+      "input": "\ufeff",
+      "error": "empty"
+    },
+    {
+      "script": "Common",
+      "name": "only other white space",
+      "input": "\u3000\u00a0\u2028\u0085",
+      "error": "empty"
+    },
+    {
+      "script": "Common",
+      "name": "only separator controls",
+      "input": "\u001c\u001d\u001e\u001f",
+      "error": "empty"
+    },
+    {
+      "script": "Common",
+      "name": "a lone surrogate",
+      "input": "a\ud800b",
+      "error": "surrogate"
+    }
+  ],
+  "matching": [
+    {
+      "script": "Latin",
+      "name": "a no-break space matches a space",
+      "text": "Art\u00edculo\u00a048. Permisos",
+      "quote": "Art\u00edculo 48.",
+      "matching_form": "Art\u00edculo 48.",
+      "occurs": true
+    },
+    {
+      "script": "Latin",
+      "name": "a line break matches a space",
+      "text": "los trabajadores\nque presten",
+      "quote": "trabajadores que",
+      "matching_form": "trabajadores que",
+      "occurs": true
+    },
+    {
+      "script": "Latin",
+      "name": "a run of mixed white space is one space, and none is left at the ends",
+      "text": "a b",
+      "quote": "  a \t\u3000\u2003 b \n",
+      "matching_form": "a b",
+      "occurs": true
+    },
+    {
+      "script": "Latin",
+      "name": "both sides are compared in NFC",
+      "text": "Arti\u0301culo",
+      "quote": "Art\u00edculo",
+      "matching_form": "Art\u00edculo",
+      "occurs": true
+    },
+    {
+      "script": "Latin",
+      "name": "case is not folded",
+      "text": "Art\u00edculo",
+      "quote": "art\u00edculo",
+      "matching_form": "art\u00edculo",
+      "occurs": false
+    },
+    {
+      "script": "Latin",
+      "name": "diacritics are not folded",
+      "text": "Art\u00edculo",
+      "quote": "Articulo",
+      "matching_form": "Articulo",
+      "occurs": false
+    },
+    {
+      "script": "Latin",
+      "name": "punctuation is not folded",
+      "text": "\u201cderecho\u201d",
+      "quote": "\"derecho\"",
+      "matching_form": "\"derecho\"",
+      "occurs": false
+    },
+    {
+      "script": "Latin",
+      "name": "a quote may start or end inside a word",
+      "text": "trabajadores",
+      "quote": "abajad",
+      "matching_form": "abajad",
+      "occurs": true
+    },
+    {
+      "script": "Latin",
+      "name": "a quote of white space only occurs nowhere",
+      "text": "a b",
+      "quote": " \u00a0 ",
+      "matching_form": "",
+      "occurs": false
+    },
+    {
+      "script": "Latin",
+      "name": "an empty quote occurs nowhere",
+      "text": "a",
+      "quote": "",
+      "matching_form": "",
+      "occurs": false
+    },
+    {
+      "script": "Common",
+      "name": "a zero-width space is not white space",
+      "text": "a\u200bb",
+      "quote": "a b",
+      "matching_form": "a b",
+      "occurs": false
+    },
+    {
+      "script": "Common",
+      "name": "a zero-width space matches itself",
+      "text": "a\u200bb",
+      "quote": "a\u200bb",
+      "matching_form": "a\u200bb",
+      "occurs": true
+    },
+    {
+      "script": "Common",
+      "name": "a separator control is not white space",
+      "text": "a b",
+      "quote": "a\u001cb",
+      "matching_form": "a\u001cb",
+      "occurs": false
+    },
+    {
+      "script": "Common",
+      "name": "a byte-order mark at the start of the quote is ignored",
+      "text": "xabc",
+      "quote": "\ufeffabc",
+      "matching_form": "abc",
+      "occurs": true
+    },
+    {
+      "script": "Common",
+      "name": "a line separator matches a space",
+      "text": "a\u2028b",
+      "quote": "a b",
+      "matching_form": "a b",
+      "occurs": true
+    },
+    {
+      "script": "Greek",
+      "name": "a decomposed accent matches the composed letter",
+      "text": "\u03ac\u03c1\u03b8\u03c1\u03bf 5",
+      "quote": "\u03b1\u0301\u03c1\u03b8\u03c1\u03bf",
+      "matching_form": "\u03ac\u03c1\u03b8\u03c1\u03bf",
+      "occurs": true
+    },
+    {
+      "script": "Cyrillic",
+      "name": "a decomposed short i matches the composed letter",
+      "text": "\u0441\u0442\u0430\u0442\u044c\u044f \u0439",
+      "quote": "\u0438\u0306",
+      "matching_form": "\u0439",
+      "occurs": true
+    },
+    {
+      "script": "Arabic",
+      "name": "marks in another order match after canonical ordering",
+      "text": "\u0628\u0651\u064e",
+      "quote": "\u0628\u064e\u0651",
+      "matching_form": "\u0628\u064e\u0651",
+      "occurs": true
+    },
+    {
+      "script": "Hebrew",
+      "name": "dots in another order match after canonical ordering",
+      "text": "\u05e9\u05bc\u05c1",
+      "quote": "\u05e9\u05c1\u05bc",
+      "matching_form": "\u05e9\u05bc\u05c1",
+      "occurs": true
+    },
+    {
+      "script": "Devanagari",
+      "name": "a letter excluded from composition matches its decomposition",
+      "text": "\u0915\u093c\u093e",
+      "quote": "\u0958",
+      "matching_form": "\u0915\u093c",
+      "occurs": true
+    },
+    {
+      "script": "Chinese",
+      "name": "a compatibility ideograph matches the unified one",
+      "text": "\u8c48",
+      "quote": "\uf900",
+      "matching_form": "\u8c48",
+      "occurs": true
+    },
+    {
+      "script": "Chinese",
+      "name": "a Kangxi radical does not match the unified ideograph",
+      "text": "\u4e00",
+      "quote": "\u2f00",
+      "matching_form": "\u2f00",
+      "occurs": false
+    },
+    {
+      "script": "Japanese",
+      "name": "an ideographic space matches a space",
+      "text": "\u52b4\u50cd\u3000\u57fa\u6e96",
+      "quote": "\u52b4\u50cd \u57fa\u6e96",
+      "matching_form": "\u52b4\u50cd \u57fa\u6e96",
+      "occurs": true
+    },
+    {
+      "script": "Japanese",
+      "name": "half-width katakana do not match full-width ones",
+      "text": "\u30ac",
+      "quote": "\uff76\uff9e",
+      "matching_form": "\uff76\uff9e",
+      "occurs": false
+    },
+    {
+      "script": "Korean",
+      "name": "conjoining jamo match the syllable",
+      "text": "\uac00",
+      "quote": "\u1100\u1161",
+      "matching_form": "\uac00",
+      "occurs": true
+    },
+    {
+      "script": "Thai",
+      "name": "marks in another order match after canonical ordering",
+      "text": "\u0e01\u0e38\u0e48",
+      "quote": "\u0e01\u0e48\u0e38",
+      "matching_form": "\u0e01\u0e38\u0e48",
+      "occurs": true
+    }
+  ]
+}

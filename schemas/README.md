@@ -136,7 +136,7 @@ Normalisation version 1, `norm: 1`, stores the text:
 - with no space or tab at the end of a line;
 - not empty, and ending in exactly one line feed.
 
-The checks test this form and never change a text. The normaliser that produces it is not part of this repository's tools: it belongs to the import, which runs it after it cuts the text out of the page (extraction version 1) and before it hashes the text and writes the file. A change to the stored form is a new normalisation version: new snapshots name it in `norm`, files already in the mirror keep their version and their bytes, and the checks learn the new version's form in the same pull request.
+The checks test this form and never change a text. The normaliser that produces it is [`tools/text/normalise.py`](../tools/text/normalise.py), which [`tools/text/README.md`](../tools/text/README.md) specifies exactly, with test vectors: a text passes the check exactly when normalising it changes nothing. The import runs it after it cuts the text out of the page (extraction version 1) and before it hashes the text and writes the file. The same specification defines the matching form, in which a reader looks for a quote in a text: both are put in NFC, every run of white space, no-break and other Unicode spaces included, counts as one space, and nothing else is folded. A change to the stored form is a new normalisation version: new snapshots name it in `norm`, files already in the mirror keep their version and their bytes, and the checks learn the new version's form in the same pull request.
 
 ## The manifest
 
