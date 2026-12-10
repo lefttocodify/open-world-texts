@@ -21,6 +21,9 @@ uv run --python 3.12 --no-project python tools/importer/importer.py import ES \
 
 # List every norm of a jurisdiction's collection.
 uv run --python 3.12 --no-project python tools/importer/importer.py norms ES --laws ../open-world-laws
+
+# Ask again for a capture of the page a raw copy came from, and record it.
+uv run --python 3.12 --no-project python tools/importer/importer.py capture ES <raw_sha256>
 ```
 
 | Option | What it does |
@@ -82,6 +85,8 @@ max_redirects = 5
 ## The capture
 
 [`capture.py`](capture.py) asks the archive in the `[capture]` table of [`tools/import.toml`](../import.toml) for a capture: it opens `save_url` followed by the page's link, and takes the capture's link from the answer. It accepts only a link that starts with `capture_prefix` and has a 14-digit timestamp followed by the page's link, and gives up after `timeout` seconds. Anything else, the archive out of reach included, is a failed capture.
+
+When a capture failed, `importer.py capture <jurisdiction> <raw_sha256>` asks again, for the page that the raw copy's norm entry names. A capture the archive makes is added as a capture entry in `manifest/<folder>/captures/`, with the time in its link as `captured_at`, and the mirror's checks judge it as they judge the import; no snapshot file changes. It refuses a raw copy that no norm entry of the jurisdiction names, and writes nothing when the archive makes no capture.
 
 ## What the import never does
 

@@ -9,14 +9,19 @@ from __future__ import annotations
 
 import http.client
 import re
+import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mirror"))
+
 import fetch
+import layout
 
 TIMESTAMP_RE = re.compile(r"[0-9]{14}/https?://.+")
+STAMP_RE = re.compile(r"/([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})/https?://")
 
 
 class CaptureError(Exception):
@@ -61,6 +66,21 @@ def load_settings(root: Path) -> Settings:
         message = f"{fetch.SETTINGS}: timeout must be a positive whole number of seconds"
         raise CaptureError(message)
     return Settings(save_url, prefix, float(timeout))
+
+
+def time_of(link: str) -> str | None:
+    """Return when an archive made a capture, from the 14-digit timestamp in its link.
+
+    The link is the archive's, such as
+    https://web.archive.org/web/20261210084420/<page>, whose capture was made
+    at 2026-12-10T08:44:20Z. Returns None when the link has no such timestamp.
+    """
+    match = STAMP_RE.search(link)
+    if match is None:
+        return None
+    year, month, day, hour, minute, second = match.groups()
+    time = f"{year}-{month}-{day}T{hour}:{minute}:{second}Z"
+    return time if layout.is_time(time) else None
 
 
 def request_capture(

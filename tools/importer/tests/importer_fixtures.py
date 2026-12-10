@@ -85,11 +85,13 @@ def files(folder: Path) -> list[str]:
 
 
 def check(folder: Path) -> list[str]:
-    """Run the mirror's checks of snapshots and norm entries on a folder, without git."""
+    """Run the mirror's checks of snapshots, norm entries and capture entries, without git."""
     paths = files(folder)
-    _, problems = snapshots.check_all(folder, paths)
-    _, found = manifest_files.read_norm_entries(folder, paths, licences.load(folder))
-    return problems + found
+    checked, problems = snapshots.check_all(folder, paths)
+    norms, found = manifest_files.read_norm_entries(folder, paths, licences.load(folder))
+    fetched = manifest_files.raw_copies(checked, norms)
+    _, captured = manifest_files.read_capture_entries(folder, paths, fetched)
+    return problems + found + captured
 
 
 @dataclass
