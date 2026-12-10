@@ -1,4 +1,4 @@
-"""Import a norm from an approved publisher into the mirror, or list a collection's norms.
+"""Import a norm from an approved publisher into the mirror, or record a collection's norms.
 
     python tools/importer/importer.py import ES BOE-A-2015-11430
         --laws ../open-world-laws --store local:../evidence
@@ -8,13 +8,17 @@
     python tools/importer/importer.py import ES BOE-A-2015-11430
         --laws ../open-world-laws --store r2 --stored
     python tools/importer/importer.py norms ES --laws ../open-world-laws
+    python tools/importer/importer.py collection ES
+        --laws ../open-world-laws --store local:../evidence --limit 1000
 
 The import checks the link against the jurisdiction's approved publishers in
 the main repository's registry, fetches the page within the limits of
 tools/import.toml, keeps its bytes in the evidence store, asks a web archive
 for a capture when told to, cuts the page with the publisher's adapter,
 writes the snapshot files and the norm entry, and runs the mirror's checks,
-which also write the manifest. README.md gives every rule.
+which also write the manifest. The collection command records a batch of a
+collection's norms without cutting them: the raw copy and the norm entry
+only. README.md gives every rule.
 """
 
 from __future__ import annotations
@@ -25,8 +29,10 @@ import os
 import re
 import subprocess
 import sys
+import time
+from collections import defaultdict
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mirror"))
@@ -36,10 +42,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "store"))
 import adapter
 import boe
 import capture
+import collection
 import evidence
 import extract
 import fetch
 import front_matter
+import gitrepo
 import layout
 import licences
 import manifest_files
@@ -58,6 +66,10 @@ SHA256_RE = re.compile(r"[0-9a-f]{64}")
 LOGIN_MAX = 39
 LIST_PAGE = 10000
 """How many norms the list command asks for at a time."""
+BATCH = 1000
+"""How many norms a run of the collection fetches at most, unless told otherwise."""
+REFUSED_IN_A_ROW = 5
+"""A run of the collection takes no further norm after this many norms in a row are refused."""
 
 
 class ImportRefusedError(Exception):
@@ -199,10 +211,9 @@ def snapshot_files(
 
 
 def norm_entry(
-    source: Source, cut: adapter.Cut, copy: Copy, licence_class: str
+    source: Source, norm: adapter.Norm, copy: Copy, licence_class: str
 ) -> dict[str, object]:
     """Write the norm entry of a fetch: what the publisher says about the whole norm."""
-    norm = cut.norm
     return {
         "jurisdiction": source.jurisdiction,
         "norm": norm.norm,
@@ -245,6 +256,21 @@ def current_entry(mirror: Path, jurisdiction: str, norm: str) -> dict[str, objec
         if entry.get("norm") == norm
     ]
     return max(entries, key=lambda entry: str(entry.get("fetched_at")), default=None)
+
+
+def open_licence(accepted: Mapping[str, licences.Licence], source: Source) -> str:
+    """Return the class of the publisher's licence, which the mirror must accept as open.
+
+    Raises:
+        ImportRefusedError: the licence is not in tools/licences.toml as open.
+    """
+    found = accepted.get(source.publisher.licence)
+    if found is None or found.licence_class != "open":
+        message = (
+            f"{source.publisher.name}'s licence {source.publisher.licence} is not accepted as open"
+        )
+        raise ImportRefusedError(message)
+    return found.licence_class
 
 
 def compare(mirror: Path, files: Mapping[str, bytes]) -> tuple[dict[str, bytes], list[str]]:
@@ -332,12 +358,7 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
         message = f"no publisher format is written for {jurisdiction}; its texts come in by hand"
         raise ImportRefusedError(message)
     source = resolve(entry, chosen, request.target)
-    accepted = licences.load(mirror).get(source.publisher.licence)
-    if accepted is None or accepted.licence_class != "open":
-        message = (
-            f"{source.publisher.name}'s licence {source.publisher.licence} is not accepted as open"
-        )
-        raise ImportRefusedError(message)
+    licence_class = open_licence(licences.load(mirror), source)
     page = steps.fetch_page(source, chosen)
     raw_sha256 = steps.keep.put(page.data)
     capture_url = steps.capture_page(page.url) if steps.capture_page is not None else None
@@ -356,7 +377,7 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
     current = current_entry(mirror, jurisdiction, cut.norm.norm)
     line = None
     if current is None or current.get("raw_sha256") != raw_sha256:
-        line = manifest_files.line(norm_entry(source, cut, copy, accepted.licence_class))
+        line = manifest_files.line(norm_entry(source, cut.norm, copy, licence_class))
     undo = _write(mirror, new, (entry_path, line) if line is not None else None)
     problems = steps.check(mirror)
     if problems:
@@ -450,6 +471,257 @@ def list_norms(
             raise ImportRefusedError(message)
         seen.update(norms)
         listed.extend(found)
+
+
+@dataclass(frozen=True)
+class Recorded:
+    """What recording one norm found."""
+
+    norm: adapter.Norm
+    remarks: tuple[str, ...]
+    size: int
+    """The size of the raw copy, in bytes."""
+    entry: dict[str, object] | None
+    """The new norm entry; None when the norm's current entry names the same raw copy."""
+
+
+def record_norm(
+    source: Source,
+    chosen: adapter.Adapter,
+    steps: Steps,
+    current: Mapping[str, object] | None,
+    licence_class: str,
+) -> Recorded:
+    """Record a norm without cutting it: fetch its page, keep the raw copy, make its norm entry.
+
+    The adapter reads only the norm's facts, as the cut of the same page
+    would give them. The norm gains an entry when the raw copy is not the one
+    its current entry names, as with an import.
+
+    Raises:
+        ImportRefusedError: the adapter does not take the page, or the page is
+            of another norm.
+        fetch.FetchError, store.StoreError: as their names say.
+    """
+    page = steps.fetch_page(source, chosen)
+    raw_sha256 = steps.keep.put(page.data)
+    try:
+        norm, remarks = chosen.read_norm(page.data, page.fetched_at[:10])
+    except ValueError as error:
+        message = f"{page.url}: {error}"
+        raise ImportRefusedError(message) from error
+    if norm.norm != source.norm:
+        message = f"{page.url} is the page of {norm.norm}, not of {source.norm}"
+        raise ImportRefusedError(message)
+    entry = None
+    if current is None or current.get("raw_sha256") != raw_sha256:
+        copy = Copy(page, raw_sha256, steps.keep.name, "none", None)
+        entry = norm_entry(source, norm, copy, licence_class)
+    return Recorded(norm, remarks, len(page.data), entry)
+
+
+@dataclass(frozen=True)
+class Order:
+    """What a run of the collection is asked to do."""
+
+    jurisdiction: str
+    listed: tuple[adapter.Listed, ...]
+    """The collection's list, as the publisher gives it."""
+    held: frozenset[str]
+    """The norm files that open branches may change, which the run leaves alone."""
+    limit: int = BATCH
+    """The most norms to fetch, in whole norm files."""
+    time_is_up: Callable[[], bool] = field(default=lambda: False)
+    """Says when the run must take no further norm."""
+
+
+@dataclass(frozen=True)
+class Collected:
+    """What a run of the collection did."""
+
+    jurisdiction: str
+    listed: int
+    """How many norms the list gives."""
+    plan: collection.Plan
+    entries: tuple[dict[str, object], ...]
+    """The new norm entries, in the order of the plan."""
+    unchanged: tuple[str, ...]
+    """The norms fetched whose raw copy is the one their current entry names."""
+    refused: tuple[tuple[str, str], ...]
+    """Each norm the run could not record, and why."""
+    remarks: tuple[tuple[str, str], ...]
+    """The adapter's remarks on the norms recorded, each with its norm."""
+    fetched: int
+    """The bytes of every raw copy fetched."""
+    with_texts: tuple[str, ...]
+    """The norms with new entries whose texts the mirror holds, cut from an earlier raw copy."""
+    stopped: str | None
+    """Why the run took no further norm before the end of its batch, or None."""
+
+    @property
+    def shards(self) -> tuple[str, ...]:
+        """Return the norm files the new entries went to, by their two hexadecimal characters."""
+        return tuple(sorted({layout.shard(str(entry["norm"])) for entry in self.entries}))
+
+    @property
+    def unreached(self) -> int:
+        """Return how many norms of the batch the run did not take."""
+        return len(self.plan.norms) - len(self.entries) - len(self.unchanged) - len(self.refused)
+
+
+def collect(order: Order, mirror: Path, laws: Path, steps: Steps) -> Collected:
+    """Record a batch of a collection's norms in a checkout of the mirror, without cutting them.
+
+    The batch is the plan of collection.py: whole norm files, in order, that
+    no open branch holds, with norms whose current raw copy may have no norm
+    entry. A norm the run cannot record is listed with the reason, and the run
+    goes on, unless it has refused too many in a row or its time is up. The new
+    entries are written together, and the mirror's checks then judge them.
+
+    Raises:
+        ImportRefusedError: the jurisdiction has no publisher format, its
+            publisher's licence is not open, or the checks refuse the entries;
+            nothing stays written.
+        registry.RegistryError, store.StoreError: as their names say.
+    """
+    entry = registry.load(laws, order.jurisdiction)
+    chosen = ADAPTERS.get(order.jurisdiction)
+    if chosen is None:
+        message = f"no publisher format is written for {order.jurisdiction}"
+        raise ImportRefusedError(message)
+    accepted = licences.load(mirror)
+    current = collection.current_entries(mirror, order.jurisdiction)
+    plan = collection.plan(order.listed, current, set(order.held), order.limit)
+    if plan.norms:
+        open_licence(accepted, resolve(entry, chosen, plan.norms[0]))
+    entries: list[dict[str, object]] = []
+    unchanged: list[str] = []
+    refused: list[tuple[str, str]] = []
+    remarks: list[tuple[str, str]] = []
+    fetched, in_a_row, stopped = 0, 0, None
+    for norm in plan.norms:
+        if in_a_row >= REFUSED_IN_A_ROW:
+            stopped = f"{in_a_row} norms in a row were refused"
+            break
+        if order.time_is_up():
+            stopped = "its time was up"
+            break
+        try:
+            source = resolve(entry, chosen, norm)
+            found = record_norm(
+                source, chosen, steps, current.get(norm), open_licence(accepted, source)
+            )
+        except (ImportRefusedError, fetch.FetchError) as error:
+            refused.append((norm, str(error)))
+            in_a_row += 1
+            continue
+        in_a_row = 0
+        fetched += found.size
+        remarks.extend((norm, remark) for remark in found.remarks)
+        if found.entry is None:
+            unchanged.append(norm)
+        else:
+            entries.append(found.entry)
+    _write_entries(mirror, order.jurisdiction, entries, steps.check)
+    texts = collection.norms_with_texts(mirror, order.jurisdiction)
+    with_texts = tuple(str(made["norm"]) for made in entries if str(made["norm"]) in texts)
+    return Collected(
+        order.jurisdiction,
+        len(order.listed),
+        plan,
+        tuple(entries),
+        tuple(unchanged),
+        tuple(refused),
+        tuple(remarks),
+        fetched,
+        with_texts,
+        stopped,
+    )
+
+
+def _write_entries(
+    mirror: Path,
+    jurisdiction: str,
+    entries: list[dict[str, object]],
+    check: Callable[[Path], list[str]],
+) -> None:
+    """Add norm entries to their files, then check the mirror, and undo it all if refused.
+
+    Raises:
+        ImportRefusedError: the checks refuse the entries.
+    """
+    if not entries:
+        return
+    lines: defaultdict[str, list[str]] = defaultdict(list)
+    for entry in entries:
+        lines[norm_file(jurisdiction, str(entry["norm"]))].append(manifest_files.line(entry))
+    undos: list[Callable[[], None]] = []
+
+    def undo() -> None:
+        for one in reversed(undos):
+            one()
+
+    try:
+        for path in sorted(lines):
+            undos.append(_write(mirror, {}, (path, "".join(lines[path]))))
+    except OSError:
+        undo()
+        raise
+    problems = check(mirror)
+    if problems:
+        undo()
+        check(mirror)
+        message = "\n".join(
+            ["the mirror's checks refuse the norm entries, so nothing was kept:", *problems]
+        )
+        raise ImportRefusedError(message)
+
+
+def collected_summary(done: Collected) -> list[str]:
+    """Say what a run of the collection did, in lines of text."""
+    plan = done.plan
+    later = plan.due - plan.held - len(plan.norms)
+    files = f"norm files {plan.shards[0]} to {plan.shards[-1]}" if plan.shards else "no norm file"
+    lines = [
+        f"{done.jurisdiction}: {done.listed} norms on the publisher's list, {plan.due} to fetch",
+        f"  this batch: {files}, {len(plan.norms)} norms to fetch",
+        f"  waiting for open branches: {plan.held}; left for later batches: {later}",
+        f"  fetched: {len(done.entries) + len(done.unchanged)} norms, {done.fetched} bytes",
+        f"  new norm entries: {len(done.entries)}, in {len(done.shards)} norm files",
+        f"  unchanged, the current entry names the same raw copy: {len(done.unchanged)}",
+        f"  refused: {len(done.refused)}",
+        *(f"    {norm}: {reason}" for norm, reason in done.refused),
+    ]
+    if done.stopped is not None:
+        lines.append(f"  not taken: {done.unreached}, since {done.stopped}")
+    if done.with_texts:
+        lines.append(
+            f"  with texts from an earlier raw copy, whose new versions are not cut: "
+            f"{len(done.with_texts)}"
+        )
+        lines.extend(f"    {norm}" for norm in done.with_texts)
+    lines.append(f"  remarks of the adapter: {len(done.remarks)}")
+    lines.extend(f"    {norm}: {remark}" for norm, remark in done.remarks)
+    return lines
+
+
+def open_branches(mirror: Path, remote: str) -> list[str]:
+    """Return the names of a remote's branches, which a batch reads to leave their files alone.
+
+    Raises:
+        ImportRefusedError: the remote's name starts with a hyphen.
+        gitrepo.GitError: git cannot list them.
+    """
+    if remote.startswith("-"):
+        message = f"'{remote}' is not a remote's name"
+        raise ImportRefusedError(message)
+    output = gitrepo.run(mirror, "ls-remote", "--heads", remote)
+    names: list[str] = []
+    for line in output.decode("utf-8").splitlines():
+        _, _, ref = line.partition("\t")
+        if ref.startswith("refs/heads/"):
+            names.append(ref.removeprefix("refs/heads/"))
+    return names
 
 
 def recapture(
@@ -578,8 +850,42 @@ def _steps(arguments: argparse.Namespace, mirror: Path) -> Steps:
     return fetching_steps(keep, mirror, capture_pages=arguments.capture)
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Run a command and return the exit status."""
+def deadline(minutes: float | None) -> Callable[[], bool]:
+    """Return what says that a number of minutes from now have passed; never, without a number."""
+    if minutes is None:
+        return lambda: False
+    end = time.monotonic() + 60 * minutes
+    return lambda: time.monotonic() >= end
+
+
+def _collection(arguments: argparse.Namespace) -> int:
+    """Record a batch of a collection's norms, as the command line asks."""
+    if arguments.limit < 1:
+        message = f"--limit {arguments.limit}: a batch fetches at least one norm"
+        raise ImportRefusedError(message)
+    chosen = ADAPTERS.get(arguments.jurisdiction)
+    if chosen is None:
+        message = f"no publisher format is written for {arguments.jurisdiction}"
+        raise ImportRefusedError(message)
+    mirror = arguments.mirror.resolve()
+    keep = evidence.open_store(arguments.store, mirror, os.environ)
+    entry = registry.load(arguments.laws, arguments.jurisdiction)
+    listed = list_norms(entry, chosen, fetch.load_limits(mirror))
+    branches = open_branches(mirror, arguments.remote)
+    order = Order(
+        arguments.jurisdiction,
+        tuple(listed),
+        frozenset(collection.held_shards(branches, arguments.jurisdiction)),
+        arguments.limit,
+        deadline(arguments.minutes),
+    )
+    steps = fetching_steps(keep, mirror, capture_pages=False)
+    print("\n".join(collected_summary(collect(order, mirror, arguments.laws, steps))))
+    return 0
+
+
+def _parser() -> argparse.ArgumentParser:
+    """Return the parser of the command line."""
     parser = argparse.ArgumentParser(
         prog="python tools/importer/importer.py", description=__doc__.splitlines()[0]
     )
@@ -602,11 +908,30 @@ def main(argv: list[str] | None = None) -> int:
     every = commands.add_parser("norms", help="list every norm of a jurisdiction's collection")
     every.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
     every.add_argument("--laws", type=Path, required=True, help="a checkout of open-world-laws")
+    many = commands.add_parser(
+        "collection", help="record a batch of a collection's norms, without cutting them"
+    )
+    many.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
+    many.add_argument("--laws", type=Path, required=True, help="a checkout of open-world-laws")
+    many.add_argument("--store", required=True, help="the evidence store: local:<folder> or r2")
+    many.add_argument(
+        "--limit", type=int, default=BATCH, help="the most norms to fetch, in whole norm files"
+    )
+    many.add_argument("--minutes", type=float, help="take no further norm after so many minutes")
+    many.add_argument(
+        "--remote", default="origin", help="the remote whose branches the batch leaves alone"
+    )
+    many.add_argument("--mirror", type=Path, default=ROOT, help="the checkout to write to")
     again = commands.add_parser("capture", help="ask again for a capture of a raw copy's page")
     again.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
     again.add_argument("raw_sha256", help="the raw copy, as its norm entry names it")
     again.add_argument("--mirror", type=Path, default=ROOT, help="the checkout to write to")
-    arguments = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run a command and return the exit status."""
+    arguments = _parser().parse_args(argv)
     try:
         if arguments.command == "capture":
             mirror = arguments.mirror.resolve()
@@ -620,6 +945,8 @@ def main(argv: list[str] | None = None) -> int:
             )
             print(manifest_files.line(recorded), end="")
             return 0
+        if arguments.command == "collection":
+            return _collection(arguments)
         if arguments.command == "norms":
             chosen = ADAPTERS.get(arguments.jurisdiction)
             if chosen is None:
@@ -640,6 +967,7 @@ def main(argv: list[str] | None = None) -> int:
         fetch.FetchError,
         capture.CaptureError,
         store.StoreError,
+        gitrepo.GitError,
         OSError,
     ) as error:
         print(f"refused: {error}", file=sys.stderr)

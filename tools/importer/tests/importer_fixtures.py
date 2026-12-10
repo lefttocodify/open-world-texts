@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import re
 import shutil
 import sys
 from collections.abc import Mapping
@@ -12,6 +13,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mirror"))
 
+import adapter
+import boe
 import fetch
 import licences
 import manifest_files
@@ -30,6 +33,7 @@ NORMS = (
     "DOGC-f-2019-90507",
 )
 API = "https://www.boe.es/datosabiertos/api/legislacion-consolidada"
+STAMP_RE = re.compile(rb"<fecha_actualizacion>([0-9]{8}T[0-9]{6}Z)</fecha_actualizacion>")
 
 ES_ENTRY = """\
 schema = "jurisdiction/1"
@@ -61,6 +65,31 @@ def raw(norm: str) -> bytes:
     return gzip.decompress((FIXTURES / f"{norm}.xml.gz").read_bytes())
 
 
+def listing(*norms: str, stamps: Mapping[str, str] | None = None) -> tuple[adapter.Listed, ...]:
+    """Return the gazette's list of fixture norms, each with its page's update time or another.
+
+    Args:
+        norms: the fixture norms, in the list's order.
+        stamps: a time of the gazette's form, such as 20261211T080000Z, for norms
+            whose page the list says the agency updated since.
+    """
+    items = []
+    for norm in norms:
+        found = STAMP_RE.search(raw(norm))
+        given = (stamps or {}).get(norm) or (found[1].decode() if found else "")
+        items.append(
+            f"<item><identificador>{norm}</identificador>"
+            f"<fecha_actualizacion>{given}</fecha_actualizacion></item>"
+        )
+    page = f"<response><status><code>200</code></status><data>{''.join(items)}</data></response>"
+    return tuple(boe.parse_list(page.encode()))
+
+
+def pages(*norms: str) -> dict[str, Response]:
+    """Return the fake site's pages of fixture norms, by link."""
+    return {f"{API}/id/{norm}": Response(body=raw(norm)) for norm in norms}
+
+
 def laws(folder: Path) -> Path:
     """Write a small registry, of Spain and of Zedland, into a folder, and return it."""
     for name, text in (("ES", ES_ENTRY), ("ZZ", ZZ_ENTRY)):
@@ -82,6 +111,21 @@ def mirror(folder: Path) -> Path:
 def files(folder: Path) -> list[str]:
     """Return every file under a folder, relative to it, sorted."""
     return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
+
+
+def write_manifest(folder: Path) -> None:
+    """Write the manifest of a mirror as its generator does, without git."""
+    paths = files(folder)
+    checked, _ = snapshots.check_all(folder, paths)
+    accepted = licences.load(folder)
+    norms, _ = manifest_files.read_norm_entries(folder, paths, accepted)
+    captures, _ = manifest_files.read_capture_entries(
+        folder, paths, manifest_files.raw_copies(checked, norms)
+    )
+    for path, data in manifest_files.build(checked, norms, captures, accepted).items():
+        target = folder / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
 
 
 def check(folder: Path) -> list[str]:
