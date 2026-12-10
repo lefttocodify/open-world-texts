@@ -437,6 +437,33 @@ class CommandLine(unittest.TestCase):
         self.assertIn("2 files written", out)
         self.assertTrue((self.mirror / ARTICLE).is_file())
 
+    def test_the_raw_copy_a_norm_entry_names_is_cut_from_the_store_as_fetched(self) -> None:
+        self.main("--raw", str(self.raw), "--fetched-at", FETCHED_AT)
+        written = {path: (self.mirror / path).read_bytes() for path in (ARTICLE, FINAL)}
+        norms = (self.mirror / importer.norm_file("ES", NORM)).read_bytes()
+        for path in written:
+            (self.mirror / path).unlink()
+        status, out, err = self.main("--stored")
+        self.assertEqual((status, err), (0, ""))
+        self.assertIn("2 files written", out)
+        for path, data in written.items():
+            self.assertEqual((self.mirror / path).read_bytes(), data)
+        self.assertEqual((self.mirror / importer.norm_file("ES", NORM)).read_bytes(), norms)
+
+    def test_a_cut_from_the_store_needs_a_norm_entry_and_its_raw_copy(self) -> None:
+        status, _, err = self.main("--stored")
+        self.assertEqual(status, 1)
+        self.assertIn(f"no norm entry of {NORM}", err)
+        self.main("--raw", str(self.raw), "--fetched-at", FETCHED_AT)
+        status, _, err = self.main("--stored", kept=f"local:{self.folder / 'other'}")
+        self.assertEqual(status, 1)
+        self.assertIn("has no copy", err)
+        for extra in (["--raw", str(self.raw)], ["--fetched-at", FETCHED_AT], ["--capture"]):
+            with self.subTest(extra):
+                status, _, err = self.main("--stored", *extra)
+                self.assertEqual(status, 1)
+                self.assertIn("--stored cannot go with", err)
+
     def test_a_capture_is_asked_for_again_from_the_command_line(self) -> None:
         self.main("--raw", str(self.raw), "--fetched-at", FETCHED_AT)
         raw = store.digest(importer_fixtures.raw(NORM))

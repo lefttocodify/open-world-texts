@@ -5,6 +5,8 @@
     python tools/importer/importer.py import ES
         https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430
         --laws ../open-world-laws --store r2 --capture
+    python tools/importer/importer.py import ES BOE-A-2015-11430
+        --laws ../open-world-laws --store r2 --stored
     python tools/importer/importer.py norms ES --laws ../open-world-laws
 
 The import checks the link against the jurisdiction's approved publishers in
@@ -530,9 +532,35 @@ def fetching_steps(keep: store.Store, mirror: Path, *, capture_pages: bool) -> S
     return Steps(keep, fetched, asked, mirror_checks)
 
 
+def stored_steps(keep: store.Store, mirror: Path) -> Steps:
+    """Build the steps of an import that cuts the raw copy the norm's current entry names.
+
+    Nothing is fetched. The page is that raw copy, read back from the evidence
+    store, with the entry's url and fetched_at, so the import writes what a
+    fetch of the same bytes at the same time writes, and no new norm entry.
+    """
+
+    def stored(source: Source, _chosen: adapter.Adapter) -> fetch.Page:
+        current = current_entry(mirror, source.jurisdiction, source.norm)
+        if current is None:
+            message = f"the mirror has no norm entry of {source.norm}, so no raw copy to cut"
+            raise ImportRefusedError(message)
+        raw_sha256, url, fetched_at = (
+            str(current.get(name)) for name in ("raw_sha256", "url", "fetched_at")
+        )
+        return fetch.Page(url, keep.get(raw_sha256), None, fetched_at)
+
+    return Steps(keep, stored, None, mirror_checks)
+
+
 def _steps(arguments: argparse.Namespace, mirror: Path) -> Steps:
     """Build the steps a command line asks for."""
     keep = evidence.open_store(arguments.store, mirror, os.environ)
+    if arguments.stored:
+        if arguments.raw is not None or arguments.fetched_at is not None or arguments.capture:
+            message = "--stored cannot go with --raw, --fetched-at or --capture"
+            raise ImportRefusedError(message)
+        return stored_steps(keep, mirror)
     if arguments.raw is not None:
         if arguments.capture or arguments.fetched_at is None:
             message = "--raw needs --fetched-at, and cannot go with --capture"
@@ -565,6 +593,11 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--requested-by", help="the GitHub account that asked for the import")
     one.add_argument("--raw", type=Path, help="cut a raw copy saved earlier instead of fetching")
     one.add_argument("--fetched-at", help="with --raw: when it was fetched, YYYY-MM-DDTHH:MM:SSZ")
+    one.add_argument(
+        "--stored",
+        action="store_true",
+        help="cut the raw copy the norm's current entry names, from the store, without fetching",
+    )
     one.add_argument("--mirror", type=Path, default=ROOT, help="the checkout to write to")
     every = commands.add_parser("norms", help="list every norm of a jurisdiction's collection")
     every.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
