@@ -203,7 +203,7 @@ class Prepare(Run):
         summary = self.summary.read_text(encoding="utf-8")
         self.assertIn("A dry run: 3 files changed", summary)
         self.assertIn("CLOUDFLARE_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY", summary)
-        self.assertIn("IMPORT_APP_CLIENT_ID, IMPORT_APP_PRIVATE_KEY", summary)
+        self.assertIn("APP_CLIENT_ID, APP_PRIVATE_KEY", summary)
         details = json.loads((self.result / job.REQUEST).read_text(encoding="utf-8"))
         self.assertEqual(details["branch"], BRANCH)
         self.assertEqual(details["title"], f"feat(ES): import {NORM}, as updated on 2025-12-20")

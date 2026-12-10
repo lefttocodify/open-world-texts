@@ -2,9 +2,9 @@
 # new snapshot files, the norm entry and the manifest, which CI then checks
 # like any other pull request. A maintainer starts it by hand, or by adding the
 # label "source accepted" to a source request. Both jobs run in the protected
-# environment evidence, which holds the evidence store's key and the import
-# app's key. Until both exist, a run is a dry run: it keeps what it would add
-# as an artifact of the run and opens nothing. The logic is in
+# environment evidence, which holds the evidence store's key and the key of the
+# mirror's GitHub App. Until both exist, a run is a dry run: it keeps what it
+# would add as an artifact of the run and opens nothing. The logic is in
 # tools/importer/job.py, and tools/importer/README.md says more.
 name: Import
 
@@ -78,9 +78,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          # Only whether the app is set up: its key stays out of this job.
-          IMPORT_APP_CONFIGURED: >-
-            ${{ vars.IMPORT_APP_CLIENT_ID != '' && secrets.IMPORT_APP_PRIVATE_KEY != '' }}
+          # Only whether the App is set up: its key stays out of this job.
+          APP_CONFIGURED: ${{ secrets.APP_CLIENT_ID != '' && secrets.APP_PRIVATE_KEY != '' }}
         run: >-
           uv run --python 3.12 --no-project python tools/importer/job.py prepare
           --laws ../laws --result "$RUNNER_TEMP/result"
@@ -116,12 +115,12 @@ jobs:
         with:
           name: import-result
           path: ${{ runner.temp }}/result
-      - name: Make a token of the import app for this repository only
+      - name: Make a token of the mirror's GitHub App, for this repository only
         id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ vars.IMPORT_APP_CLIENT_ID }}
-          private-key: ${{ secrets.IMPORT_APP_PRIVATE_KEY }}
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ${{ github.event.repository.name }}
           permission-contents: write

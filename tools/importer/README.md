@@ -44,15 +44,15 @@ The command prints a summary and exits with 0, or prints a line that starts `ref
 
 - **Starting it.** A maintainer starts it by hand, from the repository's Actions tab, with the jurisdiction, the official link or the norm's identifier, the account that asked for the text, if any, and whether to ask for a capture. Or a maintainer accepts a source request by adding the label `source accepted` to it: the run then takes the jurisdiction and the official link from the issue form, records the issue's author in `requested_by`, asks for a capture, and links the pull request to the issue. Only the workflow on `main` runs.
 - **Two jobs.** `import` checks out this repository and the registry of the main repository, which is public, imports the norm into the checkout, and keeps what changed as an artifact of the run. `pull request` takes that artifact, checks again that it holds only new snapshot files and manifest files of UTF-8 text, commits them on a new branch from the commit the run started from, and opens the pull request with the label `kind: text`. The branch is `import/<folder>/<norm>-<raw>`, where `<raw>` is the first 12 characters of the raw copy's SHA-256. The job that reads fetched pages never holds the key that writes to the repository, and neither job holds a key to any other repository.
-- **The environment `evidence`.** Both jobs run in it, so its protection rules apply to every run. It holds the settings below. The import app opens the pull request, rather than the workflow's own token, because GitHub starts no workflow for a pull request opened with that token, and CI must run on it.
+- **The environment `evidence`.** Both jobs run in it, so its protection rules apply to every run. It holds the settings below. The mirror's GitHub App opens the pull request, rather than the workflow's own token, because GitHub starts no workflow for a pull request opened with that token, and CI must run on it. The App is installed on this repository only, so its key can act on nothing else. The main repository has an App of its own, whose settings take the same names with other values.
 
 | Name | Kind | What it is |
 | --- | --- | --- |
 | `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | secrets | The evidence store's account and token, as [the store's README](../store/README.md) says. |
-| `IMPORT_APP_CLIENT_ID` | variable | The client id of the import app: a GitHub App installed on this repository only, which may write contents and pull requests. |
-| `IMPORT_APP_PRIVATE_KEY` | secret | A private key of the import app. |
+| `APP_CLIENT_ID` | secret | The client id of the mirror's GitHub App: a GitHub App installed on this repository only, which may write contents and pull requests. |
+| `APP_PRIVATE_KEY` | secret | A private key of the App. |
 
-- **Until they exist.** Without the store's secrets or the app, a run is a dry run. It fetches and cuts the page, keeps the raw copy in a folder that ends with the run, asks for no capture, keeps what it would add as an artifact of the run, says in its summary what is missing, and opens nothing.
+- **Until they exist.** Without the store's secrets or the App, a run is a dry run. It fetches and cuts the page, keeps the raw copy in a folder that ends with the run, asks for no capture, keeps what it would add as an artifact of the run, says in its summary what is missing, and opens nothing.
 - **Once more.** A run for a norm and a raw copy whose branch exists already opens nothing; to import that raw copy again after its pull request was closed, delete the branch first. A run that finds everything in the mirror already opens nothing either. A refused import fails the run, and its summary says why.
 
 ## What an import does
