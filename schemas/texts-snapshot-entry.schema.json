@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lefttocodify.com/schemas/texts-snapshot-entry/1.schema.json",
-  "title": "texts-snapshot-entry/1",
+  "$id": "https://lefttocodify.com/schemas/texts-snapshot-entry/2.schema.json",
+  "title": "texts-snapshot-entry/2",
   "description": "One line of a snapshot file of the manifest, manifest/<folder>/snapshots/<xx>.jsonl: one snapshot file, with everything its front matter says, its jurisdiction, its path, the hash of the whole file and the class of its licence.",
   "type": "object",
   "additionalProperties": false,
@@ -81,10 +81,11 @@
       "$ref": "#/$defs/text"
     },
     "status": {
-      "description": "Whether the provision is in force, as the publisher states it on the day it was retrieved.",
+      "description": "Whether the provision is in force, as the publisher states it on the day it was retrieved: in-force, repealed, annulled (struck down by a court) or not-yet-in-force.",
       "enum": [
         "in-force",
         "repealed",
+        "annulled",
         "not-yet-in-force"
       ]
     },
