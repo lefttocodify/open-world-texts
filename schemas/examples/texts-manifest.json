@@ -1,0 +1,35 @@
+{
+  "schema": "texts-manifest/1",
+  "licences": [
+    {
+      "licence": "cc-by-4.0",
+      "name": "Creative Commons Attribution 4.0 International",
+      "url": "https://creativecommons.org/licenses/by/4.0/",
+      "licence_class": "open"
+    },
+    {
+      "licence": "es-boe-2024",
+      "name": "Condiciones de reutilización de la Agencia Estatal Boletín Oficial del Estado (licencia tipo de 27 de junio de 2024)",
+      "url": "https://www.boe.es/informacion/aviso_legal/index.php#reutilizacion",
+      "licence_class": "open"
+    }
+  ],
+  "jurisdictions": [
+    {
+      "jurisdiction": "ZZ",
+      "folder": "ZZ",
+      "path": "manifest/ZZ.json",
+      "file_sha256": "ef11100c241602403aaa3b8b7881a4d2af388b6170084e7d0529de613ad6beba",
+      "snapshots": 5,
+      "norms": 4
+    },
+    {
+      "jurisdiction": "ZZ/harbour",
+      "folder": "ZZ--harbour",
+      "path": "manifest/ZZ--harbour.json",
+      "file_sha256": "2a402fc94fa396fde7ac6d4c43cdf82e4ba20dda551b0cae276747b1eb03e789",
+      "snapshots": 1,
+      "norms": 0
+    }
+  ]
+}

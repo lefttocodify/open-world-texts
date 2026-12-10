@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lefttocodify.com/schemas/texts-norm-entry/1.schema.json",
+  "title": "texts-norm-entry/1",
+  "description": "One line of a norm file of the manifest, manifest/<folder>/norms/<xx>.jsonl: what the publisher said about one whole norm when one raw copy of it was fetched. The raw copy itself is in the evidence store, under raw_sha256. A norm gains a new entry when its raw copy changes; the entry with the latest fetched_at is the current one.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "jurisdiction",
+    "norm",
+    "title",
+    "rank",
+    "dated",
+    "published",
+    "in_force_from",
+    "ended",
+    "updated",
+    "status",
+    "publisher",
+    "url",
+    "raw_sha256",
+    "fetched_at",
+    "licence",
+    "licence_class"
+  ],
+  "properties": {
+    "jurisdiction": {
+      "description": "The jurisdiction whose collection the norm was imported into, such as ES.",
+      "type": "string",
+      "$ref": "#/$defs/jurisdiction"
+    },
+    "norm": {
+      "description": "The norm, under the identifier its publisher gives it, such as BOE-A-2015-11430. Snapshots give the same value as act.",
+      "type": "string",
+      "$ref": "#/$defs/text"
+    },
+    "title": {
+      "description": "The norm's title, as the publisher gives it.",
+      "type": "string",
+      "$ref": "#/$defs/text"
+    },
+    "rank": {
+      "description": "The kind of norm.",
+      "$ref": "#/$defs/rank"
+    },
+    "dated": {
+      "description": "The date the norm bears, such as the day it was signed, as the publisher gives it. Null when it gives none.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/date"
+    },
+    "published": {
+      "description": "The day the norm was published in the official gazette. Null when the publisher gives no such day.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/date"
+    },
+    "in_force_from": {
+      "description": "The day the norm came into force, as the publisher states it. Null when it states none.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/date"
+    },
+    "ended": {
+      "description": "The day the norm stopped being in force, by repeal, annulment or otherwise, as the publisher states it. Null when it states none.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/date"
+    },
+    "updated": {
+      "description": "The day of the publisher's last update of this text, where it gives one. Some publishers' terms ask that reuse show it.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "$ref": "#/$defs/date"
+    },
+    "status": {
+      "description": "The norm's status as the publisher states it, on one scale: in-force, repealed, annulled (struck down by a court), spent (its effect is exhausted), or not-yet-in-force.",
+      "enum": [
+        "in-force",
+        "repealed",
+        "annulled",
+        "spent",
+        "not-yet-in-force"
+      ]
+    },
+    "publisher": {
+      "description": "The publisher, by name.",
+      "type": "string",
+      "$ref": "#/$defs/text"
+    },
+    "url": {
+      "description": "The norm's official page.",
+      "type": "string",
+      "$ref": "#/$defs/url"
+    },
+    "raw_sha256": {
+      "description": "The SHA-256 of the raw copy as fetched, which is also its key in the evidence store.",
+      "type": "string",
+      "$ref": "#/$defs/sha256"
+    },
+    "fetched_at": {
+      "description": "When the raw copy was fetched, in UTC.",
+      "type": "string",
+      "$ref": "#/$defs/time"
+    },
+    "licence": {
+      "description": "The publisher's licence for the text, as an id from tools/licences.toml.",
+      "type": "string",
+      "$ref": "#/$defs/licence"
+    },
+    "licence_class": {
+      "description": "The licence's class, from tools/licences.toml: open or restricted.",
+      "enum": [
+        "open",
+        "restricted"
+      ]
+    }
+  },
+  "$defs": {
+    "jurisdiction": {
+      "description": "A jurisdiction id: an ISO 3166-1 code such as ES or ZZ; an ISO 3166-2 code such as ES-CT; either of those, a slash and a lowercase slug, such as ZZ/harbour; or INT- and a slug.",
+      "pattern": "^(?:[A-Z]{2}(?:-[A-Z0-9]{1,3})?(?:/[a-z0-9]+(?:-[a-z0-9]+)*)?|INT-[a-z0-9]+(?:-[a-z0-9]+)*)$"
+    },
+    "date": {
+      "description": "A date, YYYY-MM-DD.",
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+    },
+    "time": {
+      "description": "A time in UTC, RFC 3339 with Z, to the second.",
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "sha256": {
+      "description": "A SHA-256, as 64 lowercase hexadecimal characters.",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "url": {
+      "description": "An http or https link, in printable ASCII.",
+      "pattern": "^https?://[!-~]+$"
+    },
+    "text": {
+      "description": "One line of text: no control characters or line separators, and no space at either end.",
+      "pattern": "^[^ \\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029](?:[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*[^ \\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029])?$"
+    },
+    "licence": {
+      "description": "A licence id: lowercase ASCII letters and digits, with single dots or hyphens between them.",
+      "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$"
+    },
+    "rank": {
+      "description": "The kind of norm, on one scale for every jurisdiction.",
+      "enum": [
+        "constitution",
+        "treaty",
+        "statute",
+        "regulation",
+        "decree",
+        "notice",
+        "agreement",
+        "other"
+      ]
+    }
+  }
+}
