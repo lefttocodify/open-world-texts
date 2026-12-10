@@ -3,6 +3,7 @@
 The one way text comes into the mirror from a publisher. Given a jurisdiction and an official link, or a norm's identifier, the import checks the link against the jurisdiction's approved publishers, fetches the page, keeps its bytes in the evidence store, cuts the text into provisions and versions, and writes the snapshot files and the norm entry, which the mirror's own checks then judge.
 
 - [`importer.py`](importer.py) is the command and the import itself.
+- [`collection.py`](collection.py) chooses the norms of a collection that a run records without cutting them.
 - [`job.py`](job.py) runs it in the import workflow and opens the pull request.
 - [`registry.py`](registry.py) reads a jurisdiction's approved publishers from the main repository.
 - [`fetch.py`](fetch.py) fetches a page within the approved domains and the limits.
@@ -38,7 +39,7 @@ uv run --python 3.12 --no-project python tools/importer/importer.py capture ES <
 | `--capture` | Ask a public web archive for a capture of the fetched page. |
 | `--requested-by <account>` | The GitHub account that asked for the import, recorded in each new file's `requested_by`. Without it, `requested_by` is empty: the project's own import. |
 | `--raw <file>` and `--fetched-at <time>` | Cut a raw copy saved earlier instead of fetching the page: for dry runs. `--fetched-at` is when the copy was fetched, `YYYY-MM-DDTHH:MM:SSZ`, and it cannot go with `--capture`. |
-| `--stored` | Cut the raw copy that the norm's current entry names, read back from the evidence store, instead of fetching the page. The page is taken to be fetched from the entry's `url` at its `fetched_at`, so the import writes the same files that a fetch of the same bytes at that time writes, and no new norm entry. This is how a norm recorded without its texts is cut later. It refuses a norm with no norm entry, and cannot go with `--raw`, `--fetched-at` or `--capture`. |
+| `--stored` | Cut the raw copy that the norm's current entry names, read back from the evidence store, instead of fetching the page. The page is taken to be fetched from the entry's `url` at its `fetched_at`, so the import writes the same files that a fetch of the same bytes at that time writes, and no new norm entry. This is how a norm that [the collection](#the-collection) recorded is cut later. It refuses a norm with no norm entry, and cannot go with `--raw`, `--fetched-at` or `--capture`. |
 | `--mirror <folder>` | The checkout of this repository to write to; this one by default. |
 
 The command prints a summary and exits with 0, or prints a line that starts `refused:` and exits with 1. A refused import leaves the mirror as it was. The raw copy may stay in the evidence store, which only ever adds copies.
@@ -120,7 +121,34 @@ When a capture failed, `importer.py capture <jurisdiction> <raw_sha256>` asks ag
 
 ## The list of a collection
 
-`norms <jurisdiction>` asks the adapter's list of every norm of the collection for one page of identifiers after another, 10,000 at a time, until a page is empty. It refuses a list that repeats an identifier. It prints one norm a line: its identifier and, where the list gives it, a tab and the time the publisher last changed the norm, `YYYY-MM-DDTHH:MM:SSZ`. Then it prints their count to standard error. The full import of a collection starts from this list.
+`norms <jurisdiction>` asks the adapter's list of every norm of the collection for one page of identifiers after another, 10,000 at a time, until a page is empty. It refuses a list that repeats an identifier. It prints one norm a line: its identifier and, where the list gives it, a tab and the time the publisher last changed the norm, `YYYY-MM-DDTHH:MM:SSZ`. Then it prints their count to standard error. [The collection](#the-collection) starts from this list.
+
+## The collection
+
+`collection <jurisdiction>` records a batch of the norms of a jurisdiction's collection without cutting them. For each norm it fetches the page, keeps the raw copy in the evidence store and adds the norm entry, as an import does, and it writes no snapshot file. The corpus audit reads the raw copy of every norm through the norm entries, while the mirror holds texts only for the norms someone asks for: those are cut later, from the raw copy the collection kept, by an import with `--stored`. [`collection.py`](collection.py) chooses the batch.
+
+```sh
+uv run --python 3.12 --no-project python tools/importer/importer.py collection ES \
+  --laws ../open-world-laws --store local:../evidence --limit 1000
+```
+
+| Option | What it does |
+| --- | --- |
+| `--laws <folder>`, `--store <spec>` | As for an import. Required. |
+| `--limit <n>` | The most norms to fetch: 1,000 unless told otherwise. A batch holds whole norm files, so it can hold fewer, and it holds at least one file. |
+| `--minutes <n>` | Take no further norm after this many minutes, and write what was recorded. |
+| `--remote <name>` | The remote whose open branches the batch leaves alone: `origin` unless told otherwise. |
+| `--mirror <folder>` | The checkout to write to; this one by default. |
+
+- **Which norms.** It reads the adapter's list, as `norms` does. A norm is due when the mirror has no norm entry for it, or when its current entry may not be the page the publisher serves now. A norm is not due only when the list gives it the same day of last update as its current entry's `updated`, at a time before that entry's `fetched_at`; a norm the list gives no time for is always due. A norm fetched gains an entry only when its raw copy is not the one its current entry names, as with an import. So a run after the publisher updates some norms fetches those, and records those whose page changed.
+- **Which batch.** Norm entries are in 256 norm files, by the first two hexadecimal characters of the SHA-256 of the norm, as [contract 1](../../schemas/README.md#the-manifest) says. A batch takes whole norm files, in that order, while the norms due in them stay within `--limit`. It skips the files that an open branch may change: the files from `<first>` to `<last>` of a branch `collection/<folder>/<first>-<last>-<time>`, and the file of the norm of a branch `import/<folder>/<norm>-<raw>`. So no two batches, and no batch and import, write to the same norm file. They all change `manifest.json` and the jurisdiction's part, which the manifest generator writes from the entries: when one of them is merged, each other open one is rebased, with these two files written again by `python tools/mirror manifest`.
+- **Where it left off.** A run keeps no state of its own: the norm entries on `main` and the open branches say what is done. A run that stops before it writes leaves the mirror as it was, and the next run takes the same batch again. The raw copies it kept stay in the store, which only ever adds copies.
+- **A norm it cannot record.** A page that cannot be fetched, that the adapter does not take, or that is the page of another norm is listed with the reason, and the run goes on with the next norm, which a later run fetches again. After five refusals in a row, it takes no further norm and writes what it has: such a series usually means that the publisher's site is down, or that its pages changed.
+- **The checks.** The new entries are written together, then the mirror's tool writes the manifest and checks the mirror, as after an import. If the checks find a problem, everything the run wrote is undone, and the run is refused.
+
+The adapter reads the norm's facts alone, which give the same norm entry that an import of the same page writes, and none of its text. The summary lists the norms refused, the adapter's remarks, and how many norms are due in later batches or wait for open branches. It also names each norm recorded with a new raw copy whose texts the mirror holds from an earlier one: the batch does not cut the new versions, and an import with `--stored` does.
+
+A recorded norm is cut later by `import --stored`, which cuts the raw copy of its current entry. It writes the same snapshot files, byte for byte, that a fresh import of that raw copy fetched at the same time writes, and no new norm entry.
 
 ## A publisher format
 
@@ -201,4 +229,5 @@ A version that comes into force after the day of the fetch is `not-yet-in-force`
 - The provision ids are tested against contract 1's vectors, [`schemas/vectors/es-provision-ids.json`](../../schemas/vectors/es-provision-ids.json), which the corpus audit checks too.
 - [`tests/fixtures/boe/`](tests/fixtures/boe/README.md) holds five raw copies from the gazette, compressed: the Constitution, the workers' statute (a long code with many versions), a short law, a repealed law and a regional law, with the credit the agency asks for.
 - The tests show the import refusing a link off the approved list, a redirect off the list, an oversized response and a second import of a version with another text, and undoing what it wrote when the mirror's checks refuse it.
+- The collection's tests show a run recording each norm without a snapshot file, with the norm entry an import writes; a second run fetching only what the list says changed, and recording only the pages that did; a recorded norm cut later from the store into the same files, byte for byte, as a fresh import; and a run going on past a norm it cannot record, stopping after five refusals in a row or when its time is up, and undoing what the checks refuse.
 - The workflow's two steps are tested with a git checkout and a fake GitHub API: a dry run without the settings, a pull request with them, and a result holding anything but new snapshot files and manifest files refused before any call.
