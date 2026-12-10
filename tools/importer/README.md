@@ -23,6 +23,10 @@ uv run --python 3.12 --no-project python tools/importer/importer.py import ES \
 # List every norm of a jurisdiction's collection.
 uv run --python 3.12 --no-project python tools/importer/importer.py norms ES --laws ../open-world-laws
 
+# Cut the raw copy that a norm's current entry names, from the evidence store, without fetching.
+uv run --python 3.12 --no-project python tools/importer/importer.py import ES BOE-A-2015-11430 \
+  --laws ../open-world-laws --store r2 --stored
+
 # Ask again for a capture of the page a raw copy came from, and record it.
 uv run --python 3.12 --no-project python tools/importer/importer.py capture ES <raw_sha256>
 ```
@@ -34,6 +38,7 @@ uv run --python 3.12 --no-project python tools/importer/importer.py capture ES <
 | `--capture` | Ask a public web archive for a capture of the fetched page. |
 | `--requested-by <account>` | The GitHub account that asked for the import, recorded in each new file's `requested_by`. Without it, `requested_by` is empty: the project's own import. |
 | `--raw <file>` and `--fetched-at <time>` | Cut a raw copy saved earlier instead of fetching the page: for dry runs. `--fetched-at` is when the copy was fetched, `YYYY-MM-DDTHH:MM:SSZ`, and it cannot go with `--capture`. |
+| `--stored` | Cut the raw copy that the norm's current entry names, read back from the evidence store, instead of fetching the page. The page is taken to be fetched from the entry's `url` at its `fetched_at`, so the import writes the same files that a fetch of the same bytes at that time writes, and no new norm entry. This is how a norm recorded without its texts is cut later. It refuses a norm with no norm entry, and cannot go with `--raw`, `--fetched-at` or `--capture`. |
 | `--mirror <folder>` | The checkout of this repository to write to; this one by default. |
 
 The command prints a summary and exits with 0, or prints a line that starts `refused:` and exits with 1. A refused import leaves the mirror as it was. The raw copy may stay in the evidence store, which only ever adds copies.
