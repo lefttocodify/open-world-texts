@@ -116,3 +116,11 @@ Apache License, Version 2.0, with this notice:
 The same file repeats the request fields and signatures of the four
 worked examples in the Amazon S3 API Reference, on its page about
 signature calculations for the Authorization header, to test against.
+
+tools/importer/tests/fixtures/boe holds five raw copies of consolidated
+texts from the open data interface of the Agencia Estatal Boletín
+Oficial del Estado, as test fixtures, under the agency's conditions of
+reuse given above for ES. Fuente de los datos: Agencia Estatal Boletín
+Oficial del Estado, https://www.boe.es. Each is a consolidated text for
+information only, and the README.md beside them gives each copy's date
+of last update.

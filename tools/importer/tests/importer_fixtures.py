@@ -1,7 +1,8 @@
-"""What the importer's tests share: a registry and a fake site."""
+"""What the importer's tests share: the gazette's raw copies, a registry and a fake site."""
 
 from __future__ import annotations
 
+import gzip
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -14,6 +15,16 @@ import fetch
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+FIXTURES = HERE / "fixtures" / "boe"
+RETRIEVED = "2026-12-10"
+NORMS = (
+    "BOE-A-1978-31229",
+    "BOE-A-2015-11430",
+    "BOE-A-2018-16672",
+    "BOE-A-2007-5585",
+    "DOGC-f-2019-90507",
+)
+API = "https://www.boe.es/datosabiertos/api/legislacion-consolidada"
 
 ES_ENTRY = """\
 schema = "jurisdiction/1"
@@ -38,6 +49,11 @@ tier = "official"
 domains = ["laws.zz.example"]
 licence = "cc-by-4.0"
 """
+
+
+def raw(norm: str) -> bytes:
+    """Return the raw copy of a fixture norm, as the gazette served it."""
+    return gzip.decompress((FIXTURES / f"{norm}.xml.gz").read_bytes())
 
 
 def laws(folder: Path) -> Path:
