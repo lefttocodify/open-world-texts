@@ -1,5 +1,5 @@
 {
-  "schema": "texts-manifest-jurisdiction/1",
+  "schema": "texts-manifest-jurisdiction/2",
   "jurisdiction": "ZZ",
   "folder": "ZZ",
   "snapshot_files": [
@@ -57,6 +57,11 @@
       "path": "manifest/ZZ/snapshots/9e.jsonl",
       "file_sha256": "b0e3efd9cce83fc2fef0fef926f965d0899e1e613be42760cbcf61889d33ca82",
       "entries": 4
+    },
+    {
+      "path": "manifest/ZZ/snapshots/b6.jsonl",
+      "file_sha256": "e754128b3faf08a1a4d4f1915ee080092c9b1d1f08e77321a9c3deda55357f53",
+      "entries": 1
     },
     {
       "path": "manifest/ZZ/snapshots/c1.jsonl",
