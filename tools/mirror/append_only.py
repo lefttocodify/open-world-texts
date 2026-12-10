@@ -1,9 +1,11 @@
 """Check that the text mirror only grows.
 
 Between two commits, snapshot files, norm entries and capture entries may be
-added, but never changed, renamed or removed. A range of commits is checked
-one commit at a time against its parent, because each commit lands on main as
-it is.
+added, but never changed, renamed or removed. There is one exception, a
+takedown: a commit may cut the text out of a snapshot file, keeping its front
+matter byte for byte, if the same commit adds the file to the takedown list.
+The list itself only grows. A range of commits is checked one commit at a
+time against its parent, because each commit lands on main as it is.
 """
 
 from __future__ import annotations
@@ -14,9 +16,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+import front_matter
 import gitrepo
 import layout
 import snapshots
+import takedowns
 
 WHAT = {
     "M": "changed",
@@ -54,16 +58,72 @@ KINDS = (
 )
 
 
-def _snapshot_problems(changes: Iterable[gitrepo.Change]) -> list[str]:
-    """Report every snapshot file that a change touches other than by adding it."""
+def _takedown_list(root: Path, commit: str) -> tuple[list[takedowns.Takedown], list[str]]:
+    """Read the takedown list at a commit."""
+    data = gitrepo.read_files(root, commit, [takedowns.TAKEDOWNS_FILE])
+    try:
+        return takedowns.parse(data.get(takedowns.TAKEDOWNS_FILE)), []
+    except ValueError as error:
+        return [], [f"{takedowns.TAKEDOWNS_FILE}: cannot read it at {commit[:12]}: {error}"]
+
+
+def _new_takedowns(root: Path, old: str, new: str) -> tuple[set[str], list[str]]:
+    """Return the files that new adds to the takedown list, which may only grow."""
+    before, problems = _takedown_list(root, old)
+    after, found = _takedown_list(root, new)
+    problems += found
+    if after[: len(before)] != before:
+        problems.append(
+            f"{takedowns.TAKEDOWNS_FILE}: an earlier takedown was changed or removed; "
+            "takedowns are only added, at the end"
+        )
+        return set(), problems
+    return {takedown.path for takedown in after[len(before) :]}, problems
+
+
+def _takes_text_down(old: bytes | None, new: bytes | None) -> bool:
+    """Say whether new is old with its text cut out and its front matter kept byte for byte."""
+    if old is None or new is None:
+        return False
+    try:
+        text = front_matter.split(old).text
+    except front_matter.FrontMatterError:
+        return False
+    return bool(text) and new == old[: len(old) - len(text)]
+
+
+def _snapshot_problems(
+    root: Path, old: str, new: str, changes: Iterable[gitrepo.Change]
+) -> list[str]:
+    """Report every snapshot file that a change touches other than by adding it.
+
+    The one change allowed is a takedown that the same commit records.
+    """
+    changes = list(changes)
+    recorded: set[str] = set()
     problems: list[str] = []
+    if any(takedowns.TAKEDOWNS_FILE in (change.path, change.new_path) for change in changes):
+        recorded, problems = _new_takedowns(root, old, new)
+    candidates = sorted(c.path for c in changes if c.status == "M" and c.path in recorded)
+    before = gitrepo.read_files(root, old, candidates)
+    after = gitrepo.read_files(root, new, candidates)
+    taken_down: set[str] = set()
     for change in changes:
         if change.status in "AC" or not snapshots.snapshot_paths([change.path]):
             continue
         if change.status == "R":
             problems.append(f"{change.path}: renamed to {change.new_path}")
+        elif change.path in recorded and _takes_text_down(
+            before.get(change.path), after.get(change.path)
+        ):
+            taken_down.add(change.path)
         else:
             problems.append(f"{change.path}: {WHAT.get(change.status, 'changed')}")
+    problems += [
+        f"{path}: added to {takedowns.TAKEDOWNS_FILE}, but this commit does not take its "
+        "text down, keeping its front matter"
+        for path in sorted(recorded - taken_down)
+    ]
     return problems
 
 
@@ -125,7 +185,7 @@ def check_pair(root: Path, old: str, new: str) -> list[str]:
         new: the commit after.
     """
     changes = gitrepo.changes(root, old, new)
-    problems = _snapshot_problems(changes)
+    problems = _snapshot_problems(root, old, new, changes)
     for kind in KINDS:
         problems += _entry_problems(root, old, new, changes, kind)
     return problems

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lefttocodify.com/schemas/texts-takedowns/1.schema.json",
+  "title": "texts-takedowns/1",
+  "description": "takedowns.json, at the top of the repository: every snapshot file whose text the mirror stopped holding, with the day and the reason, oldest first. A maintainer adds a takedown in the commit that cuts the text out of the file; nothing on the list is ever changed or removed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "takedowns"
+  ],
+  "properties": {
+    "schema": {
+      "description": "The contract and its version: always texts-takedowns/1.",
+      "const": "texts-takedowns/1"
+    },
+    "takedowns": {
+      "description": "Every takedown, oldest first. Empty when there has been none.",
+      "type": "array",
+      "items": {
+        "description": "One takedown.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "date",
+          "reason"
+        ],
+        "properties": {
+          "path": {
+            "description": "The snapshot file whose text was taken down. It stays in the mirror with its front matter, and holds no text.",
+            "type": "string",
+            "$ref": "#/$defs/snapshot_path"
+          },
+          "date": {
+            "description": "The day the text was taken down.",
+            "type": "string",
+            "$ref": "#/$defs/date"
+          },
+          "reason": {
+            "description": "Why the text was taken down, in words that can be public.",
+            "type": "string",
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "snapshot_path": {
+      "description": "The path of a snapshot file: the jurisdiction's folder, the provision id, an at sign, the version, the language and .md.",
+      "pattern": "^(?:[A-Z]{2}(?:-[A-Z0-9]{1,3})?(?:--[a-z0-9]+(?:-[a-z0-9]+)*)?|INT-[a-z0-9]+(?:-[a-z0-9]+)*)/[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*(?:/[a-z0-9]+(?:[.-][a-z0-9]+)*)*@[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])\\.[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?\\.md$"
+    },
+    "date": {
+      "description": "A date, YYYY-MM-DD.",
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+    },
+    "text": {
+      "description": "One line of text: no control characters or line separators, and no space at either end.",
+      "pattern": "^[^ \\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029](?:[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*[^ \\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029])?$"
+    }
+  }
+}

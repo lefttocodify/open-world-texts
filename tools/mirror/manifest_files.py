@@ -53,7 +53,9 @@ def snapshot_entry(snapshot: Snapshot, accepted: dict[str, licences.Licence]) ->
 
     It holds every front matter field. Three are renamed, because "norm" means
     the norm in every contract: act becomes norm, norm becomes normalisation,
-    and sha256 becomes text_sha256.
+    and sha256 becomes text_sha256. Five facts about the file follow: its path,
+    its jurisdiction, its licence's class, its hash, and the day its text was
+    taken down, if it was.
     """
     renamed = {"act": "norm", "norm": "normalisation", "sha256": "text_sha256"}
     entry: Entry = {"path": snapshot.path, "jurisdiction": snapshot.key.jurisdiction}
@@ -61,6 +63,7 @@ def snapshot_entry(snapshot: Snapshot, accepted: dict[str, licences.Licence]) ->
         entry[renamed.get(name, name)] = value
     entry["licence_class"] = accepted[str(snapshot.fields["licence"])].licence_class
     entry["file_sha256"] = snapshot.file_sha256
+    entry["taken_down"] = snapshot.taken_down
     return entry
 
 

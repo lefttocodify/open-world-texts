@@ -147,6 +147,30 @@ class SnapshotCheck(unittest.TestCase):
         self.assert_problem(b"# Notes\n", "not a snapshot file name", "ZZ/README.md")
         self.assert_problem(b"# Notes\n", "does not start with a line '---'")
 
+    def test_a_file_taken_down_keeps_its_front_matter_and_no_text(self) -> None:
+        data = fixtures.snapshot()
+        front = data[: len(data) - len(fixtures.TEXT)]
+        fixtures.write(self.root, fixtures.PATH, front)
+        found, problems = snapshots.check_all(
+            self.root, [fixtures.PATH], {fixtures.PATH: "2026-12-10"}
+        )
+        self.assertEqual(problems, [])
+        self.assertEqual(found[0].taken_down, "2026-12-10")
+        self.assertEqual(found[0].text_sha256, hashlib.sha256(fixtures.TEXT).hexdigest())
+        self.assertEqual(found[0].file_sha256, hashlib.sha256(front).hexdigest())
+
+    def test_a_file_taken_down_holds_no_text(self) -> None:
+        fixtures.write(self.root, fixtures.PATH, fixtures.snapshot())
+        problems = snapshots.check_all(self.root, [fixtures.PATH], {fixtures.PATH: "2026-12-10"})[1]
+        self.assertEqual(
+            problems,
+            [f"{fixtures.PATH}: the takedown list names this file, but it still holds text"],
+        )
+
+    def test_only_the_takedown_list_may_leave_a_file_without_text(self) -> None:
+        data = fixtures.snapshot()
+        self.assert_problem(data[: len(data) - len(fixtures.TEXT)], "but the text hashes to")
+
     def test_files_outside_jurisdiction_folders_are_not_snapshots(self) -> None:
         paths = ["README.md", "docs/a@2026-01-01.en.md", "manifest/ZZ.json", "tools/x.py"]
         self.assertEqual(snapshots.snapshot_paths([*paths, fixtures.PATH]), [fixtures.PATH])
