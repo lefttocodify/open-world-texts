@@ -65,6 +65,32 @@ class EntryPoint(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertTrue(lines[0].startswith(f"{fixtures.PATH}: sha256 is "), lines)
 
+    def test_check_since_a_base_commit(self) -> None:
+        self.run_main("manifest")
+        base = fixtures.commit(self.root, "feat: add a snapshot")
+        fixtures.write(self.root, fixtures.PATH, fixtures.snapshot(b"Changed.\n"))
+        self.run_main("manifest")
+        fixtures.commit(self.root, "fix: change the snapshot")
+        self.assertEqual(self.run_main("check")[0], 0)
+        status, lines = self.run_main("check", "--base", base)
+        self.assertEqual(status, 1)
+        self.assertRegex(lines[-2], f"fix: change the snapshot: {fixtures.PATH}: changed$")
+        self.assertEqual(self.run_main("check", "--base", base, "--head", base)[0], 0)
+
+    def test_the_null_commit_as_base_means_no_comparison(self) -> None:
+        self.run_main("manifest")
+        fixtures.commit(self.root, "feat: add a snapshot")
+        status, lines = self.run_main("check", "--base", "0" * 40)
+        self.assertEqual(status, 0, lines)
+        self.assertIn("no earlier commit to compare with", lines[1])
+
+    def test_an_unknown_commit_is_reported(self) -> None:
+        self.run_main("manifest")
+        fixtures.commit(self.root, "feat: add a snapshot")
+        status, lines = self.run_main("check", "--base", "no-such-commit")
+        self.assertEqual(status, 1)
+        self.assertTrue(any(line.startswith("git rev-list") for line in lines), lines)
+
 
 if __name__ == "__main__":
     unittest.main()
