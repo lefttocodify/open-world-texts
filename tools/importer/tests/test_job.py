@@ -26,8 +26,9 @@ import gitrepo
 import importer
 import importer_fixtures
 import job
+import layout
 import store
-from importer_fixtures import API, LIMITS, Response, Site
+from importer_fixtures import API, LIMITS, NORMS, Response, Site
 
 NORM = "BOE-A-2018-16672"
 URL = f"{API}/id/{NORM}"
@@ -59,6 +60,10 @@ ISSUE = {
 
 def dispatch(target: str = NORM, **inputs: object) -> dict[str, object]:
     return {"inputs": {"jurisdiction": "ES", "target": target, "requested_by": "", **inputs}}
+
+
+def batch(limit: object = 1000) -> dict[str, object]:
+    return {"inputs": {"jurisdiction": "ES", "limit": limit}}
 
 
 def git_mirror(folder: Path) -> Path:
@@ -310,6 +315,95 @@ class Prepare(Run):
         self.assertEqual(job.changed_files(self.mirror), [])
 
 
+class Collect(Run):
+    def setUp(self) -> None:
+        super().setUp()
+        self.site = Site(importer_fixtures.pages(*NORMS))
+        self.branches: list[str] = []
+
+    def reach(self) -> job.Reach:
+        return job.Reach(
+            self.make_steps,
+            lambda jurisdiction: list(importer_fixtures.listing(*NORMS)),
+            lambda: self.branches,
+            lambda: "2026-12-10T09:00:00Z",
+        )
+
+    def collect(self, environ: Mapping[str, str], result: Path | None = None) -> int:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return job.collect(self.mirror, self.laws, result or self.result, environ, self.reach())
+
+    def norm_files(self, *norms: str) -> list[str]:
+        return sorted({importer.norm_file("ES", norm) for norm in norms})
+
+    def test_without_the_secrets_a_batch_is_a_dry_run(self) -> None:
+        self.assertEqual(self.collect(self.environ(batch())), 0)
+        evidence = self.folder / "temp" / "evidence"
+        self.assertEqual(self.made, [(f"local:{evidence}", False, False)])
+        self.assertEqual(self.result_files(), self.norm_files(*NORMS))
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "changed=true\npublish=false\n")
+        summary = self.summary.read_text(encoding="utf-8")
+        self.assertIn("## Collection", summary)
+        self.assertIn("A dry run: 5 files changed", summary)
+        details = json.loads((self.result / job.REQUEST).read_text(encoding="utf-8"))
+        self.assertEqual(details["branch"], "collection/ES/47-d8-20261210T090000Z")
+        self.assertEqual(
+            details["title"], "feat(ES): record 5 norms without their texts, norm files 47 to d8"
+        )
+        message = (self.result / job.MESSAGE).read_text(encoding="utf-8")
+        signed = f"{message}\nSigned-off-by: a[bot] <1+a[bot]@users.noreply.github.com>\n"
+        self.assertEqual(commit_msg.check_message(signed), [])
+        body = (self.result / job.BODY).read_text(encoding="utf-8")
+        self.assertIn("  new norm entries: 5, in 5 norm files", body)
+        self.assertIn("/lefttocodify/open-world-texts/actions/runs/77", body)
+        self.assertFalse((self.mirror / "ES").exists())
+
+    def test_with_the_secrets_a_batch_goes_to_r2_and_its_pull_request_is_opened(self) -> None:
+        self.assertEqual(self.collect({**self.environ(batch()), **SECRETS}), 0)
+        self.assertEqual(self.made, [("r2", False, False)])
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "changed=true\npublish=true\n")
+
+    def test_a_batch_with_nothing_due_opens_nothing(self) -> None:
+        self.collect(self.environ(batch()))
+        commit(self.mirror)
+        again = self.folder / "again"
+        self.output.unlink()
+        asked = len(self.site.requests)
+        self.assertEqual(self.collect({**self.environ(batch()), **SECRETS}, again), 0)
+        self.assertEqual(len(self.site.requests), asked)
+        self.assertEqual(self.output.read_text(encoding="utf-8"), "changed=false\npublish=false\n")
+        self.assertFalse((again / job.REQUEST).exists())
+        self.assertIn("No norm of the batch needs", self.summary.read_text(encoding="utf-8"))
+
+    def test_a_batch_leaves_the_files_of_open_branches_alone(self) -> None:
+        self.branches = [f"import/ES/{NORM}-a0273bfbd469", "collection/ES/40-50-20261209T090000Z"]
+        self.collect(self.environ(batch()))
+        left = [norm for norm in NORMS if layout.shard(norm) not in ("47", "64")]
+        self.assertEqual(self.result_files(), self.norm_files(*left))
+        details = json.loads((self.result / job.REQUEST).read_text(encoding="utf-8"))
+        self.assertEqual(details["branch"], "collection/ES/79-d8-20261210T090000Z")
+
+    def test_a_batch_is_started_by_hand_with_a_limit(self) -> None:
+        refused = (
+            ("issues", ISSUE),
+            ("workflow_dispatch", batch(0)),
+            ("workflow_dispatch", batch("ten")),
+            ("workflow_dispatch", batch("-5")),
+            ("workflow_dispatch", batch(10**7)),
+            ("workflow_dispatch", {"inputs": {"limit": 5}}),
+        )
+        for name, event in refused:
+            with self.subTest(name, event=event), self.assertRaises(job.JobError):
+                job.read_batch(name, event)
+        for given in ("250", 250, " 250 "):
+            with self.subTest(given):
+                self.assertEqual(
+                    job.read_batch("workflow_dispatch", batch(given)), job.Batch("ES", 250)
+                )
+        only = {"inputs": {"jurisdiction": "ES"}}
+        self.assertEqual(job.read_batch("workflow_dispatch", only), job.Batch("ES", 1000))
+
+
 class FakeApi:
     """The GitHub API: an answer for each method and path, and a log of every call."""
 
@@ -433,7 +527,12 @@ class Publish(Run):
     def test_a_branch_the_import_does_not_make_is_refused(self) -> None:
         path = self.result / job.REQUEST
         details = json.loads(path.read_text(encoding="utf-8"))
-        for branch in ("main", "import/ES/../main", "import/ES/x y"):
+        batch = "collection/ES/00-13-20261210T090000Z"
+        path.write_text(json.dumps({**details, "branch": batch}), encoding="utf-8")
+        api = FakeApi({**ANSWERS, ("GET", f"{REPO}/git/ref/heads/{batch}"): (200, {})})
+        self.assertEqual(self.publish(api), 0)
+        self.assertIn(f"The branch {batch} exists already", self.summary.read_text("utf-8"))
+        for branch in ("main", "import/ES/../main", "import/ES/x y", "collection/ES/../x"):
             with self.subTest(branch):
                 path.write_text(json.dumps({**details, "branch": branch}), encoding="utf-8")
                 api = FakeApi(ANSWERS)

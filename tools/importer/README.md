@@ -150,6 +150,16 @@ The adapter reads the norm's facts alone, which give the same norm entry that an
 
 A recorded norm is cut later by `import --stored`, which cuts the raw copy of its current entry. It writes the same snapshot files, byte for byte, that a fresh import of that raw copy fetched at the same time writes, and no new norm entry.
 
+### The collection workflow
+
+[`.github/workflows/collection.yml`](../../.github/workflows/collection.yml) records one batch on GitHub and opens a pull request with the new norm entries and the manifest, with the label `kind: text`, which CI then checks like any other. [`job.py`](job.py) holds its logic, as for the import.
+
+- **Starting it.** A maintainer starts it by hand, from the repository's Actions tab, with the jurisdiction and the limit, 1,000 norms unless told otherwise. Only the workflow on `main` runs. A run of a jurisdiction waits until the run before it has ended, both jobs included, so that it finds that run's branch and takes the next norm files. GitHub keeps one run waiting: a run started while another waits replaces it.
+- **Two jobs.** As for the import, `record` checks out this repository and the registry, records the batch in the checkout, and keeps what changed as an artifact of the run. `pull request` checks that artifact again, commits it on a new branch from the commit the run started from, and opens the pull request with the token of the mirror's GitHub App. The branch is `collection/<folder>/<first>-<last>-<time>`: the first and the last norm file the batch wrote, and when the run started, such as `20261210T090000Z`.
+- **The environment `evidence`.** Both jobs run in it, with [the import's settings](#the-import-workflow). Until they exist, a run is a dry run: it fetches the pages of its batch, keeps their raw copies in a folder that ends with the run, keeps what it would add as an artifact of the run, and opens nothing.
+- **Its time.** The job `record` may take 60 minutes. A run takes no further norm after 40 minutes and writes what it has, so a batch that takes longer is cut short, and the next run takes the rest.
+- **No schedule.** Each run opens a pull request that a maintainer reviews, so a maintainer starts a run when one can be reviewed. Until the settings exist, a run on a schedule would fetch its batch only to throw it away.
+
 ## A publisher format
 
 An adapter, in [`adapter.py`](adapter.py), gives the import:

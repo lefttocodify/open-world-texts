@@ -1,0 +1,124 @@
+# Record one batch of the norms of a jurisdiction's collection without
+# cutting them, and open a pull request with the new norm entries and the
+# manifest, which CI then checks like any other pull request. For each norm,
+# the page is fetched and its raw copy kept in the evidence store, where the
+# corpus audit reads it; texts are cut later, by the import workflow, for the
+# norms someone asks for. A maintainer starts it by hand. Both jobs run in the
+# protected environment evidence, as for the import: until the evidence
+# store's key and the key of the mirror's GitHub App exist, a run is a dry
+# run, which keeps what it would add as an artifact of the run and opens
+# nothing. The logic is in tools/importer/job.py and
+# tools/importer/collection.py, and tools/importer/README.md says more.
+name: Collection
+
+on:
+  workflow_dispatch:
+    inputs:
+      jurisdiction:
+        description: The jurisdiction id, such as ES
+        required: true
+        type: string
+        default: ES
+      limit:
+        description: The most norms to fetch, in whole files of norm entries
+        required: true
+        type: number
+        default: 1000
+
+permissions: {}
+
+# One run of a jurisdiction at a time, both jobs included, so that each run
+# finds the branch of the run before it and leaves its files alone.
+concurrency:
+  group: collection-${{ inputs.jurisdiction }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    name: record
+    # Only the workflow on main runs.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: evidence
+    permissions:
+      contents: read # check out the repository
+    outputs:
+      publish: ${{ steps.record.outputs.publish }}
+    steps:
+      - name: Check out the mirror
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: mirror
+          persist-credentials: false
+      - name: Check out the registry of the main repository, which is public
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: lefttocodify/open-world-laws
+          ref: main
+          path: laws
+          sparse-checkout: OWL/World
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Record one batch of the collection's norms in the checkout
+        id: record
+        working-directory: mirror
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          # Only whether the App is set up: its key stays out of this job.
+          APP_CONFIGURED: ${{ secrets.APP_CLIENT_ID != '' && secrets.APP_PRIVATE_KEY != '' }}
+        run: >-
+          uv run --python 3.12 --no-project python tools/importer/job.py collect
+          --laws ../laws --result "$RUNNER_TEMP/result"
+      - name: Keep what the run changed
+        if: steps.record.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: collection-result
+          path: ${{ runner.temp }}/result
+          if-no-files-found: error
+          retention-days: 14
+
+  pull-request:
+    name: pull request
+    needs: record
+    if: needs.record.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: evidence
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: Check out the mirror
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Fetch what the run changed
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: collection-result
+          path: ${{ runner.temp }}/result
+      - name: Make a token of the mirror's GitHub App, for this repository only
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
+        run: uv run --python 3.12 --no-project python tools/importer/job.py publish --result "$RUNNER_TEMP/result"
