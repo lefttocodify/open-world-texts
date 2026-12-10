@@ -101,6 +101,10 @@ class ReadRequest(unittest.TestCase):
                 self.assertEqual(ask, job.Ask("ES", LINK, None, wanted, None))
         ask = job.read_request("workflow_dispatch", dispatch(requested_by=" octo-cat "))
         self.assertEqual(ask, job.Ask("ES", NORM, "octo-cat", True, None))
+        for given, wanted in cases.items():
+            with self.subTest(from_store=given):
+                ask = job.read_request("workflow_dispatch", dispatch(from_store=given))
+                self.assertEqual(ask, job.Ask("ES", NORM, None, True, None, stored=wanted))
 
     def test_an_accepted_source_request_takes_the_issue_form(self) -> None:
         for body in (FORM, FORM.replace("\n", "\r\n")):
@@ -151,13 +155,16 @@ class Run(unittest.TestCase):
         self.laws = importer_fixtures.laws(self.folder / "laws")
         self.mirror = git_mirror(self.folder / "mirror")
         self.site = Site({URL: Response(body=importer_fixtures.raw(NORM))})
-        self.made: list[tuple[str, bool]] = []
+        self.made: list[tuple[str, bool, bool]] = []
         self.result = self.folder / "temp" / "result"
         self.output = self.folder / "output"
         self.summary = self.folder / "summary"
 
-    def make_steps(self, spec: str, capture_pages: bool) -> importer.Steps:
-        self.made.append((spec, capture_pages))
+    def make_steps(self, spec: str, capture_pages: bool, stored: bool) -> importer.Steps:
+        self.made.append((spec, capture_pages, stored))
+        if stored:
+            kept = importer.stored_steps(store.LocalStore(self.folder / "evidence"), self.mirror)
+            return importer.Steps(kept.keep, kept.fetch_page, None, importer_fixtures.check)
 
         def page(source: importer.Source, chosen: adapter.Adapter) -> fetch.Page:
             found = fetch.fetch(source.url, source.domains, LIMITS, chosen.accept, self.site.open)
@@ -197,7 +204,7 @@ class Prepare(Run):
     def test_without_the_secrets_a_run_is_a_dry_run(self) -> None:
         self.assertEqual(self.prepare(self.environ(dispatch())), 0)
         evidence = self.folder / "temp" / "evidence"
-        self.assertEqual(self.made, [(f"local:{evidence}", False)])
+        self.assertEqual(self.made, [(f"local:{evidence}", False, False)])
         self.assertEqual(self.result_files(), [ARTICLE, FINAL, importer.norm_file("ES", NORM)])
         self.assertEqual(self.output.read_text(encoding="utf-8"), "changed=true\npublish=false\n")
         summary = self.summary.read_text(encoding="utf-8")
@@ -230,7 +237,7 @@ class Prepare(Run):
 
     def test_with_the_secrets_the_copy_goes_to_r2_and_the_pull_request_is_opened(self) -> None:
         self.assertEqual(self.prepare({**self.environ(dispatch()), **SECRETS}), 0)
-        self.assertEqual(self.made, [("r2", True)])
+        self.assertEqual(self.made, [("r2", True, False)])
         self.assertEqual(self.output.read_text(encoding="utf-8"), "changed=true\npublish=true\n")
         data = (self.result / job.FILES / ARTICLE).read_bytes()
         fields, _ = front_matter.parse(front_matter.split(data).front_matter)
@@ -240,7 +247,27 @@ class Prepare(Run):
         gitrepo.run(self.mirror, "clean", "-q", "-f", "-d")
         gitrepo.run(self.mirror, "checkout", "-q", "--", ".")
         self.assertEqual(self.prepare(environ, unasked), 0)
-        self.assertEqual(self.made[-1], ("r2", False))
+        self.assertEqual(self.made[-1], ("r2", False, False))
+
+    def test_a_run_can_cut_the_raw_copy_of_the_current_entry_from_the_store(self) -> None:
+        fetched = self.folder / "fetched"
+        self.prepare({**self.environ(dispatch(capture="false")), **SECRETS}, fetched)
+        for path in (ARTICLE, FINAL):
+            (self.mirror / path).unlink()
+        commit(self.mirror)
+        environ = {**self.environ(dispatch(from_store="true")), **SECRETS}
+        self.assertEqual(self.prepare(environ), 0)
+        self.assertEqual(self.made[-1], ("r2", False, True))
+        self.assertEqual(len(self.site.requests), 1)
+        self.assertEqual(self.result_files(), [ARTICLE, FINAL])
+        for path in (ARTICLE, FINAL):
+            with self.subTest(path):
+                self.assertEqual(
+                    (self.result / job.FILES / path).read_bytes(),
+                    (fetched / job.FILES / path).read_bytes(),
+                )
+        body = (self.result / job.BODY).read_text(encoding="utf-8")
+        self.assertIn("read back from the store", body)
 
     def test_a_norm_the_mirror_holds_already_opens_nothing(self) -> None:
         self.prepare(self.environ(dispatch()))

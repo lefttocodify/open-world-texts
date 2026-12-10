@@ -29,6 +29,11 @@ on:
         required: false
         type: boolean
         default: true
+      from_store:
+        description: Cut the raw copy of the norm's current entry, from the evidence store, without fetching
+        required: false
+        type: boolean
+        default: false
   issues:
     types: [labeled]
 
