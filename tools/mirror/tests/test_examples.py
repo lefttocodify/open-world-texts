@@ -81,6 +81,22 @@ class Example(unittest.TestCase):
         self.assertTrue(any(f["authentic"] is False and f["gazette"] for f in fields))
         self.assertIn("manual", [f["verification"] for f in fields])
         self.assertGreaterEqual(len(norm_entries()), 2)
+        self.assertTrue(self._a_wording_returns(), "a wording that returns to an earlier one")
+
+    def _a_wording_returns(self) -> bool:
+        texts: defaultdict[tuple[str, str], list[tuple[str, object]]] = defaultdict(list)
+        for path, fields in self.fields.items():
+            key = layout.parse_snapshot_path(path)
+            texts[key.provision, key.language].append((key.version, fields["sha256"]))
+        for versions in texts.values():
+            hashes = [text for _, text in sorted(versions)]
+            if any(
+                hashes[later] == hashes[earlier] and hashes[later - 1] != hashes[later]
+                for later in range(len(hashes))
+                for earlier in range(later - 1)
+            ):
+                return True
+        return False
 
     def test_the_examples_are_files_of_the_zz_example(self) -> None:
         path = "ZZ/wage-act/3@2026-01-01.en.md"

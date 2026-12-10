@@ -121,7 +121,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 - An official text that is not authentic, such as a consolidated text, names in `gazette` the gazette issue where the authentic text appeared.
 - `licence` is in `tools/licences.toml`, with the class `open`.
 - Dates and times are real ones.
-- Two versions of a provision in one language never hold the same text: a new version needs new wording.
+- Two versions of a provision in one language that follow each other, in the order of their dates, never hold the same text: a new version needs new wording. A wording may come back after another one, as when an amendment is undone. The version that brings it back is a file of its own, whose text and `sha256` are those of the earlier version.
 - Within a jurisdiction, no provision id is the first levels of another.
 
 A consolidated text, which a publisher offers to inform, with later amendments worked in, is stored with `authentic: false` and stays so: a later file never makes it authentic, and readers show it as informative.
@@ -222,3 +222,5 @@ What the publisher said about one whole norm when one raw copy of it was fetched
 ## Examples
 
 The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; one norm entry for the act; and the manifest files that list them.
+
+The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, and in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`).
