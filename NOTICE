@@ -1,0 +1,101 @@
+Open World Texts
+Copyright 2026 Open World Laws contributors
+https://lefttocodify.com
+
+This repository is the text mirror of Open World Laws: dated copies of
+law text, one provision at a time, and the data that describes them.
+It holds three kinds of material, under three sets of terms.
+
+Tools. The scripts, checks and workflows in this repository are
+licensed under the Apache License, Version 2.0, in LICENSE.
+
+Data. What the project writes about the texts is licensed under the
+Creative Commons Attribution 4.0 International Public License, in
+LICENSE-DATA: the front matter of each snapshot, the manifest, the
+schemas and the documentation. Law text quoted in them, such as the
+title of a provision or of a norm, is excluded from this grant and
+stays under its publisher's terms. Give credit as: Open World Laws
+contributors, lefttocodify.com
+
+Law text. The text of each snapshot, below its front matter, is not
+the project's work, and the project does not license it under either
+licence. It stays under the terms of the publisher it was taken from.
+Those terms are listed below for each jurisdiction, with the credit
+each publisher asks for. Each snapshot also names its publisher, its
+official link and its licence in its front matter, and the manifest
+records the licence class.
+
+Nothing here is legal advice or an official publication of any law:
+see DISCLAIMER.md.
+
+
+Publishers' terms, by jurisdiction
+==================================
+
+ZZ: invented law, used for examples and tests
+---------------------------------------------
+
+Publisher: Open World Laws, the project itself. The publishers that
+ZZ's files name, such as the Zedland Office of Legislation, and their
+addresses under zz.example are invented too.
+Text: written by the project. It is invented, it says so, and it is
+not the law of any real place. The same holds for ZZ's children, such
+as ZZ/harbour.
+Terms: Creative Commons Attribution 4.0 International, as in
+LICENSE-DATA.
+Licence class: open.
+Credit: Open World Laws contributors, lefttocodify.com
+
+ES: Spain
+---------
+
+Publisher: Agencia Estatal Boletín Oficial del Estado, the state
+agency that publishes Spain's official gazette, at https://www.boe.es
+Terms: the agency's conditions of reuse ("Condiciones de
+reutilización"), the standard licence approved by resolution of the
+agency of 27 June 2024 and applied from 28 June 2024, at
+https://www.boe.es/informacion/aviso_legal/index.php#reutilizacion
+Read on 9 December 2026.
+Licence class: open. The conditions allow reuse for commercial and
+non-commercial purposes, with credit.
+
+Credit, as the conditions word it. Every reuse cites the source and
+includes a link to https://www.boe.es, in one of two forms:
+
+- for a copy, reproduction, distribution or public dissemination:
+  "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado"
+  (in English: source of the data: the Agencia Estatal Boletín
+  Oficial del Estado)
+- for a modification, adaptation, extraction, reordering or
+  combination that makes a derived work, product or service:
+  "Basado en datos de la Agencia Estatal Boletín Oficial del Estado"
+  (in English: based on data from the Agencia Estatal Boletín Oficial
+  del Estado)
+
+A snapshot here is one provision extracted from a gazette text, so the
+second form applies to snapshots. A raw copy in the evidence store is
+the document as fetched, so the first form applies to raw copies.
+
+The other conditions, summarised; the conditions themselves govern:
+
+- the meaning of the information must not be distorted;
+- reuse must not suggest that the information is official; in
+  particular, each consolidated text that is reused must say
+  expressly that it is a consolidated text for information only;
+- reuse must not suggest that the agency takes part in, sponsors or
+  supports it;
+- the date of the last update must be given, where the original
+  document gives one;
+- any change must be identified as a change, and the metadata on the
+  date of update and on the reuse conditions must be kept;
+- personal data in a document is reused only as data protection law
+  allows.
+
+Only the texts published in the electronic edition of the Boletín
+Oficial del Estado are official and authentic. Its consolidated texts
+are for information only, and a snapshot taken from one is marked
+"authentic: false" and links the gazette issue behind its version.
+
+The conditions do not cover the works in the agency's Biblioteca
+Jurídica Digital, which carry their own licence, nor the agency's
+domains, design, marks and logos. None of these is imported.
