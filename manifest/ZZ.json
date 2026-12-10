@@ -1,0 +1,34 @@
+{
+  "schema": "texts-manifest-jurisdiction/1",
+  "jurisdiction": "ZZ",
+  "folder": "ZZ",
+  "snapshot_files": [
+    {
+      "path": "manifest/ZZ/snapshots/91.jsonl",
+      "file_sha256": "14b0d64fd7eb4f5b3945408ece89dc0e9e5b6ddc4871fe54eedd37b3082724f0",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ/snapshots/9e.jsonl",
+      "file_sha256": "b0e3efd9cce83fc2fef0fef926f965d0899e1e613be42760cbcf61889d33ca82",
+      "entries": 4
+    }
+  ],
+  "norm_files": [
+    {
+      "path": "manifest/ZZ/norms/3d.jsonl",
+      "file_sha256": "79b1bb5c41cd5af2717a4b9128d5ccd16c4210eab0bc7687f471310d2185889e",
+      "entries": 2
+    },
+    {
+      "path": "manifest/ZZ/norms/5a.jsonl",
+      "file_sha256": "85d3626922790adf50e7f9e33a745aaeb80f77cecd99290056fe8ed0cb5ce46c",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ/norms/63.jsonl",
+      "file_sha256": "4894b28fe13bc5f4add11a985ce6489b6b314d8fa912a973c7c2e80b52461f74",
+      "entries": 1
+    }
+  ]
+}
