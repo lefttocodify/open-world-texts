@@ -119,3 +119,10 @@ def write(root: Path, path: str, data: bytes | str) -> Path:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data.encode("utf-8") if isinstance(data, str) else data)
     return target
+
+
+def commit(root: Path, message: str) -> str:
+    """Commit everything in a test repository and return the commit."""
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "--allow-empty", "-m", message)
+    return git(root, "rev-parse", "HEAD")

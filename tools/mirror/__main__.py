@@ -1,7 +1,9 @@
 """Check the text mirror, and write its manifest.
 
-    python tools/mirror check       check the snapshots and the manifest
-    python tools/mirror manifest    write the manifest
+    python tools/mirror check                 check the snapshots and the manifest
+    python tools/mirror check --base main     also check that each commit since
+                                              main only adds snapshots and norm entries
+    python tools/mirror manifest              write the manifest
 
 CI runs the same commands. The rules are in schemas/README.md.
 """
@@ -12,6 +14,7 @@ import argparse
 import sys
 from pathlib import Path
 
+import append_only
 import gitrepo
 import licences
 import manifest_files
@@ -41,11 +44,17 @@ def _gather(root: Path) -> tuple[dict[str, bytes], list[str]]:
     return built, problems
 
 
-def check(root: Path) -> int:
+def check(root: Path, base: str | None, head: str) -> int:
     """Run every check and return the exit status."""
     built, problems = _gather(root)
     if built:
         problems += manifest_files.compare(root, built, gitrepo.files(root))
+    if base is not None and set(base) == {"0"}:
+        # git and GitHub name the commit before a branch's first push with zeros.
+        print("the base is the null commit, so there is no earlier commit to compare with")
+        base = None
+    if base is not None:
+        problems += append_only.check_range(root, base, head)
     for problem in problems:
         print(problem)
     print(f"{len(problems)} problems" if problems else "no problems")
@@ -72,12 +81,16 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         prog="python tools/mirror", description=__doc__.splitlines()[0]
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("check", help="check the snapshots and the manifest")
+    checking = commands.add_parser("check", help="check the snapshots and the manifest")
+    checking.add_argument(
+        "--base", help="also check each commit after this one, up to --head, only adds"
+    )
+    checking.add_argument("--head", default="HEAD", help="the last commit to check (HEAD)")
     commands.add_parser("manifest", help="write the manifest from the snapshots and norm entries")
     arguments = parser.parse_args(argv)
     try:
         if arguments.command == "check":
-            return check(root)
+            return check(root, arguments.base, arguments.head)
         return write_manifest(root)
     except gitrepo.GitError as error:
         print(error)
