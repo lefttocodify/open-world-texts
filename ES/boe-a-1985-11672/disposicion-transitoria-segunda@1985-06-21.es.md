@@ -1,0 +1,28 @@
+---
+provision: boe-a-1985-11672/disposicion-transitoria-segunda
+version: 1985-06-21
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-1985-11672
+act: "BOE-A-1985-11672"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-11672
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: 70d7db0bcbc4fbd94bac0b27cefc699292c476576c064807fc943cb5c9fca8dc
+fetched_at: 2026-12-11T08:45:01Z
+capture: failed
+capture_url:
+sha256: 6f39362c4b0806edbce9c9c0daa349bc1b932febee67a837c331aa6a77704486
+---
+Disposición transitoria segunda
+
+La primera designación de los miembros de la Junta Electoral Central debe realizarse, según el procedimiento del artículo 9, dentro de los noventa días siguientes a la entrada en vigor de esta Ley.
