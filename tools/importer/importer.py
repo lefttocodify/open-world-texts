@@ -136,13 +136,23 @@ class Steps:
 
 
 @dataclass(frozen=True)
+class Requester:
+    """The GitHub account that asked for an import, as the request gave it."""
+
+    login: str
+    """Its login when it asked, which it can change, and another account can then take."""
+    account_id: int
+    """Its numeric id, which stays the account's for good."""
+
+
+@dataclass(frozen=True)
 class Request:
     """What to import."""
 
     jurisdiction: str
     target: str
     """An official link, or the norm's identifier."""
-    requested_by: str | None = None
+    requester: Requester | None = None
     """The GitHub account that asked for the import; None for the project's own."""
 
 
@@ -230,7 +240,7 @@ def resolve(entry: registry.Entry, chosen: Format, target: str) -> Source:
 
 
 def snapshot_files(
-    source: Source, cut: adapter.Cut, copy: Copy, requested_by: str | None
+    source: Source, cut: adapter.Cut, copy: Copy, requester: Requester | None
 ) -> dict[str, bytes]:
     """Write each version of the cut as a snapshot file, by path."""
     files: dict[str, bytes] = {}
@@ -247,7 +257,7 @@ def snapshot_files(
             "gazette": version.gazette,
             "act": cut.norm.norm,
             "status": version.status,
-            "requested_by": requested_by,
+            "requested_by": requester.login if requester is not None else None,
             "title": version.title,
             "publisher": source.publisher.name,
             "url": copy.page.url,
@@ -264,6 +274,7 @@ def snapshot_files(
             "capture_url": copy.capture_url,
             "sha256": store.digest(text),
             "first_published": True if cut.first_published else None,
+            "requested_by_id": requester.account_id if requester is not None else None,
         }
         files[layout.snapshot_path(key)] = (
             front_matter.OPEN + front_matter.render(fields) + b"---\n" + text
@@ -763,6 +774,41 @@ def _cut(
         raise ImportRefusedError(message) from error
 
 
+def requester_from(login: str | None, account_id: int | None) -> Requester | None:
+    """Return the account that asked, from its login and its numeric id, which go together.
+
+    Neither gives None: the project's own import.
+
+    Raises:
+        ImportRefusedError: one is given without the other.
+    """
+    if login is None and account_id is None:
+        return None
+    if login is None or account_id is None:
+        message = "the account that asked is named by its login and its numeric id together"
+        raise ImportRefusedError(message)
+    return Requester(login, account_id)
+
+
+def check_requester(requester: Requester) -> None:
+    """Refuse an account whose login is not a GitHub account name, or whose id is not one.
+
+    The id is a whole number from 1, as the request gave it: the import never
+    looks a login up, since a login that an account gives up can be taken by
+    another one.
+
+    Raises:
+        ImportRefusedError: as it says.
+    """
+    login, account_id = requester.login, requester.account_id
+    if not (LOGIN_RE.fullmatch(login) and len(login) <= LOGIN_MAX):
+        message = f"'{login}' is not a GitHub account name"
+        raise ImportRefusedError(message)
+    if isinstance(account_id, bool) or account_id < 1:
+        message = f"'{account_id}' is not the numeric id of a GitHub account"
+        raise ImportRefusedError(message)
+
+
 def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Report:
     """Import one norm into a checkout of the mirror.
 
@@ -777,12 +823,9 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
         registry.RegistryError, fetch.FetchError, store.StoreError: as their
             names say.
     """
-    jurisdiction, requested_by = request.jurisdiction, request.requested_by
-    if requested_by is not None and not (
-        LOGIN_RE.fullmatch(requested_by) and len(requested_by) <= LOGIN_MAX
-    ):
-        message = f"'{requested_by}' is not a GitHub account name"
-        raise ImportRefusedError(message)
+    jurisdiction, requester = request.jurisdiction, request.requester
+    if requester is not None:
+        check_requester(requester)
     entry = registry.load(laws, jurisdiction)
     chosen, first = _format(mirror, jurisdiction, request.target)
     source = resolve(entry, chosen, request.target)
@@ -799,7 +842,7 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
         message = f"{page.url} is the page of {cut.norm.norm}, not of {source.norm}"
         raise ImportRefusedError(message)
     copy = Copy(page, raw_sha256, steps.keep.name, state, capture_url)
-    new, unchanged = compare(mirror, snapshot_files(source, cut, copy, requested_by))
+    new, unchanged = compare(mirror, snapshot_files(source, cut, copy, requester))
     new, repeats = repeats_taken_down(mirror, new, cut)
     left_out = (*cut.left_out, *repeats)
     entries: list[tuple[str, str]] = []
@@ -1595,6 +1638,11 @@ def _parser() -> argparse.ArgumentParser:
     one.add_argument("--capture", action="store_true", help="ask a web archive for a capture")
     one.add_argument("--requested-by", help="the GitHub account that asked for the import")
     one.add_argument(
+        "--requested-by-id",
+        type=int,
+        help="that account's numeric id, as its request gave it; required with --requested-by",
+    )
+    one.add_argument(
         "--raw",
         type=Path,
         help="cut a raw copy saved earlier instead of fetching; the records of other norms "
@@ -1673,7 +1721,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{len(listed)} norms", file=sys.stderr)
             return 0
         mirror = arguments.mirror.resolve()
-        request = Request(arguments.jurisdiction, arguments.target, arguments.requested_by)
+        asked = requester_from(arguments.requested_by, arguments.requested_by_id)
+        request = Request(arguments.jurisdiction, arguments.target, asked)
         report = import_norm(request, mirror, arguments.laws, _steps(arguments, mirror))
     except (
         ImportRefusedError,

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lefttocodify.com/schemas/texts-snapshot/4.schema.json",
-  "title": "texts-snapshot/4",
-  "description": "The front matter of one snapshot file in the text mirror, once parsed by the rules in schemas/README.md: one version of one provision in one language. Every key but first_published is always present, in the order listed here, and a key with nothing after its colon is null; first_published comes last, and only in a snapshot cut from a norm as its gazette first published it. Dates and times stay strings.",
+  "$id": "https://lefttocodify.com/schemas/texts-snapshot/5.schema.json",
+  "title": "texts-snapshot/5",
+  "description": "The front matter of one snapshot file in the text mirror, once parsed by the rules in schemas/README.md: one version of one provision in one language. Every key but first_published and requested_by_id is always present, in the order listed here, and a key with nothing after its colon is null; first_published and requested_by_id come last, in that order: the first only in a snapshot cut from a norm as its gazette first published it, the second only in a snapshot that names the account that asked for it. Dates and times stay strings.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -78,7 +78,7 @@
       ]
     },
     "requested_by": {
-      "description": "The GitHub account that asked for the import. Null for the project's own imports.",
+      "description": "The GitHub account that asked for the import, by its login when it asked. Null for the project's own imports. requested_by_id names the account by a number that no other account can take.",
       "type": [
         "string",
         "null"
@@ -186,6 +186,11 @@
     "first_published": {
       "description": "True when the snapshot was cut from the norm as its official gazette first published it, not from a consolidated text. A wording is then the one the gazette first published, and the mirror holds it from the norm's first day until the provision's next version, a marker: from the first day until the marker, the publisher's record of the norm lists no later change that names the provision; a change by a norm that does not name it, such as a repeal of «cuantas disposiciones se opongan», is not shown. Written true, or left out, as it is from every other snapshot, which holds the wording its publisher gives as in force from its day. schemas/README.md gives the rule.",
       "const": true
+    },
+    "requested_by_id": {
+      "description": "The numeric id of the GitHub account in requested_by, which stays that account's when it changes its login and is never given to another account. The import takes it from the event that carried the request, when it records the request, and never from a lookup of the login afterwards. Given exactly when requested_by is, after every other key.",
+      "type": "integer",
+      "minimum": 1
     }
   },
   "allOf": [
@@ -284,6 +289,34 @@
       "then": {
         "properties": {
           "gazette": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "requested_by": {
+            "type": "string"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "requested_by_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "requested_by_id"
+        ]
+      },
+      "then": {
+        "properties": {
+          "requested_by": {
             "type": "string"
           }
         }

@@ -24,6 +24,11 @@ on:
         required: false
         type: string
         default: ""
+      requested_by_id:
+        description: The numeric id of that account, as its request gives it; required with requested_by
+        required: false
+        type: string
+        default: ""
       capture:
         description: Ask a public web archive for a capture of the page
         required: false

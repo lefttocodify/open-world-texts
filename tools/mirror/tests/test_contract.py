@@ -26,12 +26,13 @@ VERSIONS = {
     "texts-manifest-jurisdiction": 6,
     "texts-norm-entry": 2,
     "texts-note-entry": 1,
-    "texts-snapshot": 4,
-    "texts-snapshot-entry": 4,
+    "texts-snapshot": 5,
+    "texts-snapshot-entry": 5,
     "texts-takedowns": 1,
 }
-OPTIONAL = ("first_published", "related")
-"""The only fields an object may leave out: those of a norm cut as first published."""
+OPTIONAL = ("first_published", "related", "requested_by_id")
+"""The only fields an object may leave out: those of a norm cut as first published, and the
+id of the account that asked for a snapshot, which only a snapshot that names one gives."""
 DOCUMENTS = ("texts-manifest", "texts-manifest-jurisdiction", "texts-takedowns")
 RENAMED = {"act": "norm", "norm": "normalisation", "sha256": "text_sha256"}
 FILE_FACTS = ("path", "jurisdiction", "licence_class", "file_sha256", "taken_down")

@@ -64,6 +64,8 @@ FILES, REQUEST, MESSAGE, BODY = "files", "request.json", "message.txt", "body.md
 WRAP = 72
 BRANCH_RE = re.compile(r"(?:import|collection)/[A-Za-z0-9-]+/[A-Za-z0-9-]+")
 LIMIT_RE = re.compile(r"[0-9]{1,6}")
+ACCOUNT_ID_RE = re.compile(r"[1-9][0-9]{0,18}")
+"""The numeric id of a GitHub account, as a run started by hand is given it."""
 COLLECTION_MINUTES = 40
 """A run of the collection workflow takes no further norm after this many minutes."""
 SHARD_RE = re.compile(
@@ -84,7 +86,8 @@ class Ask:
 
     jurisdiction: str
     target: str
-    requested_by: str | None
+    requester: importer.Requester | None
+    """The account that asked, by its login and its numeric id; None for the project's own."""
     capture: bool
     issue: int | None
     """The source request the run came from; None for a run started by hand."""
@@ -113,6 +116,50 @@ def _text(value: object) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _author(user: object) -> importer.Requester | None:
+    """Return the author of a source request, by the login and the numeric id the event gives.
+
+    The id comes with the request, so that the account is named by a number
+    that no other account can take, even after it changes its login.
+
+    Raises:
+        JobError: the event gives the author's login without a numeric id.
+    """
+    if not isinstance(user, dict):
+        return None
+    login, account_id = _text(user.get("login")), user.get("id")
+    if not login:
+        return None
+    if not isinstance(account_id, int) or isinstance(account_id, bool) or account_id < 1:
+        message = f"the event gives the account {login} that asked no numeric id"
+        raise JobError(message)
+    return importer.Requester(login, account_id)
+
+
+def _given_requester(inputs: Mapping[str, object]) -> importer.Requester | None:
+    """Return the account that a run started by hand names as the one that asked, or None.
+
+    The maintainer gives its login and its numeric id together, as the request
+    the run acts on gives them: the run never looks a login up.
+
+    Raises:
+        JobError: one is given without the other, or the id is not a number.
+    """
+    login = _text(inputs.get("requested_by"))
+    given = inputs.get("requested_by_id")
+    raw = str(given).strip() if isinstance(given, int | str) and not isinstance(given, bool) else ""
+    if not login and not raw:
+        return None
+    if not login or not raw:
+        message = "a run started by hand names the account that asked by requested_by and "
+        message += "requested_by_id together"
+        raise JobError(message)
+    if ACCOUNT_ID_RE.fullmatch(raw) is None:
+        message = f"requested_by_id '{raw}' is not the numeric id of a GitHub account"
+        raise JobError(message)
+    return importer.Requester(login, int(raw))
+
+
 def _from_issue(event: Mapping[str, object]) -> Ask:
     """Read a source request that a maintainer accepted."""
     label, issue = event.get("label"), event.get("issue")
@@ -134,7 +181,7 @@ def _from_issue(event: Mapping[str, object]) -> Ask:
     return Ask(
         jurisdiction=form_field(body, "Jurisdiction") or "",
         target=form_field(body, "Official link") or "",
-        requested_by=(_text(user.get("login")) if isinstance(user, dict) else "") or None,
+        requester=_author(user),
         capture=True,
         issue=number if isinstance(number, int) else None,
     )
@@ -146,7 +193,7 @@ def read_request(event_name: str, event: Mapping[str, object]) -> Ask:
     A run started by hand takes the inputs of the workflow. A run started by
     the label "source accepted" on a source request takes the jurisdiction and
     the official link from the issue form, and the issue's author as the
-    account that asked.
+    account that asked, by the login and the numeric id the event gives.
 
     Raises:
         JobError: the event is not one the workflow runs on, or the request
@@ -158,7 +205,7 @@ def read_request(event_name: str, event: Mapping[str, object]) -> Ask:
         ask = Ask(
             jurisdiction=_text(inputs.get("jurisdiction")),
             target=_text(inputs.get("target")),
-            requested_by=_text(inputs.get("requested_by")) or None,
+            requester=_given_requester(inputs),
             capture=inputs.get("capture", True) in (True, "true"),
             issue=None,
             stored=inputs.get("from_store", False) in (True, "true"),
@@ -342,7 +389,7 @@ def prepare(
     spec = evidence.R2 if not missing else f"{evidence.LOCAL}{result.parent / 'evidence'}"
     asks_capture = ask.capture and not ask.stored and not missing
     steps = (make_steps or live_steps(mirror, environ))(spec, asks_capture, ask.stored)
-    request = importer.Request(ask.jurisdiction, ask.target, ask.requested_by)
+    request = importer.Request(ask.jurisdiction, ask.target, ask.requester)
     report = importer.import_norm(request, mirror, laws, steps)
     changed = changed_files(mirror)
     lines = importer.summary(report)

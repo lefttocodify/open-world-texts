@@ -151,6 +151,18 @@ class Files(ManifestTest):
         self.assertEqual(entry["norm"], "ZZ-A-2026-1")
         self.assertEqual(entry["normalisation"], 1)
 
+    def test_the_entry_of_a_requested_import_names_the_account_by_its_id(self) -> None:
+        asked = fixtures.snapshot(requested_by="ada-example", requested_by_id=1234567)
+        fixtures.write(self.root, fixtures.PATH, asked)
+        entry = json.loads(self.build()[SNAPSHOT_SHARD].split(b"\n")[0])
+        self.assertEqual(
+            (entry["requested_by"], entry["requested_by_id"]), ("ada-example", 1234567)
+        )
+        fixtures.write(self.root, fixtures.PATH, fixtures.snapshot())
+        entry = json.loads(self.build()[SNAPSHOT_SHARD].split(b"\n")[0])
+        self.assertIsNone(entry["requested_by"])
+        self.assertNotIn("requested_by_id", entry)
+
     def test_the_entry_of_a_text_taken_down_gives_the_day(self) -> None:
         data = fixtures.snapshot()
         fixtures.write(self.root, fixtures.PATH, data[: len(data) - len(fixtures.TEXT)])
