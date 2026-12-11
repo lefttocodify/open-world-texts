@@ -345,11 +345,20 @@ def _title(version: extract.Element, block_title: str) -> str | None:
 
 
 def _mark(text: str) -> str | None:
-    """Return the status a version's text marks, such as (Derogado), or None."""
-    paragraphs = text.rstrip("\n").split("\n\n")
-    if len(paragraphs) > 2:  # noqa: PLR2004
+    """Return the status a version's text marks, such as (Derogado), or None.
+
+    The mark is the text's last paragraph, after the heading or alone, or
+    the heading after its label, as in Artículo 1231. (Derogado). Paragraphs
+    of white space alone do not count.
+    """
+    paragraphs = [normalise.match_form(paragraph) for paragraph in text.split("\n\n")]
+    paragraphs = [paragraph for paragraph in paragraphs if paragraph]
+    if not paragraphs or len(paragraphs) > 2:  # noqa: PLR2004
         return None
-    last = paragraphs[-1].strip()
+    last = paragraphs[-1]
+    rest = _after_label(last)
+    if rest is not None:
+        last = rest.lstrip(LABEL_SIGNS)
     if MARK_RE.fullmatch(last):
         return "repealed"
     if ANNULLED_RE.fullmatch(last):
