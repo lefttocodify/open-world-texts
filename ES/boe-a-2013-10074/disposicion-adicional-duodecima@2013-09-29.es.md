@@ -1,0 +1,28 @@
+---
+provision: boe-a-2013-10074/disposicion-adicional-duodecima
+version: 2013-09-29
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2013-10074
+act: "BOE-A-2013-10074"
+status: in-force
+requested_by:
+title: "Adaptación en los Estatutos Sociales de COFIDES"
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2013-10074
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: 19b1bc91b50ceb74a719eb9e35d13fc661f24c787df63922ac04d719aa4053aa
+fetched_at: 2026-12-11T08:46:29Z
+capture: failed
+capture_url:
+sha256: 4f8f3ffcf33047384a19c88ff0b4b22958829c78c03413e24595a892de75f83e
+---
+Disposición adicional duodécima. Adaptación en los Estatutos Sociales de COFIDES.
+
+La Compañía de Financiación del Desarrollo (COFIDES) hará las adaptaciones que procedan en sus estatutos sociales, de conformidad con lo previsto en esta Ley.
