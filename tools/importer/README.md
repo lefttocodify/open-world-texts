@@ -9,6 +9,7 @@ The one way text comes into the mirror from a publisher. Given a jurisdiction an
 - [`fetch.py`](fetch.py) fetches a page within the approved domains and the limits.
 - [`capture.py`](capture.py) asks a public web archive for a capture of a page.
 - [`adapter.py`](adapter.py) says what a publisher format gives the import, and [`boe.py`](boe.py) is the first one: Spain's official gazette.
+- [`boe_item.py`](boe_item.py) reads a norm as Spain's gazette first published it, for a norm of which the agency holds no consolidated text.
 
 They use the Python standard library only, with the mirror's tools in [`../mirror`](../mirror), extraction and normalisation in [`../text`](../text/README.md), and the evidence store in [`../store`](../store/README.md).
 
@@ -20,6 +21,10 @@ uv run --python 3.12 --no-project python tools/importer/importer.py import ES BO
   --laws ../open-world-laws --store local:../evidence
 uv run --python 3.12 --no-project python tools/importer/importer.py import ES \
   'https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430' --laws ../open-world-laws --store r2 --capture
+
+# Import a norm as the gazette first published it, by the link of its item.
+uv run --python 3.12 --no-project python tools/importer/importer.py import ES \
+  'https://www.boe.es/diario_boe/xml.php?id=BOE-A-1980-720' --laws ../open-world-laws --store r2 --capture
 
 # List every norm of a jurisdiction's collection.
 uv run --python 3.12 --no-project python tools/importer/importer.py norms ES --laws ../open-world-laws
@@ -38,8 +43,8 @@ uv run --python 3.12 --no-project python tools/importer/importer.py capture ES <
 | `--store <spec>` | The evidence store: `local:<folder>`, or `r2` with its three variables in the environment, as [the store's README](../store/README.md) says. Required. |
 | `--capture` | Ask a public web archive for a capture of the fetched page. |
 | `--requested-by <account>` | The GitHub account that asked for the import, recorded in each new file's `requested_by`. Without it, `requested_by` is empty: the project's own import. |
-| `--raw <file>` and `--fetched-at <time>` | Cut a raw copy saved earlier instead of fetching the page: for dry runs. `--fetched-at` is when the copy was fetched, `YYYY-MM-DDTHH:MM:SSZ`, and it cannot go with `--capture`. |
-| `--stored` | Cut the raw copy that the norm's current entry names, read back from the evidence store, instead of fetching the page. The page is taken to be fetched from the entry's `url` at its `fetched_at`, so the import writes the same snapshot files that a fetch of the same bytes at that time writes, and no new norm entry. This is how a norm that [the collection](#the-collection) recorded is cut later. It refuses a norm with no norm entry, and cannot go with `--raw`, `--fetched-at` or `--capture`. |
+| `--raw <file>` and `--fetched-at <time>` | Cut a raw copy saved earlier instead of fetching the page: for dry runs. `--fetched-at` is when the copy was fetched, `YYYY-MM-DDTHH:MM:SSZ`, and it cannot go with `--capture`. The records of other norms that the cut of a [first publication](#spain-a-norm-as-the-gazette-first-published-it) reads are fetched. |
+| `--stored` | Cut the raw copy that the norm's current entry names, read back from the evidence store, instead of fetching the page. The page is taken to be fetched from the entry's `url` at its `fetched_at`, so the import writes the same snapshot files that a fetch of the same bytes at that time writes, and no new norm entry. This is how a norm that [the collection](#the-collection) recorded is cut later. For a first publication, the records of other norms its cut reads are the ones the entry lists in `related`, read back from the store too. It refuses a norm with no norm entry, and cannot go with `--raw`, `--fetched-at` or `--capture`. |
 | `--mirror <folder>` | The checkout of this repository to write to; this one by default. |
 
 The command prints a summary and exits with 0, or prints a line that starts `refused:` and exits with 1. A refused import leaves the mirror as it was. The raw copy may stay in the evidence store, which only ever adds copies.
@@ -67,20 +72,20 @@ In this order, and it stops at the first refusal:
 
 1. **Who asked.** `--requested-by`, when given, must be a GitHub account name: letters, digits and single hyphens, at most 39 characters, not starting or ending with a hyphen.
 2. **The registry.** It reads the jurisdiction's approved publishers from the main repository, as [the registry](#the-registry) says, and refuses a jurisdiction with no entry.
-3. **The publisher format.** A jurisdiction's pages are cut by its adapter. Only `ES` has one so far. The texts of any other jurisdiction come in by hand, as [CONTRIBUTING.md](../../CONTRIBUTING.md) says.
+3. **The publisher format.** A jurisdiction's pages are cut by its adapter. Only `ES` has one so far. A link to a norm as its gazette first published it, or the identifier of a norm whose current entry is of such a page, is cut by the jurisdiction's format for [first publications](#spain-a-norm-as-the-gazette-first-published-it) instead; so a norm is imported that way the first time by its item's link. The texts of any other jurisdiction come in by hand, as [CONTRIBUTING.md](../../CONTRIBUTING.md) says.
 4. **The link.** A link must be on the jurisdiction's approved list before anything is fetched. The adapter finds the norm the link names, and refuses a link that names none. A norm's identifier is checked against the publisher's own form. The page the import fetches is the adapter's link for that norm, which must also be on an approved domain.
 5. **The licence.** The publisher's licence must be in [`tools/licences.toml`](../licences.toml) with the class `open`.
 6. **The fetch.** See [Fetching](#fetching).
 7. **The raw copy.** The bytes as fetched go into the evidence store under their SHA-256, which is the `raw_sha256` of every file cut from them.
 8. **The capture.** With `--capture`, the import asks a public web archive for a capture of the fetched page and records `capture: captured` with the capture's link, or `capture: failed`. A capture made before the page was fetched, which the archive can give back instead of making one, is no capture of the fetched page, and is recorded as `capture: failed`, with no link. A failed capture never stops the import; a capture made later is a capture entry, as [schemas/README.md](../../schemas/README.md) says. Without `--capture`, it records `capture: none`.
-9. **The cut.** The adapter reads the page as data and returns the norm entry's facts and each provision's versions, their text extracted and normalised (version 1 of each, in [`../text`](../text/README.md)). A page that is not one the adapter knows, or that is the page of another norm, is refused. The summary lists the adapter's remarks on what it could not cut cleanly, and counts by reason each block and version it left out.
+9. **The cut.** For a first publication, the import first gets the records of other norms that the cut reads, keeps each in the evidence store under its SHA-256, and refuses the import when one cannot be fetched. The adapter reads the page as data and returns the norm entry's facts and each provision's versions, their text extracted and normalised (version 1 of each, in [`../text`](../text/README.md)). A page that is not one the adapter knows, or that is the page of another norm, is refused. The summary lists the adapter's remarks on what it could not cut cleanly, and counts by reason each block and version it left out.
 10. **One text per version.** A version the mirror does not hold is a new file. A version the mirror holds with the same text is left as it is: its file is not rewritten, so its front matter keeps the fetch it came from. A version the mirror holds with another text refuses the whole import, and nothing is written: a second import of a version may never change its text. A version taken down, whose file keeps only its front matter, refuses it the same way, and so does a [marker](../../schemas/README.md#markers) where the mirror holds a wording, or a wording where it holds a marker.
 11. **A text taken down.** A new version is not written when the version right before or right after it, in the order of their days, is a file [taken down](../../schemas/README.md#takedowns) that held the same text: a file taken down keeps the hash of the text it held, and the mirror's checks refuse two versions in a row with one text. The version is left out with a remark, as `repeats-taken-down`. The twenty-seventh additional provision of `BOE-A-2015-11724` is one: its file of 1 June 2024 dated its repeal from a day that never applied, and was taken down, so its repeal of 1 November 2024, which has the same words, is left out, and the provision ends at the file taken down.
-12. **The norm entry.** A new norm entry records this fetch, unless the norm's current entry, the one with the latest `fetched_at`, names the same raw copy. A page that changes and then changes back gains an entry each time, so the current entry is always the page as last fetched.
-13. **The cut entry.** A new [cut entry](../../schemas/README.md#texts-cut-entry1-a-line-of-manifestfoldercutsxxjsonl) records what this cut left out: each block of a provision and each version of one that the adapter or the import left out, with its block's id and title, its provision id, the version's day, a reason and the remark, and the time of the cut as `cut_at`. It is added unless the latest cut entry of this raw copy lists the same, so a cut that leaves out nothing has an entry with an empty list. The record for a norm is the latest cut entry of its current entry's raw copy: what a cell's author reads to see that a provision, or a version of one, is missing, and why.
+12. **The norm entry.** A new norm entry records this fetch, unless the norm's current entry, the one with the latest `fetched_at`, names the same raw copy and, for a first publication, lists the same raw copies of the records its cut read. The entry of a first publication gives `first_published` and lists those records in `related`, each with its link, its raw copy and when it was fetched. A page that changes and then changes back gains an entry each time, so the current entry is always the page as last fetched.
+13. **The cut entry.** A new [cut entry](../../schemas/README.md#texts-cut-entry2-a-line-of-manifestfoldercutsxxjsonl) records what this cut left out: each block of a provision and each version of one that the adapter or the import left out, with its block's id and title, its provision id, the version's day, a reason and the remark, and the time of the cut as `cut_at`. It is added unless the latest cut entry of this raw copy lists the same, so a cut that leaves out nothing has an entry with an empty list. The record for a norm is the latest cut entry of its current entry's raw copy: what a cell's author reads to see that a provision, or a version of one, is missing, and why.
 14. **The checks.** The new files and the entries are written, then the mirror's own tool writes the manifest and checks the mirror: `tools/mirror manifest`, then `tools/mirror check`. If the checks find a problem, everything the import wrote is undone, the manifest is written again, and the import is refused.
 
-Each new snapshot file says `verification: fetched`, and takes its publisher, tier and licence from the registry, its `url` from the page as fetched, and `retrieved` from the day of `fetched_at`.
+Each new snapshot file says `verification: fetched`, and takes its publisher, tier and licence from the registry, its `url` from the page as fetched, and `retrieved` from the day of `fetched_at`. A snapshot cut from a first publication also says `first_published: true`.
 
 ## The registry
 
@@ -171,7 +176,9 @@ An adapter, in [`adapter.py`](adapter.py), gives the import:
 - the norm's facts alone, read from a page without cutting its text: the same norm the cut of that page gives, with the remarks on it;
 - the cut of a page: the norm's facts for its norm entry, and every version of every provision with its title, its text in stored form, its status and, for a consolidated text, the link to the gazette issue behind it, together with remarks on what the adapter could not cut cleanly, each block and version it left out with a reason, and a count of the parts of the page that are not provisions.
 
-It writes nothing and reaches nothing: the import fetches, and the adapter reads what was fetched. It is written from the publisher's own documentation, and tested on real raw copies kept as fixtures with the credit the publisher asks for.
+A format for first publications, `FirstPublished` in the same file, gives the links and the norm's facts the same way, and the cut of a norm as its gazette first published it: each provision's first wording, held from the norm's first day, and its marker. It also names the records of other norms that its cut reads, which the import fetches and gives it.
+
+An adapter writes nothing and reaches nothing: the import fetches, and the adapter reads what was fetched. It is written from the publisher's own documentation, and tested on real raw copies kept as fixtures with the credit the publisher asks for.
 
 ## Spain: the Boletín Oficial del Estado
 
@@ -257,11 +264,83 @@ The parts of a page that are not provisions are counted, not listed: headings, t
 
 A marker is `not-held`. A version that comes into force after the day of the fetch is `not-yet-in-force`. Every other version of a provision takes the provision's status, which its latest version in force gives: `repealed` when that text is a mark such as `(Derogado)`, `(Suprimido)`, `(Sin efecto)` or `(Sin contenido)`; `annulled` when the mark is `(Anulado)`; otherwise, as when it is a marker, the norm's status. The mark stands alone, after headings only, however many, or after its label in a heading, as in `Artículo 1231. (Derogado)`. A heading is a paragraph of class `articulo` or `anexo`, or of a class that heads a book, a title, a chapter, a section or a subsection: `libro_num`, `libro_tit`, `titulo`, `titulo_num`, `titulo_tit`, `capitulo`, `capitulo_num`, `capitulo_tit`, `seccion` or `subseccion`. So the Criminal Code's `TÍTULO XIX bis`, which the agency files as a provision, is repealed by its last version: its two headings, then `(Suprimido)`. Paragraphs of white space alone, which the agency leaves after some marks, do not count.
 
+## Spain: a norm as the gazette first published it
+
+Some norms have no consolidated text: the agency holds them only as the gazette first published them. [`boe_item.py`](boe_item.py) reads such a norm from the XML that the agency serves for each item of the gazette, and cuts each provision's first wording, which [schemas/README.md](../../schemas/README.md#first-published-wordings) calls a first-published wording, with what it says and what it does not.
+
+### The item
+
+- A norm's item is `https://www.boe.es/diario_boe/xml.php?id=<norm>`, and the raw copy is that page, byte for byte. A link to it names the norm. The agency answers an identifier it does not know with `<error>`, which is refused.
+- The item is `<documento>`, whose `fecha_actualizacion` is the agency's last update of it, with `<metadatos>`, as for a consolidated text; `<analisis>`, which holds the norm's record of references to earlier norms (`anteriores`) and to later ones (`posteriores`), each with the other norm's identifier, a kind (`palabra`) and words (`texto`); and `<texto>`, the text as the gazette first published it.
+- The norm entry takes its fields as [for a consolidated text](#the-norm-entry), except that the item says `judicialmente_anulada` where the consolidated text says `estatus_anulacion`, and `updated` is the day of the item's `fecha_actualizacion`, which is written `AAAAMMDDHHMMSS`. It also gives `first_published`, and lists in `related` the records of other norms that the cut read.
+- Every wording is `authentic: false`, with the item's page, `https://www.boe.es/buscar/doc.php?id=<norm>`, as its gazette link; each marker links the item of the change that its day comes from.
+
+### Provisions
+
+- The text is a list of paragraphs, each with a class. Before the first heading is the preamble. A paragraph of class `articulo` opens an article, and the paragraphs of class `parrafo`, `parrafo_2`, `parrafo_3`, `centro_redonda` or `centro_cursiva` and the tables after it are its text. A heading of a book, a title, a chapter or a section closes it and gives the part that the next articles are in.
+- A paragraph of class `capitulo` that heads dispositions, such as `DISPOSICIONES TRANSITORIAS`, gives the kind of the provisions under it, so that `Primera.` under it is the `Disposición transitoria primera`. A single disposition, such as `DISPOSICIÓN FINAL`, with no paragraph of class `articulo` under it, is a provision of its own.
+- The closing formula, from a paragraph such as `Dado en Madrid a…` or `Por tanto,`, and the signatures (`firma_rey`, `firma_ministro`) are not provisions. Text that goes on after them is not cut, and one remark says so: the Penal Code of 1973, `BOE-A-1973-1715`, is a decree whose code follows its signatures.
+- The provision id follows [the rule of contract 1](../../schemas/README.md#provision-ids-from-spains-gazette) from the provision's title, as for a consolidated text. An item gives no anchors, so two provisions whose titles give one id are both left out as `shared-id`, with a remark.
+
+### The marker
+
+The first wording is held from the norm's first day, `fecha_vigencia`, until the provision's first later change that the norm's record lists, where a marker begins. The marker's day is the earliest of these:
+
+- A **correction of errors** marks the provisions it corrects from the first day, so that the provision has a marker and no wording. They are the provisions that the correction's own item names: in its text outside the passages it quotes, as in `En el artículo cuatro.‒Uno. e) donde dice…`, and in its reference back to the norm. When that item cannot be read, names none, or names a provision the norm does not have, the correction's words in the norm's record are read instead; when they name none, or name what the norm does not have, it marks every provision.
+- A **repeal of the whole norm**, a reference `SE DEROGA` whose words name no provision, marks every provision from the day the record gives for the norm's end, `fecha_derogacion`, or from the day its words give with «con efectos de», when that is earlier.
+- Any other **change** marks what its words name from the day its words give with «con efectos de»; otherwise from the day the changing norm was made, the last day its words give, with the year of its number where the day gives none, as `Real Decreto 33/1979, de 5 de enero` gives 1979-01-05; otherwise from the first day. The day a change was made comes no later than the day it took effect, so it can only shorten what the mirror holds. A change given effect before its own making is not seen unless the record says «con efectos de».
+- The **norm's own end**, when the record gives one and lists no repeal of the whole norm, marks every provision from that day.
+
+A day on or before the first day gives a marker from the first day, and the wording is left out. What a change names is read from its words: articles by number, in digits or in words, as in `el art. 65.2` or `los arts. 4 a 7`; dispositions by kind and ordinal; and parts, such as `el capítulo III del título VI`, by the headings they come under. Words such as «en cuanto se oponga», «determinados preceptos», or the norm named as a whole, give a change the whole norm's reach, and so do words that name nothing. Where the words name a provision or a part that the norm does not have, the changing norm's own item is read, and its reference back to this norm gives the reach; when that item cannot be read, or its reference also names what the norm does not have, the change marks every provision. The cut entry's remark says which record gave the reach.
+
+| Kind of reference | Read as |
+| --- | --- |
+| `CORRECCIÓN de errores` | A correction, as above. |
+| `SE DEROGA`, `SE MODIFICA`, `SE SUPRIME`, `SE DEJA SIN EFECTO`, `SE SUSTITUYE`, `SE DA NUEVA REDACCIÓN` and any kind the adapter does not know | A change. A repeal, a suppression, or a provision left without effect, also makes the status of what it names `repealed`. |
+| `SE AÑADE` | An addition: it marks each provision it names that the norm has, such as an article it adds a paragraph or a letter to. One it names that the norm does not have is new, marks none, and gets no wording. Words that name nothing mark every provision. |
+| `SE DECLARA` | A change when its words say `inconstitucional`, `nulidad`, `nulo`, `nula` or `anula`, which also makes the status of what it names `annulled`; nothing when they say `de aplicación`, `desestim…` or `constitucional`; otherwise a change. |
+| `SE DICTA DE CONFORMIDAD`, `SE DESARROLLA`, `CITA` | Nothing: a norm made under this one, or one that cites it, changes no wording. |
+
+A reference's words can hold several kinds in capitals, as `… y SE AÑADE los arts. …` under `SE DEROGA`, and each part is read by its own kind. Every reference read is a remark of the cut, with how it was read, so the pull request lists them.
+
+### Status of a version
+
+A marker is `not-held`. A wording takes the norm's status, except that a wording of a norm in force is `repealed` or `annulled` when a change that names its provision repealed or annulled it, and every wording of a norm that comes into force after the day of the fetch is `not-yet-in-force`.
+
+The reasons a cut entry gives:
+
+| `reason` | Rule |
+| --- | --- |
+| `corrected` | A provision that a correction of errors corrects: it has a marker from the first day and no wording. |
+| `changed-from-start` | A provision whose first change comes on or before the first day: a marker from the first day and no wording. |
+| `changed` | A wording from the day of its marker, which the item names by the provision's first change, with the remark. |
+| `no-day` | Every provision of a norm whose record gives no first day: none is cut. |
+| `cannot-cut` | A provision that holds a paragraph of a class the adapter does not know, or what text cannot show. |
+| `shared-id` | Two provisions whose titles give one id: neither is cut. |
+| `unknown-kind` | Text after the closing formula and the signatures, which is not cut. |
+
+### Known and not held
+
+The agency holds these norms, which texts cells have gaps for, only in ways the mirror does not hold:
+
+| Norm | Why it is not held |
+| --- | --- |
+| `BOE-A-1977-25701` | The Provisional Standing Orders of the Congress of Deputies of 1977: the record gives no first day, so no wording can be dated. |
+| `BOE-A-1982-16379` | The Standing Orders of the Senate of 1982: the record gives no first day, so no wording can be dated. |
+| `BOE-A-1973-1715` | The Penal Code of 1973: what would be held ends in 1974, before the first day any cell covers, and its text, which follows the decree's signatures, needs a reading of its own. |
+| `BOE-A-1976-11502` | The Law 21/1976 on political associations: what would be held ends in February 1977, before the first day any cell covers. |
+| `BOE-A-1959-10346` | Scans only: the agency serves no XML of its item, only an error. |
+| `BOE-A-1926-6265` | Scans only: the agency serves no XML of its item, only an error. |
+| `BOE-A-1953-15532` | Scans only: the agency serves no XML of its item, only an error. |
+| `BOE-A-1870-7295` | Scans only: the agency serves no XML of its item, only an error. |
+| `BOE-A-1882-6664` | Scans only: the agency serves no XML of its item, only an error. |
+
 ## Tests
 
 `python -m unittest discover -s tools/importer/tests`, or `tools/ci/checks.py tests` with the rest. They need no network and no secret: a fake site stands in for the web, and a local folder for the evidence store.
 
 - The provision ids are tested against contract 1's vectors, [`schemas/vectors/es-provision-ids.json`](../../schemas/vectors/es-provision-ids.json), which the corpus audit checks too.
+- [`tests/fixtures/boe_item/`](tests/fixtures/boe_item/README.md) holds six items of the gazette, compressed: three norms with the cases of the rule for first publications, the two records that one of them reads, and a norm whose record gives no first day.
 - [`tests/fixtures/boe/`](tests/fixtures/boe/README.md) holds five raw copies from the gazette, compressed: the Constitution, the workers' statute (a long code with many versions), a short law, a repealed law and a regional law, with the credit the agency asks for.
 - The tests show the import refusing a link off the approved list, a redirect off the list, an oversized response and a second import of a version with another text, and undoing what it wrote when the mirror's checks refuse it. They show the cut entry it adds, and none when the latest one of the raw copy lists the same, and a version next to a file taken down that held its text left out, with its reason.
 - The collection's tests show a run recording each norm without a snapshot file, with the norm entry an import writes; a second run fetching only what the list says changed, and recording only the pages that did; a recorded norm cut later from the store into the same files, byte for byte, as a fresh import; and a run going on past a norm it cannot record, stopping after five refusals in a row or when its time is up, and undoing what the checks refuse.

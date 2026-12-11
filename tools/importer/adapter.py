@@ -8,6 +8,7 @@ fills a template from it.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -26,6 +27,9 @@ REASONS = (
     "no-provision-id",
     "shared-id",
     "repeats-taken-down",
+    "corrected",
+    "changed-from-start",
+    "changed",
 )
 """Why a block or a version is left out, as contract 1's cut entries say it."""
 
@@ -107,6 +111,9 @@ class Cut:
     """Each block of a provision, or version of one, that the cut leaves out, in page order."""
     blocks: tuple[tuple[str, str | None, str | None], ...] = ()
     """Each provision cut, with the id and the title of its block in the page."""
+    first_published: bool = False
+    """Whether the page is the norm as its gazette first published it, not a consolidated text:
+    each wording is the first one, held from the norm's first day until its marker."""
 
     @property
     def provisions(self) -> int:
@@ -157,5 +164,47 @@ class Adapter(Protocol):
             data: the page's bytes as fetched.
             retrieved: the day the page was fetched, YYYY-MM-DD, against which
                 versions not yet in force are told apart.
+        """
+        ...
+
+
+class FirstPublished(Protocol):
+    """A publisher format for a norm as its gazette first published it, not consolidated.
+
+    Its cut holds each provision's first wording from the norm's first day,
+    and a marker from the first later change that the norm's record lists for
+    it. To read some changes it needs the records of other norms, such as a
+    correction of errors: related() names them, the import fetches each and
+    keeps it in the evidence store, and cut() reads them.
+    """
+
+    @property
+    def accept(self) -> str | None:
+        """Return the media type the import asks for, when the publisher serves several."""
+        ...
+
+    def norm_url(self, norm: str) -> str:
+        """Return the link of the norm's first publication, from the publisher's identifier."""
+        ...
+
+    def norm_from_link(self, url: str) -> str | None:
+        """Return the norm a link to a first publication is about, or None for any other link."""
+        ...
+
+    def read_norm(self, data: bytes, retrieved: str) -> tuple[Norm, tuple[str, ...]]:
+        """Read what a fetched page says about the whole norm, without cutting its text."""
+        ...
+
+    def related(self, data: bytes) -> tuple[str, ...]:
+        """Return the norms whose records the cut of a fetched page also reads."""
+        ...
+
+    def cut(self, data: bytes, retrieved: str, related: Mapping[str, bytes] | None = None) -> Cut:
+        """Cut a fetched page into a norm and its provisions' first wordings and markers.
+
+        Args:
+            data: the page's bytes as fetched.
+            retrieved: the day the page was fetched, YYYY-MM-DD.
+            related: the records related() names, by norm, as fetched.
         """
         ...

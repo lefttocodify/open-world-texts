@@ -946,8 +946,10 @@ class Rules(unittest.TestCase):
                 ("a7", "Artículo 7", None, None, "shared-id"),
             ],
         )
+        first_published = {"corrected", "changed-from-start", "changed"}
         self.assertEqual(
-            {i.reason for i in cut.left_out}, set(adapter.REASONS) - {"repeats-taken-down"}
+            {i.reason for i in cut.left_out},
+            set(adapter.REASONS) - {"repeats-taken-down", *first_published},
         )
         for item in cut.left_out:
             with self.subTest(item.block, reason=item.reason):

@@ -113,7 +113,7 @@ class Collect(unittest.TestCase):
     ) -> importer.Steps:
         used = site or self.site
 
-        def page(source: importer.Source, chosen: adapter.Adapter) -> fetch.Page:
+        def page(source: importer.Source, chosen: importer.Format) -> fetch.Page:
             found = fetch.fetch(source.url, source.domains, LIMITS, chosen.accept, used.open)
             return fetch.Page(found.url, found.data, found.content_type, fetched_at)
 

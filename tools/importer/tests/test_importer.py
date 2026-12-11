@@ -29,7 +29,7 @@ import importer_fixtures
 import manifest_files
 import registry
 import store
-from importer_fixtures import API, FETCHED_AT, LIMITS, Response, Site
+from importer_fixtures import API, FETCHED_AT, ITEM, LIMITS, RECORDS, Response, Site
 
 NORM = "BOE-A-2018-16672"
 URL = f"{API}/id/{NORM}"
@@ -123,7 +123,7 @@ class Import(unittest.TestCase):
     ) -> importer.Steps:
         used = site or self.site
 
-        def page(source: importer.Source, chosen: adapter.Adapter) -> fetch.Page:
+        def page(source: importer.Source, chosen: importer.Format) -> fetch.Page:
             found = fetch.fetch(source.url, source.domains, limits, chosen.accept, used.open)
             return fetch.Page(found.url, found.data, found.content_type, fetched_at)
 
@@ -589,6 +589,153 @@ class Import(unittest.TestCase):
         with self.assertRaisesRegex(importer.ImportRefusedError, "not accepted"):
             self.run_import()
         self.assertEqual(self.site.requests, [])
+
+
+class FirstPublished(unittest.TestCase):
+    def setUp(self) -> None:
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.laws = importer_fixtures.laws(self.folder / "laws")
+        self.mirror = importer_fixtures.mirror(self.folder / "mirror")
+        self.keep = store.LocalStore(self.folder / "evidence")
+        self.site = Site(importer_fixtures.item_pages(ITEM, *RECORDS))
+        self.before = importer_fixtures.files(self.mirror)
+
+    def steps(
+        self, site: Site | None = None, fetched_at: str = FETCHED_AT, *, related: bool = True
+    ) -> importer.Steps:
+        used = site or self.site
+
+        def page(source: importer.Source, chosen: importer.Format) -> fetch.Page:
+            found = fetch.fetch(source.url, source.domains, LIMITS, chosen.accept, used.open)
+            return fetch.Page(found.url, found.data, found.content_type, fetched_at)
+
+        def record(source: importer.Source, other: str, chosen: importer.Format) -> fetch.Page:
+            link = chosen.norm_url(other)
+            found = fetch.fetch(link, source.domains, LIMITS, chosen.accept, used.open)
+            return fetch.Page(found.url, found.data, found.content_type, fetched_at)
+
+        return importer.Steps(
+            self.keep,
+            page,
+            None,
+            importer_fixtures.check,
+            lambda: fetched_at,
+            related_page=record if related else None,
+        )
+
+    def run_import(
+        self, target: str = importer_fixtures.item_link(ITEM), steps: importer.Steps | None = None
+    ) -> importer.Report:
+        request = importer.Request("ES", target)
+        return importer.import_norm(request, self.mirror, self.laws, steps or self.steps())
+
+    def norm_lines(self) -> list[dict[str, object]]:
+        path = self.mirror / importer.norm_file("ES", ITEM)
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+    def fields(self, path: str) -> dict[str, front_matter.Value]:
+        data = (self.mirror / path).read_bytes()
+        fields, problems = front_matter.parse(front_matter.split(data).front_matter)
+        self.assertEqual(problems, [])
+        return fields
+
+    def test_an_item_s_link_imports_the_norm_as_its_gazette_first_published_it(self) -> None:
+        report = self.run_import()
+        self.assertTrue(report.cut.first_published)
+        self.assertEqual([record.norm for record in report.related], ["BOE-A-1979-364", RECORDS[0]])
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+        link = importer_fixtures.item_link(ITEM)
+        self.assertEqual(
+            [url for _, url, _ in self.site.requests],
+            [
+                link,
+                importer_fixtures.item_link("BOE-A-1979-364"),
+                importer_fixtures.item_link(RECORDS[0]),
+            ],
+        )
+        wording = self.fields(f"ES/{ITEM.lower()}/articulo-1@1977-03-24.es.md")
+        expected = {
+            "authentic": False,
+            "gazette": f"https://www.boe.es/buscar/doc.php?id={ITEM}",
+            "status": "repealed",
+            "url": link,
+            "raw_sha256": report.copy.raw_sha256,
+            "first_published": True,
+        }
+        self.assertEqual({name: wording[name] for name in expected}, expected)
+        marker = self.fields(f"ES/{ITEM.lower()}/articulo-1@1985-06-21.es.md")
+        self.assertEqual(
+            (marker["status"], marker["gazette"], marker["first_published"]),
+            ("not-held", "https://www.boe.es/buscar/doc.php?id=BOE-A-1985-11672", True),
+        )
+        [entry] = self.norm_lines()
+        self.assertEqual((entry["url"], entry["first_published"]), (link, True))
+        self.assertEqual(
+            entry["related"],
+            [
+                {
+                    "norm": norm,
+                    "url": importer_fixtures.item_link(norm),
+                    "raw_sha256": store.digest(importer_fixtures.item(norm)),
+                    "fetched_at": FETCHED_AT,
+                }
+                for norm in RECORDS
+            ],
+        )
+        for norm in RECORDS:
+            with self.subTest(norm):
+                self.assertTrue(self.keep.has(store.digest(importer_fixtures.item(norm))))
+        lines = importer.summary(report)
+        self.assertIn("  records of other norms read: 2", lines)
+        self.assertTrue(any(line.startswith("  as first published:") for line in lines))
+
+    def test_the_norm_s_identifier_is_cut_as_first_published_once_its_entry_is_one(self) -> None:
+        self.assertIsNone(importer.first_publication(self.mirror, "ES", ITEM))
+        self.run_import()
+        self.assertIsNotNone(importer.first_publication(self.mirror, "ES", ITEM))
+        again = self.run_import(ITEM, self.steps(fetched_at="2026-12-11T09:00:00Z"))
+        self.assertTrue(again.cut.first_published)
+        self.assertEqual((again.written, again.norm_file, again.cut_file), ((), None, None))
+        self.assertEqual(len(self.norm_lines()), 1)
+
+    def test_a_record_that_changes_gives_the_norm_a_new_entry(self) -> None:
+        self.run_import()
+        pages = importer_fixtures.item_pages(ITEM, *RECORDS)
+        changed = importer_fixtures.item(RECORDS[0]) + b"\n"
+        pages[importer_fixtures.item_link(RECORDS[0])] = Response(body=changed)
+        later = self.run_import(steps=self.steps(Site(pages), "2026-12-11T09:00:00Z"))
+        self.assertEqual(later.written, ())
+        self.assertEqual(later.norm_file, importer.norm_file("ES", ITEM))
+        held = [line["related"] for line in self.norm_lines()]
+        self.assertEqual(
+            [records[0]["raw_sha256"] for records in held if isinstance(records, list)],
+            [store.digest(importer_fixtures.item(RECORDS[0])), store.digest(changed)],
+        )
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+
+    def test_a_cut_that_needs_records_the_steps_cannot_get_is_refused(self) -> None:
+        with self.assertRaisesRegex(importer.ImportRefusedError, "which this import cannot get"):
+            self.run_import(steps=self.steps(related=False))
+        self.assertEqual(importer_fixtures.files(self.mirror), self.before)
+
+    def test_a_record_that_cannot_be_fetched_refuses_the_import(self) -> None:
+        site = Site(importer_fixtures.item_pages(ITEM, "BOE-A-1979-364"))
+        with self.assertRaises(fetch.FetchError):
+            self.run_import(steps=self.steps(site))
+        self.assertEqual(importer_fixtures.files(self.mirror), self.before)
+
+    def test_a_norm_held_as_first_published_is_cut_from_the_store_with_its_records(self) -> None:
+        first = self.run_import()
+        written = {path: (self.mirror / path).read_bytes() for path in first.written}
+        for path in written:
+            (self.mirror / path).unlink()
+        kept = importer.stored_steps(self.keep, self.mirror)
+        steps = dataclasses.replace(kept, check=importer_fixtures.check)
+        again = self.run_import(ITEM, steps)
+        self.assertEqual(again.written, first.written)
+        for path, data in written.items():
+            self.assertEqual((self.mirror / path).read_bytes(), data)
+        self.assertEqual(len(self.norm_lines()), 1)
 
 
 class ListNorms(unittest.TestCase):

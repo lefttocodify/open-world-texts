@@ -18,7 +18,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "mirror"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lint"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "store"))
 
-import adapter
 import commit_msg
 import fetch
 import front_matter
@@ -173,16 +172,23 @@ class Run(unittest.TestCase):
                 kept.keep, kept.fetch_page, None, importer_fixtures.check, self.clock
             )
 
-        def page(source: importer.Source, chosen: adapter.Adapter) -> fetch.Page:
+        def page(source: importer.Source, chosen: importer.Format) -> fetch.Page:
             found = fetch.fetch(source.url, source.domains, LIMITS, chosen.accept, self.site.open)
             return fetch.Page(found.url, found.data, None, importer_fixtures.FETCHED_AT)
 
         def made(url: str) -> str:
             return f"https://web.archive.org/web/20261210084420/{url}"
 
+        def record(source: importer.Source, other: str, chosen: importer.Format) -> fetch.Page:
+            link = chosen.norm_url(other)
+            found = fetch.fetch(link, source.domains, LIMITS, chosen.accept, self.site.open)
+            return fetch.Page(found.url, found.data, None, importer_fixtures.FETCHED_AT)
+
         keep = store.LocalStore(self.folder / "evidence")
         asked = made if capture_pages else None
-        return importer.Steps(keep, page, asked, importer_fixtures.check, self.clock)
+        return importer.Steps(
+            keep, page, asked, importer_fixtures.check, self.clock, related_page=record
+        )
 
     def clock(self) -> str:
         return f"2026-12-10T09:00:{len(self.made):02d}Z"
@@ -241,6 +247,22 @@ class Prepare(Run):
         self.assertIn(f"\n{URL}\n", message)
         self.assertIn("2 new snapshot files, a new norm entry and\na new cut entry", message)
         self.assertTrue(message.endswith("\n\nRequested in #12.\n"))
+
+    def test_a_norm_as_its_gazette_first_published_it_says_so(self) -> None:
+        records = importer_fixtures.RECORDS
+        self.site = Site(importer_fixtures.item_pages(importer_fixtures.ITEM, *records))
+        link = importer_fixtures.item_link(importer_fixtures.ITEM)
+        self.assertEqual(self.prepare(self.environ(dispatch(link, capture="false"))), 0)
+        details = json.loads((self.result / job.REQUEST).read_text(encoding="utf-8"))
+        self.assertEqual(details["title"], "feat(ES): import BOE-A-1977-7445 as first published")
+        message = (self.result / job.MESSAGE).read_text(encoding="utf-8")
+        signed = f"{message}\nSigned-off-by: a[bot] <1+a[bot]@users.noreply.github.com>\n"
+        self.assertEqual(commit_msg.check_message(signed), [])
+        said = " ".join(message.split())
+        self.assertIn("Cut from the norm as its gazette first published it", said)
+        self.assertIn("read the records of BOE-A-1979-364, BOE-A-1977-9741", said)
+        body = (self.result / job.BODY).read_text(encoding="utf-8")
+        self.assertIn("  records of other norms read: 2", body)
 
     def test_an_accepted_source_request_records_who_asked(self) -> None:
         self.assertEqual(self.prepare(self.environ(ISSUE, "issues")), 0)

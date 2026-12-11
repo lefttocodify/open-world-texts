@@ -208,6 +208,8 @@ def branch_name(report: importer.Report) -> str:
 def subject(report: importer.Report) -> str:
     """Return the subject of an import's commit, which is also the pull request's title."""
     norm = report.cut.norm
+    if report.cut.first_published:
+        return f"feat({report.source.jurisdiction}): import {norm.norm} as first published"
     updated = f", as updated on {norm.updated}" if norm.updated else ""
     return f"feat({report.source.jurisdiction}): import {norm.norm}{updated}"
 
@@ -223,9 +225,14 @@ def commit_message(report: importer.Report, ask: Ask) -> str:
     files = f"{written} new snapshot file{'s' if written != 1 else ''}"
     entry = "a new norm entry" if report.norm_file else "no new norm entry"
     cut_entry = "a new cut entry" if report.cut_file else "no new cut entry"
+    page = (
+        "the norm as its gazette first published it"
+        if cut.first_published
+        else ("the publisher's page")
+    )
     paragraphs = [
         _paragraph(
-            f"Cut from the publisher's page, fetched at {copy.page.fetched_at}, whose raw "
+            f"Cut from {page}, fetched at {copy.page.fetched_at}, whose raw "
             f"copy is {copy.raw_sha256} in the evidence store:"
         )
         + f"\n{copy.page.url}",
@@ -234,6 +241,14 @@ def commit_message(report: importer.Report, ask: Ask) -> str:
             f"{entry} and {cut_entry}, and the manifest, written by the import workflow."
         ),
     ]
+    if report.related:
+        norms = ", ".join(record.norm for record in report.related)
+        paragraphs.append(
+            _paragraph(
+                f"The cut also read the records of {norms}, each kept in the evidence "
+                f"store; the norm entry lists their raw copies."
+            )
+        )
     if ask.issue is not None:
         paragraphs.append(f"Requested in #{ask.issue}.")
     return f"{subject(report)}\n\n" + "\n\n".join(paragraphs) + "\n"

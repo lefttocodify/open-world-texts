@@ -7,6 +7,9 @@
         --laws ../open-world-laws --store r2 --capture
     python tools/importer/importer.py import ES BOE-A-2015-11430
         --laws ../open-world-laws --store r2 --stored
+    python tools/importer/importer.py import ES
+        https://www.boe.es/diario_boe/xml.php?id=BOE-A-1980-720
+        --laws ../open-world-laws --store r2 --capture
     python tools/importer/importer.py norms ES --laws ../open-world-laws
     python tools/importer/importer.py collection ES
         --laws ../open-world-laws --store local:../evidence --limit 1000
@@ -16,9 +19,12 @@ the main repository's registry, fetches the page within the limits of
 tools/import.toml, keeps its bytes in the evidence store, asks a web archive
 for a capture when told to, cuts the page with the publisher's adapter,
 writes the snapshot files, the norm entry and the cut entry, and runs the
-mirror's checks, which also write the manifest. The collection command records a batch of a
-collection's norms without cutting them: the raw copy and the norm entry
-only. README.md gives every rule.
+mirror's checks, which also write the manifest. A link to a norm as its
+gazette first published it, or the identifier of a norm whose current entry
+is of one, is cut by the jurisdiction's format for first publications, which
+also reads the records of other norms that the cut needs. The collection
+command records a batch of a collection's norms without cutting them: the raw
+copy and the norm entry only. README.md gives every rule.
 """
 
 from __future__ import annotations
@@ -41,6 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "store"))
 
 import adapter
 import boe
+import boe_item
 import capture
 import collection
 import evidence
@@ -61,6 +68,12 @@ ROOT = Path(__file__).resolve().parents[2]
 
 ADAPTERS: dict[str, adapter.Adapter] = {"ES": boe.ADAPTER}
 """The publisher format of each jurisdiction whose texts the import can cut."""
+FIRST_PUBLISHED: dict[str, adapter.FirstPublished] = {"ES": boe_item.ADAPTER}
+"""The format of each jurisdiction whose norms the import can cut as their gazette first
+published them, for a norm of which the publisher holds no consolidated text."""
+
+type Format = adapter.Adapter | adapter.FirstPublished
+"""A publisher format the import can cut with."""
 
 LOGIN_RE = re.compile(r"[A-Za-z0-9](?:-?[A-Za-z0-9])*")
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
@@ -98,13 +111,17 @@ class Steps:
 
     keep: store.Store
     """The evidence store, which keeps every raw copy under its SHA-256."""
-    fetch_page: Callable[[Source, adapter.Adapter], fetch.Page]
+    fetch_page: Callable[[Source, Format], fetch.Page]
     capture_page: Callable[[str], str | None] | None
     """Asks a web archive for a capture and returns its link; None when no capture is asked."""
     check: Callable[[Path], list[str]]
     """Runs the mirror's checks on a checkout and returns the problems."""
     clock: Callable[[], str] = lambda: time.strftime(TIME_FORMAT, time.gmtime())
     """Says the time now, in UTC, for a cut entry's cut_at."""
+    related_page: Callable[[Source, str, Format], fetch.Page] | None = None
+    """Gets the record of another norm that the cut of a first publication reads, given the
+    source of the norm cut and the other norm; None where none can be had, which refuses
+    an import whose cut needs one."""
 
 
 @dataclass(frozen=True)
@@ -131,6 +148,24 @@ class Copy:
 
 
 @dataclass(frozen=True)
+class Related:
+    """The record of another norm that the cut of a first publication read, as fetched and kept."""
+
+    norm: str
+    page: fetch.Page
+    raw_sha256: str
+
+    def item(self) -> dict[str, object]:
+        """Write it as the norm entry's related list gives it."""
+        return {
+            "norm": self.norm,
+            "url": self.page.url,
+            "raw_sha256": self.raw_sha256,
+            "fetched_at": self.page.fetched_at,
+        }
+
+
+@dataclass(frozen=True)
 class Report:
     """What an import did."""
 
@@ -145,9 +180,11 @@ class Report:
     """Each block or version left out: those the cut left out, then those the import did."""
     cut_file: str | None = None
     """The cut file the new cut entry went to; None when the raw copy's latest lists the same."""
+    related: tuple[Related, ...] = ()
+    """The records of other norms that the cut of a first publication read, by norm."""
 
 
-def resolve(entry: registry.Entry, chosen: adapter.Adapter, target: str) -> Source:
+def resolve(entry: registry.Entry, chosen: Format, target: str) -> Source:
     """Find the norm and the page that an official link, or a norm's identifier, names.
 
     Raises:
@@ -213,6 +250,7 @@ def snapshot_files(
             "capture": copy.capture,
             "capture_url": copy.capture_url,
             "sha256": store.digest(text),
+            "first_published": True if cut.first_published else None,
         }
         files[layout.snapshot_path(key)] = (
             front_matter.OPEN + front_matter.render(fields) + b"---\n" + text
@@ -221,10 +259,23 @@ def snapshot_files(
 
 
 def norm_entry(
-    source: Source, norm: adapter.Norm, copy: Copy, licence_class: str
+    source: Source,
+    norm: adapter.Norm,
+    copy: Copy,
+    licence_class: str,
+    related: tuple[Related, ...] | None = None,
 ) -> dict[str, object]:
-    """Write the norm entry of a fetch: what the publisher says about the whole norm."""
-    return {
+    """Write the norm entry of a fetch: what the publisher says about the whole norm.
+
+    Args:
+        source: the norm and its publisher.
+        norm: what the page says about the norm.
+        copy: the raw copy fetched.
+        licence_class: the class of the publisher's licence.
+        related: for a first publication, the records of other norms its cut
+            read, which the entry lists by norm; None for a consolidated text.
+    """
+    entry: dict[str, object] = {
         "jurisdiction": source.jurisdiction,
         "norm": norm.norm,
         "title": norm.title,
@@ -242,6 +293,10 @@ def norm_entry(
         "licence": source.publisher.licence,
         "licence_class": licence_class,
     }
+    if related is not None:
+        entry["first_published"] = True
+        entry["related"] = [record.item() for record in sorted(related, key=lambda r: r.norm)]
+    return entry
 
 
 def norm_file(jurisdiction: str, norm: str) -> str:
@@ -487,6 +542,63 @@ def repeats_taken_down(
     return kept, left
 
 
+def first_publication(
+    mirror: Path, jurisdiction: str, target: str
+) -> adapter.FirstPublished | None:
+    """Return the format to cut with when the import is of a first publication; None otherwise.
+
+    It is when the target is a link to a norm as its gazette first published
+    it, or the norm's identifier and the norm's current entry is of such a
+    page. Any other target is cut as a consolidated text.
+    """
+    chosen = FIRST_PUBLISHED.get(jurisdiction)
+    if chosen is None:
+        return None
+    if "://" in target:
+        return chosen if chosen.norm_from_link(target) is not None else None
+    current = current_entry(mirror, jurisdiction, target)
+    return chosen if current is not None and current.get("first_published") is True else None
+
+
+def related_records(
+    chosen: adapter.FirstPublished, source: Source, page: fetch.Page, steps: Steps
+) -> tuple[Related, ...]:
+    """Get and keep the records of other norms that the cut of a first publication reads.
+
+    Raises:
+        ImportRefusedError: the adapter does not take the page, or the steps
+            cannot get the records.
+        fetch.FetchError, store.StoreError: as their names say.
+    """
+    try:
+        wanted = chosen.related(page.data)
+    except ValueError as error:
+        message = f"{page.url}: {error}"
+        raise ImportRefusedError(message) from error
+    get = steps.related_page
+    if not wanted:
+        return ()
+    if get is None:
+        message = (
+            f"the cut of {source.norm} reads the records of {', '.join(wanted)}, "
+            f"which this import cannot get"
+        )
+        raise ImportRefusedError(message)
+    records: list[Related] = []
+    for other in wanted:
+        got = get(source, other, chosen)
+        records.append(Related(other, got, steps.keep.put(got.data)))
+    return tuple(records)
+
+
+def _same_records(current: Mapping[str, object], related: tuple[Related, ...]) -> bool:
+    """Say whether a norm entry lists the same records of other norms, by their raw copies."""
+    listed = current.get("related")
+    items = listed if isinstance(listed, list) else []
+    held = sorted((str(item.get("norm")), str(item.get("raw_sha256"))) for item in items)
+    return held == sorted((record.norm, record.raw_sha256) for record in related)
+
+
 def made_after(link: str, fetched_at: str) -> bool:
     """Say whether a capture's link shows it was made when a page was fetched, or later.
 
@@ -496,6 +608,43 @@ def made_after(link: str, fetched_at: str) -> bool:
     """
     made = layout.capture_time(link)
     return made is not None and made >= fetched_at
+
+
+def _format(
+    mirror: Path, jurisdiction: str, target: str
+) -> tuple[Format, adapter.FirstPublished | None]:
+    """Return the format to cut with, and it again when it is one of a first publication.
+
+    Raises:
+        ImportRefusedError: no format is written for the jurisdiction.
+    """
+    first = first_publication(mirror, jurisdiction, target)
+    chosen: Format | None = first if first is not None else ADAPTERS.get(jurisdiction)
+    if chosen is None:
+        message = f"no publisher format is written for {jurisdiction}; its texts come in by hand"
+        raise ImportRefusedError(message)
+    return chosen, first
+
+
+def _cut(
+    chosen: Format,
+    first: adapter.FirstPublished | None,
+    page: fetch.Page,
+    related: tuple[Related, ...] | None,
+) -> adapter.Cut:
+    """Cut a fetched page, giving the cut of a first publication the records it reads.
+
+    Raises:
+        ImportRefusedError: the format does not take the page.
+    """
+    try:
+        if first is not None and related is not None:
+            records = {record.norm: record.page.data for record in related}
+            return first.cut(page.data, page.fetched_at[:10], records)
+        return chosen.cut(page.data, page.fetched_at[:10])
+    except ValueError as error:
+        message = f"{page.url}: {error}"
+        raise ImportRefusedError(message) from error
 
 
 def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Report:
@@ -519,23 +668,17 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
         message = f"'{requested_by}' is not a GitHub account name"
         raise ImportRefusedError(message)
     entry = registry.load(laws, jurisdiction)
-    chosen = ADAPTERS.get(jurisdiction)
-    if chosen is None:
-        message = f"no publisher format is written for {jurisdiction}; its texts come in by hand"
-        raise ImportRefusedError(message)
+    chosen, first = _format(mirror, jurisdiction, request.target)
     source = resolve(entry, chosen, request.target)
     licence_class = open_licence(licences.load(mirror), source)
     page = steps.fetch_page(source, chosen)
     raw_sha256 = steps.keep.put(page.data)
+    related = related_records(first, source, page, steps) if first is not None else None
     capture_url = steps.capture_page(page.url) if steps.capture_page is not None else None
     if capture_url is not None and not made_after(capture_url, page.fetched_at):
         capture_url = None
     state = "none" if steps.capture_page is None else "captured" if capture_url else "failed"
-    try:
-        cut = chosen.cut(page.data, page.fetched_at[:10])
-    except ValueError as error:
-        message = f"{page.url}: {error}"
-        raise ImportRefusedError(message) from error
+    cut = _cut(chosen, first, page, related)
     if cut.norm.norm != source.norm:
         message = f"{page.url} is the page of {cut.norm.norm}, not of {source.norm}"
         raise ImportRefusedError(message)
@@ -546,8 +689,12 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
     entries: list[tuple[str, str]] = []
     entry_path = norm_file(jurisdiction, cut.norm.norm)
     current = current_entry(mirror, jurisdiction, cut.norm.norm)
-    if current is None or current.get("raw_sha256") != raw_sha256:
-        line = manifest_files.line(norm_entry(source, cut.norm, copy, licence_class))
+    if (
+        current is None
+        or current.get("raw_sha256") != raw_sha256
+        or (related is not None and not _same_records(current, related))
+    ):
+        line = manifest_files.line(norm_entry(source, cut.norm, copy, licence_class, related))
         entries.append((entry_path, line))
     items = [left_out_item(item) for item in left_out]
     latest = latest_cut(mirror, jurisdiction, cut.norm.norm, raw_sha256)
@@ -581,6 +728,7 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
         cut_file(jurisdiction, cut.norm.norm)
         if cut_file(jurisdiction, cut.norm.norm) in written
         else None,
+        related or (),
     )
 
 
@@ -610,6 +758,7 @@ def summary(report: Report) -> list[str]:
         f"  raw copy {copy.raw_sha256}: {len(copy.page.data)} bytes from {copy.page.url},",
         f"  fetched {copy.page.fetched_at}, kept in {copy.store}",
         f"  capture: {copy.capture}" + (f", {copy.capture_url}" if copy.capture_url else ""),
+        *_first_published(report),
         f"  {cut.provisions} provisions, {len(cut.versions)} versions"
         + (f", {markers} of them markers" if markers else "")
         + f": {len(report.written)} files written, {len(report.unchanged)} already in the mirror",
@@ -640,6 +789,22 @@ def summary(report: Report) -> list[str]:
     lines.append(f"  cut cleanly: {clean}")
     lines.extend(f"    {remark}" for remark in remarks)
     return lines
+
+
+def _first_published(report: Report) -> list[str]:
+    """Say what the import of a first publication read besides its page, in lines of text."""
+    if not report.cut.first_published:
+        return []
+    return [
+        "  as first published: each wording is the one the gazette first published, "
+        "held from the norm's first day until its marker",
+        f"  records of other norms read: {len(report.related)}",
+        *(
+            f"    {record.norm}: raw copy {record.raw_sha256}, {len(record.page.data)} bytes "
+            f"from {record.page.url}, fetched {record.page.fetched_at}"
+            for record in report.related
+        ),
+    ]
 
 
 def list_norms(
@@ -998,7 +1163,7 @@ def fetching_steps(keep: store.Store, mirror: Path, *, capture_pages: bool) -> S
     """
     limits = fetch.load_limits(mirror)
 
-    def fetched(source: Source, chosen: adapter.Adapter) -> fetch.Page:
+    def fetched(source: Source, chosen: Format) -> fetch.Page:
         return fetch.fetch(source.url, source.domains, limits, chosen.accept)
 
     asked = None
@@ -1009,7 +1174,25 @@ def fetching_steps(keep: store.Store, mirror: Path, *, capture_pages: bool) -> S
             return capture.request_capture(url, settings)
 
         asked = asked_for
-    return Steps(keep, fetched, asked, mirror_checks)
+    return Steps(keep, fetched, asked, mirror_checks, related_page=fetching_related(mirror))
+
+
+def fetching_related(mirror: Path) -> Callable[[Source, str, Format], fetch.Page]:
+    """Return what fetches the record of another norm, within the limits, from its own link.
+
+    Raises:
+        fetch.FetchError: the settings are wrong.
+    """
+    limits = fetch.load_limits(mirror)
+
+    def fetched(source: Source, other: str, chosen: Format) -> fetch.Page:
+        try:
+            url = chosen.norm_url(other)
+        except ValueError as error:
+            raise ImportRefusedError(str(error)) from error
+        return fetch.fetch(url, source.domains, limits, chosen.accept)
+
+    return fetched
 
 
 def stored_steps(keep: store.Store, mirror: Path) -> Steps:
@@ -1020,7 +1203,7 @@ def stored_steps(keep: store.Store, mirror: Path) -> Steps:
     fetch of the same bytes at the same time writes, and no new norm entry.
     """
 
-    def stored(source: Source, _chosen: adapter.Adapter) -> fetch.Page:
+    def stored(source: Source, _chosen: Format) -> fetch.Page:
         current = current_entry(mirror, source.jurisdiction, source.norm)
         if current is None:
             message = f"the mirror has no norm entry of {source.norm}, so no raw copy to cut"
@@ -1030,7 +1213,22 @@ def stored_steps(keep: store.Store, mirror: Path) -> Steps:
         )
         return fetch.Page(url, keep.get(raw_sha256), None, fetched_at)
 
-    return Steps(keep, stored, None, mirror_checks)
+    def stored_related(source: Source, other: str, _chosen: Format) -> fetch.Page:
+        current = current_entry(mirror, source.jurisdiction, source.norm) or {}
+        listed = current.get("related")
+        for item in listed if isinstance(listed, list) else []:
+            if isinstance(item, dict) and item.get("norm") == other:
+                raw_sha256, url, fetched_at = (
+                    str(item.get(name)) for name in ("raw_sha256", "url", "fetched_at")
+                )
+                return fetch.Page(url, keep.get(raw_sha256), None, fetched_at)
+        message = (
+            f"the current entry of {source.norm} lists no record of {other}, "
+            f"so its raw copy cannot be cut from the store"
+        )
+        raise ImportRefusedError(message)
+
+    return Steps(keep, stored, None, mirror_checks, related_page=stored_related)
 
 
 def _steps(arguments: argparse.Namespace, mirror: Path) -> Steps:
@@ -1051,10 +1249,10 @@ def _steps(arguments: argparse.Namespace, mirror: Path) -> Steps:
         data = arguments.raw.read_bytes()
         fetched_at = str(arguments.fetched_at)
 
-        def saved(source: Source, _chosen: adapter.Adapter) -> fetch.Page:
+        def saved(source: Source, _chosen: Format) -> fetch.Page:
             return fetch.Page(source.url, data, None, fetched_at)
 
-        return Steps(keep, saved, None, mirror_checks)
+        return Steps(keep, saved, None, mirror_checks, related_page=fetching_related(mirror))
     return fetching_steps(keep, mirror, capture_pages=arguments.capture)
 
 
@@ -1105,7 +1303,12 @@ def _parser() -> argparse.ArgumentParser:
     one.add_argument("--store", required=True, help="the evidence store: local:<folder> or r2")
     one.add_argument("--capture", action="store_true", help="ask a web archive for a capture")
     one.add_argument("--requested-by", help="the GitHub account that asked for the import")
-    one.add_argument("--raw", type=Path, help="cut a raw copy saved earlier instead of fetching")
+    one.add_argument(
+        "--raw",
+        type=Path,
+        help="cut a raw copy saved earlier instead of fetching; the records of other norms "
+        "that a first publication's cut reads are fetched",
+    )
     one.add_argument("--fetched-at", help="with --raw: when it was fetched, YYYY-MM-DDTHH:MM:SSZ")
     one.add_argument(
         "--stored",
