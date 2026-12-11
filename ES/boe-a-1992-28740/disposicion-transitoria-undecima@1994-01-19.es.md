@@ -1,0 +1,30 @@
+---
+provision: boe-a-1992-28740/disposicion-transitoria-undecima
+version: 1994-01-19
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-1993-31087
+act: "BOE-A-1992-28740"
+status: in-force
+requested_by:
+title: "Tipos impositivos"
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1992-28740
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: 823351eac81f47626720616feb898e91d609ec0bb096e3ac0252c78edf3543c5
+fetched_at: 2026-12-11T08:45:26Z
+capture: failed
+capture_url:
+sha256: b5fb887765fe2c1b6c66dbdd248af6fe0404d60a08935832e499c7c5d1c7d981
+---
+Disposición transitoria undécima. Tipos impositivos.
+
+Durante el año 1994 tributarán al tipo impositivo del 15 por 100 los servicios de transporte aéreo y marítimo de viajeros y sus equipajes.
+
+Antes de 31 de diciembre de 1996, las Leyes de Presupuestos Generales del Estado, considerando la evolución de las variables económicas y el nivel de cumplimiento en el impuesto, determinarán la fecha de comienzo de la aplicación del tipo impositivo del 6 por 100 a los servicios a que se refiere esta disposición.
