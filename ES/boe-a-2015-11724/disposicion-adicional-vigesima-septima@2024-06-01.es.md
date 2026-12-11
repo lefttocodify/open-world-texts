@@ -23,6 +23,3 @@ capture: failed
 capture_url:
 sha256: 7b61eb72bb4756d3b199bcb57aa2d6d411cf467a2048563bb18cca8c8797ed2b
 ---
-Disposición adicional vigésima séptima. Subsidio extraordinario por desempleo.
-
-(Derogada)
