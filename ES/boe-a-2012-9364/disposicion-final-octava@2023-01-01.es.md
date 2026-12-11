@@ -1,0 +1,28 @@
+---
+provision: boe-a-2012-9364/disposicion-final-octava
+version: 2023-01-01
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2022-22128
+act: "BOE-A-2012-9364"
+status: repealed
+requested_by:
+title: "Derechos sindicales en el ámbito del sector público"
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2012-9364
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: decree
+raw_sha256: 1297d33cd0e9e7776541d06000d352162e899b36444496ee46f9066f34e0a586
+fetched_at: 2026-12-11T18:32:12Z
+capture: none
+capture_url:
+sha256: 8a2af58687b39e2ae7f5ceec5da1ab6fbb13598c000c5ada6119797e41c667b8
+---
+Disposición final octava. Derechos sindicales en el ámbito del sector público.
+
+(Suprimida)
