@@ -66,7 +66,9 @@ BRANCH_RE = re.compile(r"(?:import|collection)/[A-Za-z0-9-]+/[A-Za-z0-9-]+")
 LIMIT_RE = re.compile(r"[0-9]{1,6}")
 COLLECTION_MINUTES = 40
 """A run of the collection workflow takes no further norm after this many minutes."""
-SHARD_RE = re.compile(r"manifest/(?P<folder>[^/]+)/(?:snapshots|norms|captures)/[0-9a-f]{2}\.jsonl")
+SHARD_RE = re.compile(
+    r"manifest/(?P<folder>[^/]+)/(?:snapshots|norms|captures|cuts)/[0-9a-f]{2}\.jsonl"
+)
 PART_RE = re.compile(r"manifest/(?P<folder>[^/]+)\.json")
 HEADING_RE = re.compile(r"^### (.+?)[ \t]*$", re.MULTILINE)
 OK, CREATED, NOT_FOUND = 200, 201, 404
@@ -220,6 +222,7 @@ def commit_message(report: importer.Report, ask: Ask) -> str:
     written = len(report.written)
     files = f"{written} new snapshot file{'s' if written != 1 else ''}"
     entry = "a new norm entry" if report.norm_file else "no new norm entry"
+    cut_entry = "a new cut entry" if report.cut_file else "no new cut entry"
     paragraphs = [
         _paragraph(
             f"Cut from the publisher's page, fetched at {copy.page.fetched_at}, whose raw "
@@ -227,8 +230,8 @@ def commit_message(report: importer.Report, ask: Ask) -> str:
         )
         + f"\n{copy.page.url}",
         _paragraph(
-            f"{cut.provisions} provisions and {len(cut.versions)} versions: {files} and "
-            f"{entry}, and the manifest, written by the import workflow."
+            f"{cut.provisions} provisions and {len(cut.versions)} versions: {files}, "
+            f"{entry} and {cut_entry}, and the manifest, written by the import workflow."
         ),
     ]
     if ask.issue is not None:

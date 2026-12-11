@@ -38,6 +38,7 @@ FINAL = f"ES/{NORM.lower()}/disposicion-final-unica@2018-12-07.es.md"
 
 
 MARKER = f"ES/{NORM.lower()}/articulo-unico@2019-01-01.es.md"
+LATER = f"ES/{NORM.lower()}/articulo-unico@2019-01-01.es.md"
 
 Versions = tuple[adapter.Version, ...]
 
@@ -61,6 +62,19 @@ class Changed:
         return dataclasses.replace(cut, versions=self.change(cut.versions))
 
 
+class Leaving:
+    """The gazette's adapter, with what its cut left out given."""
+
+    def __init__(self, left_out: tuple[adapter.LeftOut, ...]) -> None:
+        self.left_out = left_out
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(boe.ADAPTER, name)
+
+    def cut(self, data: bytes, retrieved: str) -> adapter.Cut:
+        return dataclasses.replace(boe.ADAPTER.cut(data, retrieved), left_out=self.left_out)
+
+
 def unheld(version: adapter.Version, day: str | None = None) -> adapter.Version:
     """Return a marker in place of a version, on its day or another."""
     return dataclasses.replace(
@@ -71,6 +85,16 @@ def unheld(version: adapter.Version, day: str | None = None) -> adapter.Version:
 def article_unheld(versions: Versions) -> Versions:
     """Turn the article's version into a marker."""
     return tuple(unheld(v) if v.provision.endswith("/articulo-unico") else v for v in versions)
+
+
+def article_later(versions: Versions) -> Versions:
+    """Date the article's wording from 2019 instead."""
+    return tuple(
+        dataclasses.replace(v, version="2019-01-01")
+        if v.provision.endswith("/articulo-unico")
+        else v
+        for v in versions
+    )
 
 
 def marker_then_wording(versions: Versions) -> Versions:
@@ -95,6 +119,7 @@ class Import(unittest.TestCase):
         limits: fetch.Limits = LIMITS,
         capture: Callable[[str], str | None] | None = None,
         fetched_at: str = FETCHED_AT,
+        cut_at: str | None = None,
     ) -> importer.Steps:
         used = site or self.site
 
@@ -102,7 +127,9 @@ class Import(unittest.TestCase):
             found = fetch.fetch(source.url, source.domains, limits, chosen.accept, used.open)
             return fetch.Page(found.url, found.data, found.content_type, fetched_at)
 
-        return importer.Steps(self.keep, page, capture, importer_fixtures.check)
+        return importer.Steps(
+            self.keep, page, capture, importer_fixtures.check, lambda: cut_at or fetched_at
+        )
 
     def run_import(
         self,
@@ -122,6 +149,10 @@ class Import(unittest.TestCase):
 
     def norm_lines(self) -> list[dict[str, object]]:
         path = self.mirror / importer.norm_file("ES", NORM)
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+    def cut_lines(self) -> list[dict[str, object]]:
+        path = self.mirror / importer.cut_file("ES", NORM)
         return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
 
     def assert_nothing_written(self) -> None:
@@ -167,8 +198,18 @@ class Import(unittest.TestCase):
             (entry["norm"], entry["status"], entry["updated"], entry["raw_sha256"]),
             (NORM, "in-force", "2025-12-20", report.copy.raw_sha256),
         )
+        self.assertEqual(report.cut_file, importer.cut_file("ES", NORM))
+        cut_entry = {
+            "jurisdiction": "ES",
+            "norm": NORM,
+            "raw_sha256": report.copy.raw_sha256,
+            "cut_at": FETCHED_AT,
+            "left_out": [],
+        }
+        self.assertEqual(self.cut_lines(), [cut_entry])
         lines = importer.summary(report)
         self.assertIn("  2 provisions, 2 versions: 2 files written, 0 already in the mirror", lines)
+        self.assertIn(f"  cut entry: added to {importer.cut_file('ES', NORM)}", lines)
         self.assertIn("  cut cleanly: yes", lines)
         remarks = ("a37: two versions from 2026-10-23", "rank code '9999' is not in the table")
         for count, ending in ((1, "1 remark"), (2, "2 remarks")):
@@ -284,19 +325,96 @@ class Import(unittest.TestCase):
             importer.compare(self.mirror, {ARTICLE: marker})
 
     def test_a_second_import_of_the_same_text_adds_only_a_new_norm_entry(self) -> None:
-        self.run_import()
-        again = self.run_import()
+        first = self.run_import()
+        again = self.run_import(steps=self.steps(cut_at="2026-12-10T10:00:00Z"))
         self.assertEqual((again.written, again.unchanged), ((), (ARTICLE, FINAL)))
         self.assertIsNone(again.norm_file)
+        self.assertIsNone(again.cut_file)
+        self.assertIn(
+            "  cut entry: none added, since the latest one of this raw copy lists the same",
+            importer.summary(again),
+        )
         self.assertEqual(len(self.norm_lines()), 1)
         updated = importer_fixtures.raw(NORM).replace(b"20251220T", b"20261211T")
         site = Site({URL: Response(body=updated)})
         later = self.run_import(steps=self.steps(site, fetched_at="2026-12-11T09:00:00Z"))
         self.assertEqual(later.written, ())
         self.assertEqual(later.norm_file, importer.norm_file("ES", NORM))
+        self.assertEqual(later.cut_file, importer.cut_file("ES", NORM))
         self.assertEqual(
             [line["updated"] for line in self.norm_lines()], ["2025-12-20", "2026-12-11"]
         )
+        self.assertEqual(
+            [line["raw_sha256"] for line in self.cut_lines()],
+            [first.copy.raw_sha256, later.copy.raw_sha256],
+        )
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+
+    def test_a_cut_entry_lists_what_the_cut_left_out_each_time_that_changes(self) -> None:
+        # The page gives the title with a space at its end, as BOE-A-2015-11724 gives article
+        # 249 quater's, and the entry gives it as one line.
+        item = adapter.LeftOut(
+            "a9",
+            "Artículo 9 ",
+            f"{NORM.lower()}/articulo-9",
+            "2019-01-01",
+            "cannot-cut",
+            "a9 (Artículo 9 ): version 2019-01-01 holds an image;\nleft out",
+        )
+        written = {
+            "block": "a9",
+            "title": "Artículo 9",
+            "provision": f"{NORM.lower()}/articulo-9",
+            "version": "2019-01-01",
+            "reason": "cannot-cut",
+            "remark": "a9 (Artículo 9 ): version 2019-01-01 holds an image; left out",
+        }
+        with mock.patch.dict(importer.ADAPTERS, {"ES": Leaving((item,))}):
+            first = self.run_import()
+            again = self.run_import(steps=self.steps(cut_at="2026-12-11T09:00:00Z"))
+        later = self.run_import(steps=self.steps(cut_at="2026-12-12T09:00:00Z"))
+        self.assertEqual(first.left_out, (item,))
+        self.assertEqual(
+            [report.cut_file for report in (first, again, later)],
+            [importer.cut_file("ES", NORM), None, importer.cut_file("ES", NORM)],
+        )
+        self.assertEqual(
+            [(line["cut_at"], line["left_out"]) for line in self.cut_lines()],
+            [(FETCHED_AT, [written]), ("2026-12-12T09:00:00Z", [])],
+        )
+        self.assertIn("  blocks and versions left out: 1, cannot-cut 1", importer.summary(first))
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+
+    def test_a_version_next_to_one_taken_down_that_held_its_text_is_left_out(self) -> None:
+        self.run_import()
+        parts = front_matter.split((self.mirror / ARTICLE).read_bytes())
+        (self.mirror / ARTICLE).write_bytes(front_matter.OPEN + parts.front_matter + b"---\n")
+        taken = {"path": ARTICLE, "date": "2026-12-10", "reason": "An invented request."}
+        listed = {"schema": "texts-takedowns/1", "takedowns": [taken]}
+        (self.mirror / "takedowns.json").write_text(json.dumps(listed, indent=2) + "\n")
+        with mock.patch.dict(importer.ADAPTERS, {"ES": Changed(article_later)}):
+            report = self.run_import(steps=self.steps(cut_at="2026-12-11T09:00:00Z"))
+        self.assertEqual((report.written, report.unchanged), ((), (FINAL,)))
+        self.assertFalse((self.mirror / LATER).exists())
+        [item] = report.left_out
+        block = next(
+            block for provision, block, _ in report.cut.blocks if provision == item.provision
+        )
+        self.assertEqual(
+            (item.block, item.provision, item.version, item.reason),
+            (block, f"{NORM.lower()}/articulo-unico", "2019-01-01", "repeats-taken-down"),
+        )
+        self.assertTrue(
+            item.remark.endswith(
+                ": version 2019-01-01 holds the text of the version of 2018-12-07, which was "
+                "taken down; not written"
+            ),
+            item.remark,
+        )
+        self.assertEqual(self.cut_lines()[-1]["left_out"], [importer.left_out_item(item)])
+        lines = importer.summary(report)
+        self.assertIn("  blocks and versions left out: 1, repeats-taken-down 1", lines)
+        self.assertEqual(lines[-2:], ["  cut cleanly: no, 1 remark", f"    {item.remark}"])
         self.assertEqual(importer_fixtures.check(self.mirror), [])
 
     def test_a_page_that_changes_back_gains_an_entry_each_time(self) -> None:

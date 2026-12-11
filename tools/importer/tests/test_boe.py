@@ -98,7 +98,7 @@ class Fixtures(unittest.TestCase):
         self.assertEqual((cut.language, cut.authentic), ("es", False))
         self.assertEqual((cut.provisions, len(cut.versions)), (184, 188))
         self.assertEqual(cut.problems, ())
-        self.assertIn(("preambulo", 1), cut.left_out)
+        self.assertIn(("preambulo", 1), cut.not_provisions)
         thirteen = self.versions(cut, "boe-a-1978-31229/articulo-13")
         self.assertEqual([v.version for v in thirteen], ["1978-12-29", "1992-08-28"])
         self.assertEqual(
@@ -809,7 +809,7 @@ class Rules(unittest.TestCase):
         )
         cut = boe.cut(page(blocks), RETRIEVED)
         self.assertEqual([v.provision for v in cut.versions], ["boe-a-2020-1/articulo-1"])
-        self.assertEqual(dict(cut.left_out), {"preambulo": 1, "[Información relacionada]": 1})
+        self.assertEqual(dict(cut.not_provisions), {"preambulo": 1, "[Información relacionada]": 1})
         self.assertEqual(cut.problems, ("x: a block of kind 'parte_nueva', not cut",))
 
     def test_an_annex_is_a_provision_and_other_headings_are_not(self) -> None:
@@ -837,7 +837,7 @@ class Rules(unittest.TestCase):
         )
         self.assertEqual({v.title for v in annex}, {None})
         self.assertEqual(cut.provisions, 2)
-        self.assertEqual(dict(cut.left_out), {"encabezado": 2})
+        self.assertEqual(dict(cut.not_provisions), {"encabezado": 2})
         self.assertEqual(cut.problems, ())
 
     def test_a_number_that_repeats_in_a_part_takes_the_part_s_name(self) -> None:
@@ -878,6 +878,88 @@ class Rules(unittest.TestCase):
         cut = boe.cut(page(one + one), RETRIEVED)
         self.assertEqual(cut.versions, ())
         self.assertIn("blocks a1, a1 would still be boe-a-2020-1/a1; none is cut", cut.problems)
+
+    def test_what_the_cut_leaves_out_is_recorded_with_its_reason(self) -> None:
+        image = '<p class="imagen"><img src="data:image/png;base64,AAAA"/></p>'
+        anchor = "a" * 200
+
+        def law(number: str, *versions: tuple[str, str, str, str]) -> str:
+            made = (
+                version(d, heading(number), p(t), norm=n, published=w) for d, t, n, w in versions
+            )
+            return article(number, *made)
+
+        uno = ("20200103", "Uno.", "BOE-A-2020-1", "20200102")
+        blocks = (
+            law("1", ("", "Uno.", "BOE-A-2020-1", "20200102"), uno),
+            law("2", ("20190101", "Uno.", "BOE-A-2020-1", "20200102")),
+            article(
+                "3",
+                version("20200103", heading("3"), p("Uno.")),
+                version("20210101", heading("3"), image),
+                version("20220101", heading("3"), p("Tres.")),
+            ),
+            law(
+                "4",
+                uno,
+                ("20210101", "Dos.", "BOE-A-2020-2", "20201231"),
+                ("20210101", "Bis.", "BOE-A-2020-3", "20201231"),
+            ),
+            law(
+                "5",
+                uno,
+                ("20240601", "Dos.", "BOE-A-2023-3", "20231220"),
+                ("20240112", "Uno.", "BOE-A-2024-4", "20240112"),
+            ),
+            law(
+                "6",
+                uno,
+                ("20240822", "Dos.", "BOE-A-2024-15936", "20240821"),
+                ("20240806", "Tres.", "BOE-A-2024-16127", "20240805"),
+            ),
+            '<bloque id="x" tipo="parte_nueva" titulo="Parte">' + version("20200103", p("X.")),
+            "</bloque>",
+            f'<bloque id="{anchor}" tipo="precepto" titulo="Norma">' + version("20200103", p("N.")),
+            "</bloque>",
+            law("7", uno) * 2,
+        )
+        cut = boe.cut(page("".join(blocks)), RETRIEVED)
+        self.assertCountEqual(
+            [(i.block, i.title, i.provision, i.version, i.reason) for i in cut.left_out],
+            [
+                ("a1", "Artículo 1", "boe-a-2020-1/articulo-1", None, "no-day"),
+                ("a2", "Artículo 2", "boe-a-2020-1/articulo-2", None, "before-made"),
+                ("a3", "Artículo 3", "boe-a-2020-1/articulo-3", "2021-01-01", "cannot-cut"),
+                (
+                    "a3",
+                    "Artículo 3",
+                    "boe-a-2020-1/articulo-3",
+                    "2020-01-03",
+                    "replaced-by-left-out",
+                ),
+                ("a4", "Artículo 4", "boe-a-2020-1/articulo-4", "2021-01-01", "same-day"),
+                ("a5", "Artículo 5", "boe-a-2020-1/articulo-5", "2024-06-01", "undone"),
+                ("a6", "Artículo 6", "boe-a-2020-1/articulo-6", "2024-08-22", "out-of-order"),
+                ("x", "Parte", None, None, "unknown-kind"),
+                (anchor, "Norma", None, None, "no-provision-id"),
+                ("a7", "Artículo 7", None, None, "shared-id"),
+                ("a7", "Artículo 7", None, None, "shared-id"),
+            ],
+        )
+        self.assertEqual(
+            {i.reason for i in cut.left_out}, set(adapter.REASONS) - {"repeats-taken-down"}
+        )
+        for item in cut.left_out:
+            with self.subTest(item.block, reason=item.reason):
+                self.assertIn(item.remark, cut.problems)
+        self.assertEqual(
+            [(v.provision, v.version) for v in cut.versions if v.provision.endswith("/articulo-6")],
+            [
+                ("boe-a-2020-1/articulo-6", "2020-01-03"),
+                ("boe-a-2020-1/articulo-6", "2024-08-06"),
+                ("boe-a-2020-1/articulo-6", "2024-08-22"),
+            ],
+        )
 
     def test_a_page_that_is_not_a_consolidated_text_is_refused(self) -> None:
         cases = (

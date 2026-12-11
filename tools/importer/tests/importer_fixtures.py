@@ -19,6 +19,7 @@ import fetch
 import licences
 import manifest_files
 import snapshots
+import takedowns
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -116,26 +117,31 @@ def files(folder: Path) -> list[str]:
 def write_manifest(folder: Path) -> None:
     """Write the manifest of a mirror as its generator does, without git."""
     paths = files(folder)
-    checked, _ = snapshots.check_all(folder, paths)
+    listed, _ = takedowns.load(folder, paths)
+    checked, _ = snapshots.check_all(folder, paths, {p: t.date for p, t in listed.items()})
     accepted = licences.load(folder)
     norms, _ = manifest_files.read_norm_entries(folder, paths, accepted)
     captures, _ = manifest_files.read_capture_entries(
         folder, paths, manifest_files.raw_copies(checked, norms)
     )
-    for path, data in manifest_files.build(checked, norms, captures, accepted).items():
+    cuts, _ = manifest_files.read_cut_entries(folder, paths, norms)
+    for path, data in manifest_files.build(checked, norms, captures, accepted, cuts).items():
         target = folder / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
 
 
 def check(folder: Path) -> list[str]:
-    """Run the mirror's checks of snapshots, norm entries and capture entries, without git."""
+    """Run the mirror's checks of snapshots and of every kind of entry, without git."""
     paths = files(folder)
-    checked, problems = snapshots.check_all(folder, paths)
+    listed, problems = takedowns.load(folder, paths)
+    checked, found = snapshots.check_all(folder, paths, {p: t.date for p, t in listed.items()})
+    problems += found
     norms, found = manifest_files.read_norm_entries(folder, paths, licences.load(folder))
     fetched = manifest_files.raw_copies(checked, norms)
     _, captured = manifest_files.read_capture_entries(folder, paths, fetched)
-    return problems + found + captured
+    _, cut = manifest_files.read_cut_entries(folder, paths, norms)
+    return problems + found + captured + cut
 
 
 @dataclass

@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -295,6 +296,46 @@ class _Listed:
     """The wording, or None when the version is not cut."""
 
 
+@dataclass(frozen=True)
+class _Notes:
+    """The remarks on one block, and the record of what its cut leaves out."""
+
+    label: str
+    """The block, as its remarks name it: its id, then its title in brackets."""
+    block: str | None
+    title: str | None
+    provision: str | None
+    problems: list[str]
+    left_out: list[adapter.LeftOut]
+
+    def say(self, remark: str) -> None:
+        """Make a remark on the block that leaves nothing out."""
+        self.problems.append(f"{self.label}: {remark}")
+
+    def leave_out(self, remark: str, reason: str, versions: Iterable[str | None]) -> None:
+        """Make a remark on what is left out: each version by its day, or None for the block."""
+        said = f"{self.label}: {remark}"
+        self.problems.append(said)
+        self.left_out.extend(
+            adapter.LeftOut(self.block, self.title, self.provision, version, reason, said)
+            for version in versions
+        )
+
+
+def _notes(
+    block: extract.Element,
+    provision: str | None,
+    problems: list[str],
+    left_out: list[adapter.LeftOut],
+    *,
+    short: bool = False,
+) -> _Notes:
+    """Return where the remarks on a block go; a short label names it by its id alone."""
+    anchor, title = block.attributes.get("id", ""), block.attributes.get("titulo", "")
+    label = (anchor or "?") if short else f"{block.attributes.get('id', '?')} ({title})"
+    return _Notes(label, anchor or None, title or None, provision, problems, left_out)
+
+
 def _without_references(element: extract.Element) -> extract.Element:
     """Return a copy of an element without the agency's reference links to other norms."""
     children: list[extract.Element | str] = []
@@ -403,10 +444,7 @@ def _mark(law: extract.Element) -> str | None:
 
 
 def _undone(
-    label: str,
-    listed: list[_Listed],
-    by_day: dict[str, tuple[int, _Wording]],
-    problems: list[str],
+    listed: list[_Listed], by_day: dict[str, tuple[int, _Wording]], notes: _Notes
 ) -> dict[str, tuple[int, _Wording]]:
     """Leave out every version that a later norm undid, with a remark.
 
@@ -422,10 +460,9 @@ def _undone(
     its own day.
 
     Args:
-        label: the block, for the remark.
         listed: every version, in the order of the page.
         by_day: the wordings cut, by day, each with where the page lists it.
-        problems: the remarks, which this extends.
+        notes: the block's remarks, which this extends.
     """
     kept = dict(by_day)
     for place in range(1, len(listed) - 1):
@@ -442,18 +479,17 @@ def _undone(
         if held is None or held[0] != place:
             continue
         del kept[undone.day]
-        problems.append(
-            f"{label}: version {undone.day} is undone by the version of {after.day}, published "
-            "later, which gives back the wording before it; not cut"
+        notes.leave_out(
+            f"version {undone.day} is undone by the version of {after.day}, published later, "
+            "which gives back the wording before it; not cut",
+            "undone",
+            [undone.day],
         )
     return kept
 
 
 def _after_left_out(
-    label: str,
-    by_day: dict[str, tuple[int, _Wording]],
-    left_out: list[str],
-    problems: list[str],
+    by_day: dict[str, tuple[int, _Wording]], left_out: list[str], notes: _Notes
 ) -> dict[str, tuple[int, _Wording]]:
     """Leave out every wording up to the day of the last version left out, with a remark."""
     if not left_out:
@@ -461,18 +497,16 @@ def _after_left_out(
     last = max(left_out)
     if all(day > last for day in by_day):
         return by_day
-    problems.append(
-        f"{label}: the wordings up to {last} are not cut, since the version of {last} is left out"
+    notes.leave_out(
+        f"the wordings up to {last} are not cut, since the version of {last} is left out",
+        "replaced-by-left-out",
+        sorted(day for day in by_day if day <= last),
     )
     return {day: item for day, item in by_day.items() if day > last}
 
 
 def _out_of_order(
-    label: str,
-    wordings: list[_Wording],
-    places: list[int],
-    last: _Wording | None,
-    problems: list[str],
+    wordings: list[_Wording], places: list[int], last: _Wording | None, notes: _Notes
 ) -> list[_Wording]:
     """Keep what a page that lists a block's wordings out of the order of their days still says.
 
@@ -487,11 +521,10 @@ def _out_of_order(
     left out, no wording follows the marker.
 
     Args:
-        label: the block, for the remark.
         wordings: the block's wordings, in the order of their days, one per day.
         places: where the page lists each of them.
         last: the wording the page lists last, or None when it is left out.
-        problems: the remarks, which this extends.
+        notes: the block's remarks, which this extends.
     """
     pairs = sorted(zip(places, wordings, strict=True), key=lambda pair: pair[0])
     listed = [wording for _, wording in pairs]
@@ -503,28 +536,30 @@ def _out_of_order(
     first = min(rest, key=lambda wording: wording.day)
     marker = _Wording(first.day, "", None, None, first.gazette, marker=True)
     opening = (
-        f"{label}: the page lists its wordings out of the order of their days, so a marker from "
+        "the page lists its wordings out of the order of their days, so a marker from "
         f"{first.day} says that the mirror holds no wording from then"
     )
     if last is None:
-        others = len(rest)
-        problems.append(
-            f"{opening}, and the page's last wording is left out; {others} "
-            f"{'wording is' if others == 1 else 'wordings are'} not cut"
+        others = [wording.day for wording in rest]
+        notes.leave_out(
+            f"{opening}, and the page's last wording is left out; {len(others)} "
+            f"{'wording is' if len(others) == 1 else 'wordings are'} not cut",
+            "out-of-order",
+            others,
         )
         return [*listed[:kept], marker]
     latest = max(wording.day for wording in rest)
-    others = sum(wording.text != last.text for wording in rest)
-    problems.append(
+    others = [wording.day for wording in rest if wording.text != last.text]
+    notes.leave_out(
         f"{opening}, and the page's last wording, of {last.day}, is kept from {latest}; "
-        f"{others} other {'wording is' if others == 1 else 'wordings are'} not cut"
+        f"{len(others)} other {'wording is' if len(others) == 1 else 'wordings are'} not cut",
+        "out-of-order",
+        others,
     )
     return [*listed[:kept], marker, replace(last, day=latest)]
 
 
-def _wordings(
-    block: extract.Element, norm: str, made: str | None, problems: list[str]
-) -> list[_Wording]:
+def _wordings(block: extract.Element, norm: str, made: str | None, notes: _Notes) -> list[_Wording]:
     """Read every version of a block that can be cut cleanly, in date order, one per day.
 
     A version with no day it came into force is left out: the agency gives
@@ -542,7 +577,6 @@ def _wordings(
     page in the order of their days; where they do not, _out_of_order keeps
     what the page still says, with a marker for what it does not.
     """
-    label = f"{block.attributes.get('id', '?')} ({block.attributes.get('titulo', '')})"
     by_day: dict[str, tuple[int, _Wording]] = {}
     left_out: list[str] = []
     last_dated = -1
@@ -556,43 +590,47 @@ def _wordings(
     for place, version in enumerate(block.elements("version")):
         day = listed[place].day
         if day is None:
-            problems.append(f"{label}: a version gives no day it came into force; left out")
+            notes.leave_out("a version gives no day it came into force; left out", "no-day", [None])
             continue
         last_dated = place
         if made is not None and day < made:
-            problems.append(f"{label}: version {day} comes before the norm was made; not cut")
+            notes.leave_out(
+                f"version {day} comes before the norm was made; not cut", "before-made", [None]
+            )
             return []
         law, reason = _law_text(version)
         if law is None:
-            problems.append(f"{label}: version {day} holds {reason}; left out")
+            notes.leave_out(f"version {day} holds {reason}; left out", "cannot-cut", [day])
             left_out.append(day)
             continue
         extraction = extract.extract(law)
         if extraction.losses:
             lost = ", ".join(sorted(set(extraction.losses)))
-            problems.append(
-                f"{label}: version {day} holds what text cannot show ({lost}); left out"
+            notes.leave_out(
+                f"version {day} holds what text cannot show ({lost}); left out", "cannot-cut", [day]
             )
             left_out.append(day)
             continue
         try:
             text = normalise.normalise(extraction.text)
         except normalise.NormalisationError as error:
-            problems.append(f"{label}: version {day}: {error}; left out")
+            notes.leave_out(f"version {day}: {error}; left out", "cannot-cut", [day])
             left_out.append(day)
             continue
         id_norma = version.attributes.get("id_norma", "")
         if ID_RE.fullmatch(id_norma) is None:
-            problems.append(f"{label}: version {day} names no norm that published it")
+            notes.say(f"version {day} names no norm that published it")
             id_norma = norm
         if day in by_day:
-            problems.append(f"{label}: two versions from {day}; the later one in the page is kept")
+            notes.leave_out(
+                f"two versions from {day}; the later one in the page is kept", "same-day", [day]
+            )
         title = _title(version, block.attributes.get("titulo", ""))
         wording = _Wording(day, text, title, _mark(law), gazette_link(id_norma, norm))
         by_day[day] = (place, wording)
         listed[place] = replace(listed[place], text=text)
-    by_day = _undone(label, listed, by_day, problems)
-    by_day = _after_left_out(label, by_day, left_out, problems)
+    by_day = _undone(listed, by_day, notes)
+    by_day = _after_left_out(by_day, left_out, notes)
     wordings: list[_Wording] = []
     places: list[int] = []
     for place, wording in sorted(by_day.values(), key=lambda item: item[1].day):
@@ -602,7 +640,7 @@ def _wordings(
     if places != sorted(places):
         place, last = max(by_day.values(), key=lambda item: item[0])
         kept = last if place == last_dated else None
-        return _out_of_order(label, wordings, places, kept, problems)
+        return _out_of_order(wordings, places, kept, notes)
     return wordings
 
 
@@ -631,7 +669,10 @@ def _heading(version: extract.Element) -> str | None:
 
 
 def _named_blocks(
-    text: extract.Element, problems: list[str], left_out: Counter[str]
+    text: extract.Element,
+    problems: list[str],
+    not_provisions: Counter[str],
+    left_out: list[adapter.LeftOut],
 ) -> list[tuple[boe_ids.Block, extract.Element]]:
     """Return the blocks the id rule names, in order, counting or remarking the others."""
     found: list[tuple[boe_ids.Block, extract.Element]] = []
@@ -642,40 +683,63 @@ def _named_blocks(
         if kind == HEADING_KIND:
             annex = _is_annex(block)
             if not annex:
-                left_out[kind] += 1
+                not_provisions[kind] += 1
             item = boe_ids.Block(boe_ids.ANNEX if annex else boe_ids.HEADING, title, anchor)
             found.append((item, block))
         elif kind == PROVISION_KIND and versions:
             headings = tuple(_heading(version) for version in versions)
             found.append((boe_ids.Block(boe_ids.PRECEPTO, title, anchor, headings), block))
         elif kind in OTHER_KINDS:
-            left_out[kind] += 1
+            not_provisions[kind] += 1
         elif kind != PROVISION_KIND:
-            problems.append(f"{anchor or '?'}: a block of kind {kind!r}, not cut")
+            notes = _notes(block, None, problems, left_out, short=True)
+            notes.leave_out(f"a block of kind {kind!r}, not cut", "unknown-kind", [None])
     return found
 
 
+def _shared(item: boe_ids.Block, remarks: list[str]) -> adapter.LeftOut:
+    """Record a block that the id rule leaves out, since another block still has its id."""
+    anchor = item.anchor or "?"
+    remark = next(
+        (
+            remark
+            for remark in remarks
+            if remark.endswith("; none is cut")
+            and anchor in remark.removeprefix("blocks ").split(" would still be ")[0].split(", ")
+        ),
+        f"{anchor}: another block still has its provision id; not cut",
+    )
+    return adapter.LeftOut(item.anchor or None, item.title or None, None, None, "shared-id", remark)
+
+
 def _blocks(
-    text: extract.Element, norm: str, problems: list[str], left_out: Counter[str]
+    text: extract.Element,
+    norm: str,
+    problems: list[str],
+    not_provisions: Counter[str],
+    left_out: list[adapter.LeftOut],
 ) -> dict[str, extract.Element]:
     """Return the provision blocks by provision id, leaving out what is not a provision.
 
     The ids follow contract 1's rule for Spain, which boe_ids applies.
     """
-    found = _named_blocks(text, problems, left_out)
+    found = _named_blocks(text, problems, not_provisions, left_out)
     named, remarks = boe_ids.name(norm, [item for item, _ in found])
     problems.extend(remarks)
     blocks: dict[str, extract.Element] = {}
     for (item, block), result in zip(found, named, strict=True):
         provision = result.provision
         if provision is None:
+            if item.kind != boe_ids.HEADING:
+                left_out.append(_shared(item, remarks))
             continue
         if item.title.startswith("["):
-            left_out[item.title] += 1
+            not_provisions[item.title] += 1
         elif layout.PROVISION_RE.fullmatch(provision) and len(provision) <= layout.PROVISION_MAX:
             blocks[provision] = block
         else:
-            problems.append(f"{block.attributes.get('id', '?')}: no provision id: {provision!r}")
+            notes = _notes(block, None, problems, left_out, short=True)
+            notes.leave_out(f"no provision id: {provision!r}", "no-provision-id", [None])
     return blocks
 
 
@@ -725,11 +789,14 @@ def cut(data: bytes, retrieved: str) -> adapter.Cut:
     """
     metadata, text = _parts(data)
     problems: list[str] = []
-    left_out: Counter[str] = Counter()
+    not_provisions: Counter[str] = Counter()
+    left_out: list[adapter.LeftOut] = []
     norm = _norm(metadata, retrieved, problems)
     versions: list[adapter.Version] = []
-    for provision, block in _blocks(text, norm.norm, problems, left_out).items():
-        wordings = _wordings(block, norm.norm, norm.dated, problems)
+    blocks = _blocks(text, norm.norm, problems, not_provisions, left_out)
+    for provision, block in blocks.items():
+        notes = _notes(block, provision, problems, left_out)
+        wordings = _wordings(block, norm.norm, norm.dated, notes)
         effective = [w for w in wordings if w.day <= retrieved]
         current = (effective[-1].mark if effective else None) or norm.status
         versions.extend(
@@ -749,7 +816,12 @@ def cut(data: bytes, retrieved: str) -> adapter.Cut:
         authentic=False,
         versions=tuple(versions),
         problems=tuple(problems),
-        left_out=tuple(sorted(left_out.items())),
+        not_provisions=tuple(sorted(not_provisions.items())),
+        left_out=tuple(left_out),
+        blocks=tuple(
+            (provision, block.attributes.get("id") or None, block.attributes.get("titulo") or None)
+            for provision, block in blocks.items()
+        ),
     )
 
 

@@ -117,7 +117,7 @@ class Collect(unittest.TestCase):
             found = fetch.fetch(source.url, source.domains, LIMITS, chosen.accept, used.open)
             return fetch.Page(found.url, found.data, found.content_type, fetched_at)
 
-        return importer.Steps(self.keep, page, None, check)
+        return importer.Steps(self.keep, page, None, check, lambda: fetched_at)
 
     def collect(
         self,
@@ -189,7 +189,9 @@ class Collect(unittest.TestCase):
         recorded = self.entries()
         fresh = importer_fixtures.mirror(self.folder / "fresh")
         stored = importer.stored_steps(self.keep, self.mirror)
-        stored = importer.Steps(stored.keep, stored.fetch_page, None, importer_fixtures.check)
+        stored = importer.Steps(
+            stored.keep, stored.fetch_page, None, importer_fixtures.check, lambda: FETCHED_AT
+        )
         for norm in NORMS:
             with self.subTest(norm):
                 request = importer.Request("ES", norm)
@@ -204,6 +206,10 @@ class Collect(unittest.TestCase):
             texts,
         )
         for path in texts:
+            self.assertEqual((self.mirror / path).read_bytes(), (fresh / path).read_bytes())
+        cuts = [path for path in importer_fixtures.files(fresh) if "/cuts/" in path]
+        self.assertEqual(len(cuts), len(NORMS))
+        for path in cuts:
             self.assertEqual((self.mirror / path).read_bytes(), (fresh / path).read_bytes())
         self.assertEqual(self.entries(), recorded)
         self.assertEqual(self.entries(fresh), recorded)

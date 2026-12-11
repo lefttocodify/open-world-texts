@@ -169,7 +169,9 @@ class Run(unittest.TestCase):
         self.made.append((spec, capture_pages, stored))
         if stored:
             kept = importer.stored_steps(store.LocalStore(self.folder / "evidence"), self.mirror)
-            return importer.Steps(kept.keep, kept.fetch_page, None, importer_fixtures.check)
+            return importer.Steps(
+                kept.keep, kept.fetch_page, None, importer_fixtures.check, self.clock
+            )
 
         def page(source: importer.Source, chosen: adapter.Adapter) -> fetch.Page:
             found = fetch.fetch(source.url, source.domains, LIMITS, chosen.accept, self.site.open)
@@ -179,7 +181,11 @@ class Run(unittest.TestCase):
             return f"https://web.archive.org/web/20261210084420/{url}"
 
         keep = store.LocalStore(self.folder / "evidence")
-        return importer.Steps(keep, page, made if capture_pages else None, importer_fixtures.check)
+        asked = made if capture_pages else None
+        return importer.Steps(keep, page, asked, importer_fixtures.check, self.clock)
+
+    def clock(self) -> str:
+        return f"2026-12-10T09:00:{len(self.made):02d}Z"
 
     def environ(
         self, event: Mapping[str, object], name: str = "workflow_dispatch"
@@ -210,10 +216,13 @@ class Prepare(Run):
         self.assertEqual(self.prepare(self.environ(dispatch())), 0)
         evidence = self.folder / "temp" / "evidence"
         self.assertEqual(self.made, [(f"local:{evidence}", False, False)])
-        self.assertEqual(self.result_files(), [ARTICLE, FINAL, importer.norm_file("ES", NORM)])
+        self.assertEqual(
+            self.result_files(),
+            [ARTICLE, FINAL, importer.cut_file("ES", NORM), importer.norm_file("ES", NORM)],
+        )
         self.assertEqual(self.output.read_text(encoding="utf-8"), "changed=true\npublish=false\n")
         summary = self.summary.read_text(encoding="utf-8")
-        self.assertIn("A dry run: 3 files changed", summary)
+        self.assertIn("A dry run: 4 files changed", summary)
         self.assertIn("CLOUDFLARE_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY", summary)
         self.assertIn("APP_CLIENT_ID, APP_PRIVATE_KEY", summary)
         details = json.loads((self.result / job.REQUEST).read_text(encoding="utf-8"))
@@ -230,7 +239,7 @@ class Prepare(Run):
         signed = f"{message}\nSigned-off-by: a[bot] <1+a[bot]@users.noreply.github.com>\n"
         self.assertEqual(commit_msg.check_message(signed), [])
         self.assertIn(f"\n{URL}\n", message)
-        self.assertIn("2 new snapshot files and a new norm entry", message)
+        self.assertIn("2 new snapshot files, a new norm entry and\na new cut entry", message)
         self.assertTrue(message.endswith("\n\nRequested in #12.\n"))
 
     def test_an_accepted_source_request_records_who_asked(self) -> None:
@@ -471,7 +480,7 @@ class Publish(Run):
         assert isinstance(entries, list)
         self.assertEqual(
             [entry["path"] for entry in entries],
-            [ARTICLE, FINAL, importer.norm_file("ES", NORM)],
+            [ARTICLE, FINAL, importer.cut_file("ES", NORM), importer.norm_file("ES", NORM)],
         )
         self.assertEqual({entry["mode"] for entry in entries}, {"100644"})
         first = (self.result / job.FILES / ARTICLE).read_text(encoding="utf-8")

@@ -15,8 +15,8 @@ The import checks the link against the jurisdiction's approved publishers in
 the main repository's registry, fetches the page within the limits of
 tools/import.toml, keeps its bytes in the evidence store, asks a web archive
 for a capture when told to, cuts the page with the publisher's adapter,
-writes the snapshot files and the norm entry, and runs the mirror's checks,
-which also write the manifest. The collection command records a batch of a
+writes the snapshot files, the norm entry and the cut entry, and runs the
+mirror's checks, which also write the manifest. The collection command records a batch of a
 collection's norms without cutting them: the raw copy and the norm entry
 only. README.md gives every rule.
 """
@@ -30,7 +30,7 @@ import re
 import subprocess
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +54,7 @@ import manifest_files
 import normalise
 import registry
 import store
+import takedowns
 
 ROOT = Path(__file__).resolve().parents[2]
 """The root of this repository: the mirror the import writes to unless told otherwise."""
@@ -63,7 +64,10 @@ ADAPTERS: dict[str, adapter.Adapter] = {"ES": boe.ADAPTER}
 
 LOGIN_RE = re.compile(r"[A-Za-z0-9](?:-?[A-Za-z0-9])*")
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
+BREAK_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+"""A control character or a line separator, which a line of text of the manifest never holds."""
 LOGIN_MAX = 39
+TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 LIST_PAGE = 10000
 """How many norms the list command asks for at a time."""
 BATCH = 1000
@@ -99,6 +103,8 @@ class Steps:
     """Asks a web archive for a capture and returns its link; None when no capture is asked."""
     check: Callable[[Path], list[str]]
     """Runs the mirror's checks on a checkout and returns the problems."""
+    clock: Callable[[], str] = lambda: time.strftime(TIME_FORMAT, time.gmtime())
+    """Says the time now, in UTC, for a cut entry's cut_at."""
 
 
 @dataclass(frozen=True)
@@ -135,6 +141,10 @@ class Report:
     unchanged: tuple[str, ...]
     norm_file: str | None
     """The norm file the new norm entry went to; None when the current entry names this raw copy."""
+    left_out: tuple[adapter.LeftOut, ...] = ()
+    """Each block or version left out: those the cut left out, then those the import did."""
+    cut_file: str | None = None
+    """The cut file the new cut entry went to; None when the raw copy's latest lists the same."""
 
 
 def resolve(entry: registry.Entry, chosen: adapter.Adapter, target: str) -> Source:
@@ -239,6 +249,50 @@ def norm_file(jurisdiction: str, norm: str) -> str:
     return f"manifest/{layout.folder_of(jurisdiction)}/norms/{layout.shard(norm)}.jsonl"
 
 
+def cut_file(jurisdiction: str, norm: str) -> str:
+    """Return the cut file, relative to the mirror's root, that holds a norm's cut entries."""
+    return f"manifest/{layout.folder_of(jurisdiction)}/cuts/{layout.shard(norm)}.jsonl"
+
+
+def one_line(text: str | None) -> str | None:
+    """Return text as one line, each run of white space one space and none at either end.
+
+    A publisher's page can give a block's id or title with a space at an end, as
+    `Artículo 249 quater ` in BOE-A-2015-11724, or a line break; a cut entry
+    gives it as one line. None when nothing is left.
+    """
+    line = " ".join(BREAK_RE.sub(" ", text).split()) if text is not None else ""
+    return line or None
+
+
+def left_out_item(item: adapter.LeftOut) -> dict[str, object]:
+    """Write a block or a version left out as a cut entry lists it, each text on one line."""
+    return {
+        "block": one_line(item.block),
+        "title": one_line(item.title),
+        "provision": item.provision,
+        "version": item.version,
+        "reason": item.reason,
+        "remark": one_line(item.remark) or item.reason,
+    }
+
+
+def latest_cut(
+    mirror: Path, jurisdiction: str, norm: str, raw_sha256: str
+) -> dict[str, object] | None:
+    """Return the latest cut entry of a norm's raw copy in the mirror, or None."""
+    path = mirror / cut_file(jurisdiction, norm)
+    if not path.is_file():
+        return None
+    entries = [
+        entry
+        for entry in map(json.loads, path.read_text(encoding="utf-8").splitlines())
+        if (entry.get("jurisdiction"), entry.get("norm"), entry.get("raw_sha256"))
+        == (jurisdiction, norm, raw_sha256)
+    ]
+    return max(entries, key=lambda entry: str(entry.get("cut_at")), default=None)
+
+
 def capture_file(jurisdiction: str, raw_sha256: str) -> str:
     """Return the capture file, relative to the mirror's root, that holds a raw copy's captures."""
     folder = layout.folder_of(jurisdiction)
@@ -316,21 +370,21 @@ def compare(mirror: Path, files: Mapping[str, bytes]) -> tuple[dict[str, bytes],
 
 
 def _write(
-    mirror: Path, files: Mapping[str, bytes], entry: tuple[str, str] | None
+    mirror: Path, files: Mapping[str, bytes], entries: list[tuple[str, str]]
 ) -> Callable[[], None]:
-    """Write new snapshot files and a norm entry, and return what undoes it."""
+    """Write new snapshot files and entries, each line to its file, and return what undoes it."""
     created: list[Path] = []
-    shard = mirror / entry[0] if entry is not None else None
-    before = shard.read_bytes() if shard is not None and shard.is_file() else None
+    shards = {mirror / path for path, _ in entries}
+    before = {shard: shard.read_bytes() if shard.is_file() else None for shard in shards}
 
     def undo() -> None:
         for path in created:
             path.unlink(missing_ok=True)
-        if shard is not None:
-            if before is None:
+        for shard, data in before.items():
+            if data is None:
                 shard.unlink(missing_ok=True)
             else:
-                shard.write_bytes(before)
+                shard.write_bytes(data)
 
     try:
         for path, data in files.items():
@@ -338,14 +392,99 @@ def _write(
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
             created.append(target)
-        if shard is not None and entry is not None:
+        for path, line in entries:
+            shard = mirror / path
             shard.parent.mkdir(parents=True, exist_ok=True)
             with shard.open("a", encoding="utf-8") as out:
-                out.write(entry[1])
+                out.write(line)
     except OSError:
         undo()
         raise
     return undo
+
+
+def _taken_down(mirror: Path) -> set[str]:
+    """Return the snapshot files whose text the mirror took down."""
+    path = mirror / takedowns.TAKEDOWNS_FILE
+    try:
+        listed = takedowns.parse(path.read_bytes() if path.is_file() else None)
+    except ValueError:
+        return set()
+    return {takedown.path for takedown in listed}
+
+
+def _text_hash(data: bytes) -> object:
+    """Return the hash of the text a snapshot file holds or held, from its front matter."""
+    fields, _ = front_matter.parse(front_matter.split(data).front_matter)
+    return fields.get("sha256")
+
+
+def _versions_held(mirror: Path, key: layout.SnapshotKey) -> dict[str, str]:
+    """Return every version the mirror holds of a provision in a language: its path, by day."""
+    folder = (mirror / layout.snapshot_path(key)).parent
+    found: dict[str, str] = {}
+    for path in folder.glob(f"{key.provision.rsplit('/', 1)[-1]}@*.{key.language}.md"):
+        relative = path.relative_to(mirror).as_posix()
+        held = layout.parse_snapshot_path(relative)
+        if (held.provision, held.language) == (key.provision, key.language):
+            found[held.version] = relative
+    return found
+
+
+def _repeat(
+    days: Mapping[str, str], fresh: set[str], gone: set[str], hashes: Mapping[str, object]
+) -> tuple[str, str] | None:
+    """Find a new version right before or after a version taken down that held its text."""
+    order = sorted(days)
+    for place, day in enumerate(order):
+        if day not in fresh:
+            continue
+        for near in (place - 1, place + 1):
+            other = order[near] if 0 <= near < len(order) else None
+            if other is not None and days[other] in gone and hashes[other] == hashes[day]:
+                return day, other
+    return None
+
+
+def repeats_taken_down(
+    mirror: Path, new: Mapping[str, bytes], cut: adapter.Cut
+) -> tuple[dict[str, bytes], list[adapter.LeftOut]]:
+    """Leave out each new version whose text is that of a version next to it, taken down.
+
+    A file taken down keeps the hash of the text it held, and the mirror's
+    checks refuse a version that holds the same text as the version before
+    it, so such a version is not written, and the cut entry says so.
+
+    Returns:
+        The new files still to write, and the versions left out.
+    """
+    gone = _taken_down(mirror)
+    kept = dict(new)
+    groups: defaultdict[tuple[str, str], dict[str, str]] = defaultdict(dict)
+    for path in new:
+        key = layout.parse_snapshot_path(path)
+        groups[key.provision, key.language][key.version] = path
+    blocks = {provision: (block, title) for provision, block, title in cut.blocks}
+    left: list[adapter.LeftOut] = []
+    for (provision, _), paths in sorted(groups.items()):
+        held = _versions_held(mirror, layout.parse_snapshot_path(next(iter(paths.values()))))
+        if gone.isdisjoint(held.values()):
+            continue
+        days = held | paths
+        hashes = {day: _text_hash((mirror / path).read_bytes()) for day, path in held.items()}
+        hashes |= {day: _text_hash(new[path]) for day, path in paths.items()}
+        fresh = set(paths)
+        while (found := _repeat(days, fresh, gone, hashes)) is not None:
+            day, other = found
+            del kept[days.pop(day)]
+            fresh.discard(day)
+            block, title = blocks.get(provision, (None, None))
+            remark = (
+                f"{block or '?'} ({title or ''}): version {day} holds the text of the version "
+                f"of {other}, which was taken down; not written"
+            )
+            left.append(adapter.LeftOut(block, title, provision, day, "repeats-taken-down", remark))
+    return kept, left
 
 
 def made_after(link: str, fetched_at: str) -> bool:
@@ -402,12 +541,26 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
         raise ImportRefusedError(message)
     copy = Copy(page, raw_sha256, steps.keep.name, state, capture_url)
     new, unchanged = compare(mirror, snapshot_files(source, cut, copy, requested_by))
+    new, repeats = repeats_taken_down(mirror, new, cut)
+    left_out = (*cut.left_out, *repeats)
+    entries: list[tuple[str, str]] = []
     entry_path = norm_file(jurisdiction, cut.norm.norm)
     current = current_entry(mirror, jurisdiction, cut.norm.norm)
-    line = None
     if current is None or current.get("raw_sha256") != raw_sha256:
         line = manifest_files.line(norm_entry(source, cut.norm, copy, licence_class))
-    undo = _write(mirror, new, (entry_path, line) if line is not None else None)
+        entries.append((entry_path, line))
+    items = [left_out_item(item) for item in left_out]
+    latest = latest_cut(mirror, jurisdiction, cut.norm.norm, raw_sha256)
+    if latest is None or latest.get("left_out") != items:
+        cut_entry: dict[str, object] = {
+            "jurisdiction": jurisdiction,
+            "norm": cut.norm.norm,
+            "raw_sha256": raw_sha256,
+            "cut_at": steps.clock(),
+            "left_out": items,
+        }
+        entries.append((cut_file(jurisdiction, cut.norm.norm), manifest_files.line(cut_entry)))
+    undo = _write(mirror, new, entries)
     problems = steps.check(mirror)
     if problems:
         undo()
@@ -416,13 +569,18 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
             ["the mirror's checks refuse the result, so nothing was kept:", *problems]
         )
         raise ImportRefusedError(message)
+    written = {path for path, _ in entries}
     return Report(
         source,
         cut,
         copy,
         tuple(sorted(new)),
         tuple(sorted(unchanged)),
-        entry_path if line is not None else None,
+        entry_path if entry_path in written else None,
+        left_out,
+        cut_file(jurisdiction, cut.norm.norm)
+        if cut_file(jurisdiction, cut.norm.norm) in written
+        else None,
     )
 
 
@@ -461,14 +619,26 @@ def summary(report: Report) -> list[str]:
             if report.norm_file
             else "none added, since the current one names this raw copy"
         ),
+        "  cut entry: "
+        + (
+            f"added to {report.cut_file}"
+            if report.cut_file
+            else "none added, since the latest one of this raw copy lists the same"
+        ),
     ]
-    if cut.left_out:
-        parts = ", ".join(f"{kind} {count}" for kind, count in cut.left_out)
+    if cut.not_provisions:
+        parts = ", ".join(f"{kind} {count}" for kind, count in cut.not_provisions)
         lines.append(f"  not provisions, left out: {parts}")
-    remarks = len(cut.problems)
-    clean = "yes" if not remarks else f"no, {remarks} remark{'s' if remarks > 1 else ''}"
+    if report.left_out:
+        reasons = Counter(item.reason for item in report.left_out)
+        parts = ", ".join(f"{reason} {count}" for reason, count in sorted(reasons.items()))
+        lines.append(f"  blocks and versions left out: {len(report.left_out)}, {parts}")
+    added = [item.remark for item in report.left_out if item not in cut.left_out]
+    remarks = [*cut.problems, *dict.fromkeys(added)]
+    count = len(remarks)
+    clean = "yes" if not count else f"no, {count} remark{'s' if count > 1 else ''}"
     lines.append(f"  cut cleanly: {clean}")
-    lines.extend(f"    {problem}" for problem in cut.problems)
+    lines.extend(f"    {remark}" for remark in remarks)
     return lines
 
 
@@ -694,7 +864,7 @@ def _write_entries(
 
     try:
         for path in sorted(lines):
-            undos.append(_write(mirror, {}, (path, "".join(lines[path]))))
+            undos.append(_write(mirror, {}, [(path, "".join(lines[path]))]))
     except OSError:
         undo()
         raise
@@ -806,7 +976,9 @@ def recapture(
         "capture_url": link,
         "captured_at": captured_at,
     }
-    undo = _write(mirror, {}, (capture_file(jurisdiction, raw_sha256), manifest_files.line(entry)))
+    undo = _write(
+        mirror, {}, [(capture_file(jurisdiction, raw_sha256), manifest_files.line(entry))]
+    )
     problems = check(mirror)
     if problems:
         undo()
