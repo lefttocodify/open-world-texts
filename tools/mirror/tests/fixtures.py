@@ -110,6 +110,39 @@ def capture_line(**overrides: object) -> str:
     return json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
 
 
+def left_out_item(**overrides: object) -> dict[str, object]:
+    """Return a valid item of a cut entry's left_out, with some fields changed."""
+    item: dict[str, object] = {
+        "block": "a2",
+        "title": "Section 2",
+        "provision": "example-act/2",
+        "version": "2026-06-01",
+        "reason": "cannot-cut",
+        "remark": "a2 (Section 2): version 2026-06-01 holds an image; left out",
+    }
+    item.update(overrides)
+    return item
+
+
+def cut_entry(**overrides: object) -> dict[str, object]:
+    """Return a valid cut entry of the norm entry's raw copy RAW, with some fields changed."""
+    entry: dict[str, object] = {
+        "jurisdiction": "ZZ",
+        "norm": "ZZ-A-2026-1",
+        "raw_sha256": RAW,
+        "cut_at": "2026-12-09T09:05:00Z",
+        "left_out": [left_out_item()],
+    }
+    entry.update(overrides)
+    return entry
+
+
+def cut_line(**overrides: object) -> str:
+    """Return a cut entry as one line of a cut file."""
+    entry = cut_entry(**overrides)
+    return json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+
+
 def git(root: Path, *arguments: str) -> str:
     """Run git in a test repository, untouched by the user's hooks and signing setup."""
     command = [

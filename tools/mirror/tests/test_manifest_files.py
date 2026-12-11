@@ -23,6 +23,7 @@ FRENCH = "ZZ/example-act/1@2026-01-01.fr.md"
 SNAPSHOT_SHARD = f"manifest/ZZ/snapshots/{layout.shard('example-act/1')}.jsonl"
 NORM_SHARD = f"manifest/ZZ/norms/{layout.shard('ZZ-A-2026-1')}.jsonl"
 CAPTURE_SHARD = f"manifest/ZZ/captures/{layout.shard(fixtures.RAW)}.jsonl"
+CUT_SHARD = f"manifest/ZZ/cuts/{layout.shard('ZZ-A-2026-1')}.jsonl"
 
 
 class ManifestTest(unittest.TestCase):
@@ -49,9 +50,17 @@ class ManifestTest(unittest.TestCase):
 
     def build(self) -> dict[str, bytes]:
         found, norms, captures = self.inputs()
-        built = manifest_files.build(found, norms, captures, self.accepted)
+        cuts, problems = manifest_files.read_cut_entries(self.root, gitrepo.files(self.root), norms)
+        self.assertEqual(problems, [])
+        built = manifest_files.build(found, norms, captures, self.accepted, cuts)
         self.assertEqual(manifest_files.self_check(self.root, built), [])
         return built
+
+    def cut_problems(self, path: str, data: bytes | str) -> list[str]:
+        fixtures.write(self.root, path, data)
+        paths = gitrepo.files(self.root)
+        norms = manifest_files.read_norm_entries(self.root, paths, self.accepted)[0]
+        return manifest_files.read_cut_entries(self.root, [path], norms)[1]
 
     def capture_problems(self, path: str, data: bytes | str) -> list[str]:
         fixtures.write(self.root, path, data)
@@ -97,7 +106,7 @@ class Files(ManifestTest):
             },
         )
         part = json.loads(built["manifest/ZZ.json"])
-        self.assertEqual(part["schema"], "texts-manifest-jurisdiction/3")
+        self.assertEqual(part["schema"], "texts-manifest-jurisdiction/4")
         self.assertEqual(
             part["snapshot_files"],
             [
@@ -342,6 +351,124 @@ class CaptureEntries(ManifestTest):
             [
                 "manifest/ZZ/captures/a.jsonl:2: the same raw copy and capture as "
                 "manifest/ZZ/captures/a.jsonl:1"
+            ],
+        )
+
+
+class CutEntries(ManifestTest):
+    def setUp(self) -> None:
+        super().setUp()
+        fixtures.write(self.root, "manifest/ZZ/norms/a.jsonl", fixtures.norm_line())
+
+    def test_entries_go_to_the_shard_of_their_norm_in_time_order(self) -> None:
+        later = fixtures.cut_line(cut_at="2026-12-17T06:00:00Z", left_out=[])
+        fixtures.write(self.root, "manifest/ZZ/cuts/a.jsonl", later + fixtures.cut_line())
+        built = self.build()
+        lines = built[CUT_SHARD].decode().split("\n")[:-1]
+        self.assertEqual(
+            [json.loads(line)["cut_at"] for line in lines],
+            ["2026-12-09T09:05:00Z", "2026-12-17T06:00:00Z"],
+        )
+        self.assertEqual(lines[0], fixtures.cut_line().rstrip("\n"))
+        part = json.loads(built["manifest/ZZ.json"])
+        self.assertEqual(
+            [(found["path"], found["entries"]) for found in part["cut_files"]], [(CUT_SHARD, 2)]
+        )
+
+    def test_a_jurisdiction_without_cut_entries_lists_none(self) -> None:
+        self.assertEqual(json.loads(self.build()["manifest/ZZ.json"])["cut_files"], [])
+
+    def test_bad_entries(self) -> None:
+        path = "manifest/ZZ/cuts/aa.jsonl"
+        cases: dict[str, tuple[bytes | str, str]] = {
+            "not JSON": ("{\n", "not a JSON object on one line"),
+            "an unknown field": (fixtures.cut_line(colour="blue"), "colour: is not a known"),
+            "a missing field": (
+                json.dumps({k: v for k, v in fixtures.cut_entry().items() if k != "left_out"})
+                + "\n",
+                "left_out: is missing",
+            ),
+            "an item's unknown field": (
+                fixtures.cut_line(left_out=[fixtures.left_out_item(colour="blue")]),
+                "colour: is not a known field",
+            ),
+            "an item's missing field": (
+                fixtures.cut_line(
+                    left_out=[{k: v for k, v in fixtures.left_out_item().items() if k != "remark"}]
+                ),
+                "remark: is missing",
+            ),
+            "a reason": (
+                fixtures.cut_line(left_out=[fixtures.left_out_item(reason="tired")]),
+                "reason:",
+            ),
+            "a provision": (
+                fixtures.cut_line(left_out=[fixtures.left_out_item(provision="Example/2")]),
+                "provision:",
+            ),
+            "a date": (
+                fixtures.cut_line(left_out=[fixtures.left_out_item(version="2026-02-30")]),
+                "left_out: version '2026-02-30' is not a real date",
+            ),
+            "a time": (
+                fixtures.cut_line(cut_at="2026-02-30T09:00:00Z"),
+                "cut_at '2026-02-30T09:00:00Z' is not a real time",
+            ),
+            "the folder": (
+                fixtures.cut_line(jurisdiction="ZZ/harbour"),
+                "jurisdiction 'ZZ/harbour' does not own folder ZZ",
+            ),
+            "an unknown raw copy": (
+                fixtures.cut_line(raw_sha256="1" * 64),
+                f"raw_sha256 {'1' * 64} is the raw copy of no norm entry of ZZ-A-2026-1",
+            ),
+            "the raw copy of another norm": (
+                fixtures.cut_line(norm="ZZ-A-2026-2"),
+                f"raw_sha256 {fixtures.RAW} is the raw copy of no norm entry of ZZ-A-2026-2",
+            ),
+            "a cut before the fetch": (
+                fixtures.cut_line(cut_at="2026-12-09T08:59:59Z"),
+                "cut_at 2026-12-09T08:59:59Z is before the raw copy was fetched, "
+                "2026-12-09T09:00:00Z",
+            ),
+            "no final line feed": (fixtures.cut_line().rstrip("\n"), "does not end with a"),
+        }
+        for name, (data, message) in cases.items():
+            with self.subTest(name):
+                problems = self.cut_problems(path, data)
+                self.assertTrue(any(message in problem for problem in problems), problems)
+
+    def test_a_whole_block_and_a_version_with_no_day_have_no_version(self) -> None:
+        item = fixtures.left_out_item(block=None, title=None, provision=None, version=None)
+        line = fixtures.cut_line(left_out=[item]) + fixtures.cut_line(
+            cut_at="2026-12-10T09:00:00Z", left_out=[]
+        )
+        self.assertEqual(self.cut_problems("manifest/ZZ/cuts/a.jsonl", line), [])
+
+    def test_a_cut_is_not_before_the_first_fetch_of_its_raw_copy(self) -> None:
+        later = fixtures.norm_line(fetched_at="2026-12-20T09:00:00Z", title="Later")
+        fixtures.write(self.root, "manifest/ZZ/norms/a.jsonl", fixtures.norm_line() + later)
+        self.assertEqual(self.cut_problems("manifest/ZZ/cuts/a.jsonl", fixtures.cut_line()), [])
+
+    def test_a_raw_copy_of_another_jurisdiction_is_unknown(self) -> None:
+        line = fixtures.cut_line(jurisdiction="ZZ/harbour")
+        problems = self.cut_problems("manifest/ZZ--harbour/cuts/a.jsonl", line)
+        self.assertEqual(
+            problems,
+            [
+                "manifest/ZZ--harbour/cuts/a.jsonl:1: raw_sha256 "
+                f"{fixtures.RAW} is the raw copy of no norm entry of ZZ-A-2026-1"
+            ],
+        )
+
+    def test_one_entry_per_norm_raw_copy_and_cut_time(self) -> None:
+        data = fixtures.cut_line() + fixtures.cut_line(left_out=[])
+        problems = self.cut_problems("manifest/ZZ/cuts/a.jsonl", data)
+        self.assertEqual(
+            problems,
+            [
+                "manifest/ZZ/cuts/a.jsonl:2: the same norm, raw copy and cut time as "
+                "manifest/ZZ/cuts/a.jsonl:1"
             ],
         )
 

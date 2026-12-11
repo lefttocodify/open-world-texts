@@ -1,0 +1,24 @@
+{
+  "jurisdiction": "ZZ",
+  "norm": "ZZ-A-2024-12",
+  "raw_sha256": "0d15feeb679e013b91624af0f8c3057a4270da1d229cae4a86250250cd968f37",
+  "cut_at": "2026-12-09T09:00:00Z",
+  "left_out": [
+    {
+      "block": "s6",
+      "title": "Section 6",
+      "provision": "archives-act/6",
+      "version": "2026-01-01",
+      "reason": "out-of-order",
+      "remark": "s6 (Section 6): the page lists its wordings out of the order of their days, so a marker from 2025-07-01 says that the mirror holds no wording from then, and the page's last wording, of 2025-07-01, is kept from 2026-01-01; 1 other wording is not cut"
+    },
+    {
+      "block": "s7",
+      "title": "Section 7",
+      "provision": "archives-act/7",
+      "version": null,
+      "reason": "before-made",
+      "remark": "s7 (Section 7): version 2014-07-01 comes before the norm was made; not cut"
+    }
+  ]
+}

@@ -10,9 +10,10 @@ Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.jso
 | `texts-snapshot-entry/3` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
 | `texts-norm-entry/1` | `texts-norm-entry.schema.json` | `examples/texts-norm-entry.json` | The import workflow, and the collection workflow, which records a norm without its texts | Every reader of the mirror |
 | `texts-capture-entry/1` | `texts-capture-entry.schema.json` | `examples/texts-capture-entry.json` | The import tools, when a capture succeeds after the import | Every reader that links a text's web-archive capture |
+| `texts-cut-entry/1` | `texts-cut-entry.schema.json` | `examples/texts-cut-entry.json` | The import workflow, each time it cuts a raw copy | Every reader that shows what the mirror lacks of a norm, and why |
 | `texts-takedowns/1` | `texts-takedowns.schema.json` | `examples/texts-takedowns.json` | A maintainer, by hand, in the commit that takes a text down | The mirror's checks; other readers see each takedown in the snapshot entry's `taken_down` |
 | `texts-manifest/1` | `texts-manifest.schema.json` | `examples/texts-manifest.json` | The manifest generator | Every reader of the mirror, before anything else |
-| `texts-manifest-jurisdiction/3` | `texts-manifest-jurisdiction.schema.json` | `examples/texts-manifest-jurisdiction.json` | The manifest generator | Every reader of the mirror |
+| `texts-manifest-jurisdiction/4` | `texts-manifest-jurisdiction.schema.json` | `examples/texts-manifest-jurisdiction.json` | The manifest generator | Every reader of the mirror |
 
 ## Conventions
 
@@ -178,7 +179,7 @@ A marker has no text, so nothing of this form applies to it. The checks test thi
 
 ## The manifest
 
-The manifest lists every snapshot file, every norm entry and every capture entry with their hashes, so that a reader finds a text without listing the repository, and can confirm that it read the commit its pin names. It is generated from the snapshot files, the norm entries and the capture entries, and the same inputs always give the same bytes, so the committed manifest is checked against a fresh build byte for byte.
+The manifest lists every snapshot file, every norm entry, every capture entry and every cut entry with their hashes, so that a reader finds a text without listing the repository, and can confirm that it read the commit its pin names. It is generated from the snapshot files, the norm entries, the capture entries and the cut entries, and the same inputs always give the same bytes, so the committed manifest is checked against a fresh build byte for byte.
 
 ```text
 manifest.json                              the licences, and each jurisdiction's part
@@ -186,13 +187,14 @@ manifest/<folder>.json                     a jurisdiction's part: its files of e
 manifest/<folder>/snapshots/<xx>.jsonl     snapshot entries, one per snapshot file
 manifest/<folder>/norms/<xx>.jsonl         norm entries, one per fetch of a norm
 manifest/<folder>/captures/<xx>.jsonl      capture entries, one per capture made after an import
+manifest/<folder>/cuts/<xx>.jsonl          cut entries, one per cut of a raw copy, saying what it left out
 ```
 
-- `<xx>` is the first two hexadecimal characters of the SHA-256 of the entry's provision id, for a snapshot entry, of its norm id, for a norm entry, or of its `raw_sha256`, for a capture entry, as UTF-8. All the entries of one provision, of one norm, or of one raw copy, are in one file, and a jurisdiction has at most 256 files of each kind. Spain's 12,500 or so norms come to about 50 norm entries a file, and adding a text changes a few small files that are easy to read in a diff.
+- `<xx>` is the first two hexadecimal characters of the SHA-256 of the entry's provision id, for a snapshot entry, of its norm id, for a norm entry or a cut entry, or of its `raw_sha256`, for a capture entry, as UTF-8. All the entries of one provision, of one norm, or of one raw copy, are in one file, and a norm's cut entries have the same `<xx>` as its norm entries, and a jurisdiction has at most 256 files of each kind. Spain's 12,500 or so norms come to about 50 norm entries a file, and adding a text changes a few small files that are easy to read in a diff.
 - `manifest.json` gives the SHA-256 of each jurisdiction's part, and each part gives the SHA-256 of each of its files of entries, so the SHA-256 of `manifest.json`, which the pin records as `manifest_sha256`, covers every byte of the manifest. Each snapshot entry gives its file's `file_sha256` and `text_sha256`, so it also covers every snapshot file.
 - `manifest.json` and the parts are JSON documents: UTF-8, two-space indentation, keys in the order of their schema, characters outside ASCII as themselves, and a line feed at the end.
 - Each line of a `.jsonl` file is one entry: a JSON object with its keys sorted, no spaces, characters outside ASCII as themselves, ending in a line feed. That is `json.dumps(entry, sort_keys=True, separators=(",", ":"), ensure_ascii=False)` in Python.
-- Jurisdictions and licences are sorted by id, files of entries by path, snapshot entries by path, norm entries by norm, then by `fetched_at`, and capture entries by `raw_sha256`, then by `captured_at`, then by `capture_url`.
+- Jurisdictions and licences are sorted by id, files of entries by path, snapshot entries by path, norm entries by norm, then by `fetched_at`, capture entries by `raw_sha256`, then by `captured_at`, then by `capture_url`, and cut entries by norm, then by `cut_at`, then by `raw_sha256`.
 
 ### `texts-manifest/1`: `manifest.json`
 
@@ -202,16 +204,17 @@ manifest/<folder>/captures/<xx>.jsonl      capture entries, one per capture made
 | `licences` | The licences accepted for law text, from `tools/licences.toml`, sorted by id. Each has `licence`, the id front matter uses; `name`; `url`, where its terms are published; and `licence_class`, `open` or `restricted`. |
 | `jurisdictions` | Every jurisdiction with a snapshot or a norm entry, sorted by id. Each has `jurisdiction`; `folder`; `path`, its part, `manifest/<folder>.json`; `file_sha256`, the SHA-256 of that part; `snapshots`, its number of snapshot files; and `norms`, its number of norm entries. |
 
-### `texts-manifest-jurisdiction/3`: `manifest/<folder>.json`
+### `texts-manifest-jurisdiction/4`: `manifest/<folder>.json`
 
 | Field | Meaning |
 | --- | --- |
-| `schema` | `"texts-manifest-jurisdiction/3"`. |
+| `schema` | `"texts-manifest-jurisdiction/4"`. |
 | `jurisdiction` | The jurisdiction, such as `ZZ`. |
 | `folder` | Its folder, which also names this file, such as `ZZ--harbour` for `ZZ/harbour`. |
 | `snapshot_files` | The files of its snapshot entries, whose lines follow `texts-snapshot-entry/3`, sorted by path. Each has `path`, `file_sha256`, and `entries`, its number of lines. Empty when the jurisdiction has no snapshot. |
 | `norm_files` | The files of its norm entries, whose lines follow `texts-norm-entry/1`, the same way. Empty when it has no norm entry. |
 | `capture_files` | The files of its capture entries, whose lines follow `texts-capture-entry/1`, the same way. Empty when it has no capture entry. |
+| `cut_files` | The files of its cut entries, whose lines follow `texts-cut-entry/1`, the same way. Empty when it has no cut entry. |
 
 ### `texts-snapshot-entry/3`: a line of `manifest/<folder>/snapshots/<xx>.jsonl`
 
@@ -233,7 +236,7 @@ One snapshot file: every field of its front matter, with the same value, three o
 
 What the publisher said about one whole norm when one raw copy of it was fetched. Norm entries are the one part of the manifest that no other file produces: the import workflow adds them, and the generator only sorts them into their files. Like snapshot files, they are only ever added. A norm gains an entry when its raw copy changes, and the entry with the latest `fetched_at` is the current one. No two entries share a jurisdiction, a norm and a `fetched_at`.
 
-A norm entry can stand without snapshot files. The collection records a norm without cutting its text: it fetches the page, keeps the raw copy in the evidence store and adds the norm entry. So a reader such as the corpus audit finds the raw copy of every norm of a collection through its norm entries, while the mirror holds texts only for the norms someone asked for. The snapshot entries alone say which texts the mirror holds: a norm has texts when snapshot entries of its jurisdiction give it as `norm`, each cut from the raw copy its `raw_sha256` names. A norm cut later from the raw copy of its current entry gains snapshot files and no norm entry, so a norm entry never says whether its raw copy was cut. When no snapshot entry names the raw copy of a norm's current entry, the mirror may lack versions that raw copy holds: either it was not cut, or its cut found no version that the mirror did not hold.
+A norm entry can stand without snapshot files. The collection records a norm without cutting its text: it fetches the page, keeps the raw copy in the evidence store and adds the norm entry. So a reader such as the corpus audit finds the raw copy of every norm of a collection through its norm entries, while the mirror holds texts only for the norms someone asked for. The snapshot entries alone say which texts the mirror holds: a norm has texts when snapshot entries of its jurisdiction give it as `norm`, each cut from the raw copy its `raw_sha256` names. A norm cut later from the raw copy of its current entry gains snapshot files and no norm entry, so a norm entry never says whether its raw copy was cut. When no snapshot entry names the raw copy of a norm's current entry, the mirror may lack versions that raw copy holds: either it was not cut, or its cut found no version that the mirror did not hold. A [cut entry](#texts-cut-entry1-a-line-of-manifestfoldercutsxxjsonl) of that raw copy says that it was cut, and what the cut left out.
 
 | Field | Meaning |
 | --- | --- |
@@ -268,9 +271,43 @@ A reader that shows a snapshot finds its later captures by the snapshot's `raw_s
 | `capture_url` | The link to the capture. |
 | `captured_at` | When the capture was made. |
 
+### `texts-cut-entry/1`: a line of `manifest/<folder>/cuts/<xx>.jsonl`
+
+What one cut of a norm's raw copy left out: each block of a provision, and each version of one, that the import did not write, and why. A publisher's page does not always say what the mirror needs, as when it gives a version no day, or lists a provision's wordings out of the order of their days. The import leaves those out, and its cut entry says so, so that a reader can tell that the mirror lacks a provision, or a version of one, and why. Like norm entries, cut entries are only ever added, and the generator only sorts them into their files. The import adds one each time it cuts a raw copy, unless the latest entry for that raw copy lists the same. Each names a raw copy that a norm entry of the same jurisdiction and norm names, and is not made before that raw copy was fetched. No two entries share a jurisdiction, a norm, a `raw_sha256` and a `cut_at`.
+
+The record for a norm is the latest cut entry of its current entry's raw copy: of the cut entries whose `raw_sha256` is that of the norm entry with the latest `fetched_at`, the one with the latest `cut_at`. A norm with no such entry has no record: its current raw copy was not cut, or was cut before cut entries began, and the mirror does not say what that cut left out. An empty `left_out` says that the cut left out no provision and no version.
+
+`left_out` lists provisions only. Parts of the page that are not provisions, which the mirror never holds, are not in it: headings, a preamble, signatures, and the publisher's notes filed as provisions, such as `[Información relacionada]`. An item names a version by the day the page gives it, and a snapshot of the same provision and day can still hold another wording: where the page lists a provision's wordings out of the order of their days, the import keeps the page's last wording from the latest of their days, and the wording the page gives for that day is an item.
+
+| Field | Meaning |
+| --- | --- |
+| `jurisdiction` | The jurisdiction. It owns the folder the entry is in. |
+| `norm` | The norm, as its norm entries give it. |
+| `raw_sha256` | The raw copy that was cut, as a norm entry of the same norm names it. |
+| `cut_at` | When the import cut it. |
+| `left_out` | Each block of a provision, and each version of one, that the cut left out. Each item has `block`, the block's id in the page, or `null` when it has none; `title`, the block's title in the page, or `null` when it has none; `provision`, the provision id the block's snapshots have or would have, or `null` when the block gets none; `version`, the day the page gives the version left out, or `null` for the whole block, and for a version that gives no day; `reason`, one of the codes below; and `remark`, the import's remark on it, in words, which can name more than the one item. |
+
+A reader counts what the mirror lacks by `reason`:
+
+| `reason` | What was left out |
+| --- | --- |
+| `no-day` | A version that gives no day it came into force. |
+| `before-made` | The whole block, since one of its versions comes into force before the day the norm was made, which only a mistyped day does. |
+| `cannot-cut` | A version whose text cannot be cut cleanly, as one that holds an image. |
+| `replaced-by-left-out` | A wording that a version left out for another reason replaced, which would read as in force after the day it was replaced. |
+| `same-day` | A version from the same day as another that the page lists after it, which is kept. |
+| `undone` | A version that a later norm undid before it came into force. |
+| `out-of-order` | A wording that the page lists out of the order of the days, which a [marker](#markers) stands for. |
+| `unknown-kind` | The whole block, which is of a kind the import does not know. |
+| `no-provision-id` | The whole block, whose title and anchor give no valid provision id. |
+| `shared-id` | The whole block, which would share its provision id with another, so that neither is cut. |
+| `repeats-taken-down` | A version that would hold the text of a version next to it that was [taken down](#takedowns): the two would hold the same text one after the other, which the checks refuse. |
+
+[The importer's README](../tools/importer/README.md#versions) gives the rule behind each code for Spain's gazette.
+
 ## Markers
 
-A publisher's page does not always say which wording of a provision was in force when. Spain's gazette lists a provision's wordings in the order in which it worked the amendments in, each on the one before it, so when it works in an amendment after one that comes into force later, the page gives the wording with both from the later day, and no wording for the days between. The import keeps what the page does say, as [the importer's README](../tools/importer/README.md#versions) describes, and writes a marker for the rest: a snapshot file whose `status` is `not-held`, with no `title` and no text. It says that the mirror holds no wording of the provision from its version's day until the provision's next version, and its `gazette` names the issue of the change in force from that day. The import cuts article 599 of Spain's Judiciary Act, `boe-a-1985-12666/aquinientosnoventaynueve`, into its wordings up to that of 2022-07-29, a marker from 2024-08-06, and the wording of 2024-08-22.
+A publisher's page does not always say which wording of a provision was in force when. Spain's gazette lists a provision's wordings in the order in which it worked the amendments in, each on the one before it, so when it works in an amendment after one that comes into force later, the page gives the wording with both from the later day, and no wording for the days between. The import keeps what the page does say, as [the importer's README](../tools/importer/README.md#versions) describes, and writes a marker for the rest: a snapshot file whose `status` is `not-held`, with no `title` and no text. It says that the mirror holds no wording of the provision from its version's day until the provision's next version, and its `gazette` names the issue of the change in force from that day. The import cuts article 599 of Spain's Judiciary Act, `boe-a-1985-12666/aquinientosnoventaynueve`, into its wordings up to that of 2022-07-29, a marker from 2024-08-06, and the wording of 2024-08-22, and the norm's cut entry lists the wording that the page gives for 2024-08-22, which the marker stands for, as `out-of-order`.
 
 A marker is a version like any other: its file sits where its provision and its day say, the manifest lists it, and it ends the wording before it. It is never a wording: no citation can quote it, and a reader that shows a provision on a day from a marker to the next version shows that the mirror holds no wording for that day. A marker is not a takedown either: a file taken down held a text, which the mirror no longer holds, while a marker never held one. An import that would write a wording where the mirror holds a marker, or a marker where it holds a wording, is refused, since a version's file never changes.
 
@@ -313,9 +350,9 @@ Clones and forks made before the rewrite keep what they hold. The project can as
 
 ## Examples
 
-The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; one norm entry for the act; a capture of the French page of the act, made after its import; the manifest files that list them; and the takedown list.
+The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; one norm entry for the act; a capture of the French page of the act, made after its import; a cut entry of its Archives Act; the manifest files that list them; and the takedown list.
 
-The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`), a section whose effect is exhausted (`archives-act/5`), a capture that failed at import and was made the next day (the French text of `wage-act/3`), a text taken down (`archives-act/4`), and a [marker](#markers) where the mirror holds no wording (`archives-act/6`).
+The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`), a section whose effect is exhausted (`archives-act/5`), a capture that failed at import and was made the next day (the French text of `wage-act/3`), a text taken down (`archives-act/4`), and a [marker](#markers) where the mirror holds no wording (`archives-act/6`). The example's cut entry, which `manifest/ZZ/cuts/34.jsonl` holds too, records what the Archives Act's cut left out: the wording that the marker of `archives-act/6` stands for, and section 7, which the cut left out whole.
 
 ## Changes
 
@@ -333,3 +370,5 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 - `texts-norm-entry/1` now says that a norm entry can stand without snapshot files, for a norm recorded without its texts, and how a reader tells which texts the mirror holds. It changes no part: no norm entry promised texts, and the snapshot entries already say which texts the mirror holds and from which raw copy.
 - `texts-snapshot/3` and `texts-snapshot-entry/3`: `status` may be `not-held`, for a [marker](#markers): a snapshot with no title and no text, which says that the mirror holds no wording of the provision from its day. Front matter written under version 2 is valid under version 3, and no file changes.
 - `texts-manifest-jurisdiction/3`: the snapshot files it lists hold `texts-snapshot-entry/3` lines.
+- `texts-cut-entry/1`: new. What a cut of a norm's raw copy left out, and why, is an entry added beside the norm entries.
+- `texts-manifest-jurisdiction/4`: `cut_files` lists the files of cut entries.

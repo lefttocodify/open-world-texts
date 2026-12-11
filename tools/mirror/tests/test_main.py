@@ -43,7 +43,9 @@ class EntryPoint(unittest.TestCase):
         status, lines = self.run_main("manifest")
         self.assertEqual(status, 0, lines)
         self.assertEqual(
-            lines[0], "1 snapshot files, 1 norm entries and 0 capture entries in 1 jurisdictions"
+            lines[0],
+            "1 snapshot files, 1 norm entries, 0 capture entries and 0 cut entries"
+            " in 1 jurisdictions",
         )
         self.assertEqual(lines[-1], "the manifest is up to date")
         self.assertEqual(self.run_main("check"), (0, [lines[0], "no problems"]))
