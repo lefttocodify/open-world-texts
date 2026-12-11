@@ -97,6 +97,55 @@ NOTE_PARAGRAPHS = frozenset({"siempreSeVe", "nota_pie", "cita_con_pleca"})
 """Classes of <p> that hold the agency's notes: cita_con_pleca is its note that starts "(*)",
 such as "(*) Entiéndase que se refiere al art. 83."."""
 REFERENCE_CLASS = "refPost"
+REFERENCE_RE = re.compile(r"Ref\.\s*(?P<norm>[A-Z]{2,5}-[A-Za-z]-[0-9]{4}-[0-9]{1,6})")
+"""The agency's reference to a norm, as Ref. BOE-A-2012-9364; an anchor after it is not read."""
+NOTE_DAY_RE = re.compile(rf"{NOTE_PREFIX}(?P<day>[0-9]{{8}})")
+"""A note's class that dates the version beside it, as noDesde20120901; noDesde99999999 gives
+no day."""
+EARLIER_RE = re.compile(r"Redacción anterior\s*:")
+"""Where a note starts to quote an earlier wording, which the record does not keep."""
+MONTHS = (
+    "enero",
+    "febrero",
+    "marzo",
+    "abril",
+    "mayo",
+    "junio",
+    "julio",
+    "agosto",
+    "septiembre",
+    "octubre",
+    "noviembre",
+    "diciembre",
+)
+EFFECT_PHRASES = (
+    "con efecto",
+    "con efectos",
+    "surte efecto",
+    "surte efectos",
+    "surten efecto",
+    "surten efectos",
+    "entra en vigor",
+    "entran en vigor",
+    "entrará en vigor",
+    "entrarán en vigor",
+    "produce efecto",
+    "produce efectos",
+    "producen efecto",
+    "producen efectos",
+    "producirá efecto",
+    "producirá efectos",
+    "producirán efecto",
+    "producirán efectos",
+)
+"""The phrases after which a note's words give a day, as the contract lists them."""
+EFFECT_RE = re.compile(
+    rf"\b(?:{'|'.join(sorted(EFFECT_PHRASES, key=len, reverse=True))})\b[^.;]*?"
+    rf"\b(?P<day>1º|[0-9]{{1,2}}) de (?P<month>{'|'.join(MONTHS)}) de (?P<year>[0-9]{{4}})\b",
+    re.IGNORECASE,
+)
+"""A day written «<d> de <mes> de <año>» after one of the phrases, with no full stop or
+semicolon between them, as in «con efectos desde el 1 de septiembre de 2012»."""
 HEADING_CLASSES = frozenset({"articulo", ANNEX_CLASS})
 OUTLINE_CLASSES = frozenset(
     {
@@ -283,6 +332,12 @@ class _Wording:
     mark: str | None
     gazette: str
     marker: bool = False
+    page_day: str | None = None
+    """The day the page gives the version the wording comes from."""
+    written_by: str | None = None
+    """The norm the page names as the wording's own."""
+    kept_notes: tuple[adapter.Note, ...] = ()
+    """The agency's notes beside the version that the record keeps."""
 
 
 @dataclass(frozen=True)
@@ -368,6 +423,67 @@ def _law_text(version: extract.Element) -> tuple[extract.Element | None, str | N
             continue
         kept.append(_without_references(child))
     return extract.Element("version", {}, kept), None
+
+
+def _word_days(text: str) -> tuple[str, ...]:
+    """Return each real day a note's words give after one of the phrases, in their order, once."""
+    days: list[str] = []
+    for found in EFFECT_RE.finditer(text):
+        number = 1 if found["day"] == "1º" else int(found["day"])
+        month = MONTHS.index(found["month"].lower()) + 1
+        day = f"{found['year']}-{month:02d}-{number:02d}"
+        if layout.is_date(day) and day not in days:
+            days.append(day)
+    return tuple(days)
+
+
+def _note(element: extract.Element, note_class: str | None, class_day: str | None) -> adapter.Note:
+    """Read one note: its words as one line, up to any earlier wording it quotes, and its days."""
+    text = normalise.match_form(extract.extract(element).text)
+    earlier = EARLIER_RE.search(text)
+    if earlier is not None:
+        text = text[: earlier.start()].rstrip()
+    return adapter.Note(note_class or None, text, earlier is not None, class_day, _word_days(text))
+
+
+def _names(element: extract.Element, norm: str) -> bool:
+    """Say whether a note names a norm in the agency's reference to it, as Ref. BOE-A-2012-9364."""
+    for part in element.descendants():
+        if part.name == "a" and part.attributes.get("class") == REFERENCE_CLASS:
+            found = REFERENCE_RE.search(normalise.match_form(extract.extract(part).text))
+            if found is not None and found["norm"] == norm:
+                return True
+    return False
+
+
+def _kept_notes(version: extract.Element, own: str) -> tuple[adapter.Note, ...]:
+    """Return the agency's notes beside a version that the record keeps, in the page's order.
+
+    Every note whose class dates the version, as noDesde20120901, is kept: it
+    speaks of the version itself, as «esta última actualización», and names no
+    norm. Any other note is kept when it names the version's own norm in the
+    agency's reference to it, as Ref. BOE-A-2012-9364. The agency repeats each
+    earlier change note in every later version, so the paragraphs of a
+    <blockquote> without a class are read one at a time, and a version keeps
+    only those that name its own norm, never another norm's. A note with no
+    words of its own before the earlier wording it quotes is not kept.
+    """
+    found: list[adapter.Note] = []
+    for child in version.elements():
+        kind = child.attributes.get("class", "")
+        if child.name == "blockquote" and kind.startswith(NOTE_PREFIX):
+            dated = NOTE_DAY_RE.fullmatch(kind)
+            found.append(_note(child, kind, _day(dated["day"]) if dated else None))
+        elif child.name == "blockquote" and kind in NOTE_CLASSES:
+            parts = child.elements("p") if not kind else [child]
+            found.extend(
+                _note(part, kind or part.attributes.get("class"), None)
+                for part in parts
+                if _names(part, own)
+            )
+        elif child.name == "p" and kind in NOTE_PARAGRAPHS and _names(child, own):
+            found.append(_note(child, kind, None))
+    return tuple(note for note in found if note.text)
 
 
 def _after_label(text: str) -> str | None:
@@ -626,7 +742,16 @@ def _wordings(block: extract.Element, norm: str, made: str | None, notes: _Notes
                 f"two versions from {day}; the later one in the page is kept", "same-day", [day]
             )
         title = _title(version, block.attributes.get("titulo", ""))
-        wording = _Wording(day, text, title, _mark(law), gazette_link(id_norma, norm))
+        wording = _Wording(
+            day,
+            text,
+            title,
+            _mark(law),
+            gazette_link(id_norma, norm),
+            page_day=day,
+            written_by=id_norma,
+            kept_notes=_kept_notes(version, id_norma),
+        )
         by_day[day] = (place, wording)
         listed[place] = replace(listed[place], text=text)
     by_day = _undone(listed, by_day, notes)
@@ -807,6 +932,10 @@ def cut(data: bytes, retrieved: str) -> adapter.Cut:
                 text=wording.text,
                 status=_status(wording, retrieved, current),
                 gazette=wording.gazette,
+                notes=None if wording.marker else wording.kept_notes,
+                block=None if wording.marker else block.attributes.get("id") or None,
+                page_day=None if wording.marker else wording.page_day,
+                written_by=None if wording.marker else wording.written_by,
             )
             for wording in wordings
         )

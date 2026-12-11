@@ -3,10 +3,10 @@
 The manifest is manifest.json, which lists every jurisdiction's part with its
 hash, and under manifest/ one part per jurisdiction and the files of entries
 the parts list. Snapshot entries are generated from the front matter of the
-snapshot files. Norm entries, capture entries and cut entries have no file of
-their own: the import adds them to the norm files, the capture files and the
-cut files, and this module keeps those files in their one standard form. The
-same inputs always give the same bytes.
+snapshot files. Norm entries, capture entries, cut entries and note entries
+have no file of their own: the import adds them to the norm files, the
+capture files, the cut files and the note files, and this module keeps those
+files in their one standard form. The same inputs always give the same bytes.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import json
 import re
 from collections import defaultdict
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
 import json_schema
@@ -29,15 +30,26 @@ SNAPSHOT_ENTRY_SCHEMA = "schemas/texts-snapshot-entry.schema.json"
 NORM_ENTRY_SCHEMA = "schemas/texts-norm-entry.schema.json"
 CAPTURE_ENTRY_SCHEMA = "schemas/texts-capture-entry.schema.json"
 CUT_ENTRY_SCHEMA = "schemas/texts-cut-entry.schema.json"
-PART = "texts-manifest-jurisdiction/5"
+NOTE_ENTRY_SCHEMA = "schemas/texts-note-entry.schema.json"
+PART = "texts-manifest-jurisdiction/6"
 GENERATED_RE = re.compile(
-    r"manifest/[^/]+\.json|manifest/[^/]+/(?:snapshots|norms|captures|cuts)/[^/]+\.jsonl"
+    r"manifest/[^/]+\.json|manifest/[^/]+/(?:snapshots|norms|captures|cuts|notes)/[^/]+\.jsonl"
 )
 NORM_DATES = ("dated", "published", "in_force_from", "ended", "updated")
 
 type Entry = dict[str, object]
 # When each raw copy was first fetched, by jurisdiction and raw_sha256.
 type RawCopies = dict[tuple[str, str], str]
+
+
+@dataclass(frozen=True)
+class Entries:
+    """The entries the manifest lists beside the snapshot entries, as read and checked."""
+
+    norms: Iterable[Entry] = ()
+    captures: Iterable[Entry] = ()
+    cuts: Iterable[Entry] = ()
+    notes: Iterable[Entry] = ()
 
 
 def line(entry: Entry) -> str:
@@ -323,6 +335,112 @@ def read_cut_entries(
     return entries, problems
 
 
+def _note_problems(
+    entry: Entry,
+    folder: str,
+    held: dict[str, Snapshot],
+    fetched: dict[tuple[str, str, str], str],
+    withdrawn: set[tuple[str, str]],
+) -> list[str]:
+    """Check what the note entry schema cannot."""
+    problems: list[str] = []
+    jurisdiction, path = str(entry["jurisdiction"]), str(entry["path"])
+    norm, raw_sha256, read_at = str(entry["norm"]), str(entry["raw_sha256"]), str(entry["read_at"])
+    if jurisdiction != layout.jurisdiction_of(folder):
+        problems.append(f"jurisdiction '{jurisdiction}' does not own folder {folder}")
+    if not layout.is_time(read_at):
+        problems.append(f"read_at '{read_at}' is not a real time")
+    snapshot = held.get(path)
+    if snapshot is None:
+        problems.append(f"path {path} names no snapshot file")
+    elif snapshot.fields.get("status") == layout.NOT_HELD:
+        problems.append(f"path {path} names a marker, which holds no wording")
+    else:
+        named = (
+            snapshot.key.jurisdiction,
+            str(snapshot.fields.get("act")),
+            snapshot.key.provision,
+            snapshot.key.version,
+        )
+        if (jurisdiction, norm, str(entry["provision"]), str(entry["version"])) != named:
+            problems.append(
+                f"jurisdiction, norm, provision and version are not those of {path}: "
+                f"{', '.join(str(value) for value in named)}"
+            )
+    first = fetched.get((jurisdiction, norm, raw_sha256))
+    if first is None:
+        problems.append(f"raw_sha256 {raw_sha256} is the raw copy of no norm entry of {norm}")
+    elif read_at < first:
+        problems.append(f"read_at {read_at} is before the raw copy was fetched, {first}")
+    days = [entry["page_day"]]
+    notes = entry["notes"] if isinstance(entry["notes"], list) else []
+    for note in notes:
+        days += [note.get("class_day"), *(note.get("word_days") or [])]
+    problems += [
+        f"'{day}' is not a real date"
+        for day in days
+        if isinstance(day, str) and not layout.is_date(day)
+    ]
+    taken = (jurisdiction, str(entry["provision"])) in withdrawn
+    texts = [note.get("text") for note in notes]
+    if taken and any(text is not None for text in texts):
+        problems.append(
+            "a note gives its text, but the provision was taken down, so its notes give none"
+        )
+    if not taken and any(text is None for text in texts):
+        problems.append("a note gives no text, which only a provision taken down may do")
+    return problems
+
+
+def read_note_entries(
+    root: Path,
+    paths: Iterable[str],
+    snapshots: Iterable[Snapshot],
+    norms: Iterable[Entry],
+    taken_down: Iterable[str] = (),
+) -> tuple[list[Entry], list[str]]:
+    """Read and check every note entry in the note files.
+
+    Args:
+        root: the repository.
+        paths: the repository's files.
+        snapshots: the snapshot files that passed their checks, whose wordings
+            note entries name.
+        norms: the norm entries, whose raw copies note entries name.
+        taken_down: the snapshot files whose text was taken down.
+
+    Returns:
+        The entries that passed, and the problems found, each naming its file
+        and line.
+    """
+    held = {snapshot.path: snapshot for snapshot in snapshots}
+    fetched: dict[tuple[str, str, str], str] = {}
+    for norm in norms:
+        key = (str(norm["jurisdiction"]), str(norm["norm"]), str(norm["raw_sha256"]))
+        fetched[key] = min(fetched.get(key, str(norm["fetched_at"])), str(norm["fetched_at"]))
+    withdrawn: set[tuple[str, str]] = set()
+    for path in taken_down:
+        try:
+            gone = layout.parse_snapshot_path(path)
+        except layout.LayoutError:
+            continue
+        withdrawn.add((gone.jurisdiction, gone.provision))
+    read, problems = _read_entries(root, paths, layout.NOTE_FILE_RE, NOTE_ENTRY_SCHEMA)
+    entries: list[Entry] = []
+    seen: dict[tuple[object, ...], str] = {}
+    for where, folder, entry in read:
+        found = _note_problems(entry, folder, held, fetched, withdrawn)
+        unique = (entry["jurisdiction"], entry["path"], entry["read_at"])
+        if not found and unique in seen:
+            found = [f"the same wording and read time as {seen[unique]}"]
+        if found:
+            problems += [f"{where}: {problem}" for problem in found]
+            continue
+        seen[unique] = where
+        entries.append(entry)
+    return entries, problems
+
+
 def _entry_files(
     folder: str, kind: str, entries: list[Entry], key: str, order: tuple[str, ...]
 ) -> dict[str, bytes]:
@@ -350,26 +468,25 @@ def _listing(files: dict[str, bytes]) -> list[Entry]:
     ]
 
 
+def _by_jurisdiction(entries: Iterable[Entry]) -> defaultdict[str, list[Entry]]:
+    """Group entries by their jurisdiction, each group in the order given."""
+    grouped: defaultdict[str, list[Entry]] = defaultdict(list)
+    for entry in entries:
+        grouped[str(entry["jurisdiction"])].append(entry)
+    return grouped
+
+
 def build(
-    snapshots: list[Snapshot],
-    norms: list[Entry],
-    captures: list[Entry],
-    accepted: dict[str, licences.Licence],
-    cuts: Iterable[Entry] = (),
+    snapshots: list[Snapshot], entries: Entries, accepted: dict[str, licences.Licence]
 ) -> dict[str, bytes]:
     """Return every manifest file, by path, as the snapshots and the entries give it."""
     snapshot_entries: defaultdict[str, list[Entry]] = defaultdict(list)
     for snapshot in snapshots:
         snapshot_entries[snapshot.key.jurisdiction].append(snapshot_entry(snapshot, accepted))
-    norm_entries: defaultdict[str, list[Entry]] = defaultdict(list)
-    for entry in norms:
-        norm_entries[str(entry["jurisdiction"])].append(entry)
-    capture_entries: defaultdict[str, list[Entry]] = defaultdict(list)
-    for entry in captures:
-        capture_entries[str(entry["jurisdiction"])].append(entry)
-    cut_entries: defaultdict[str, list[Entry]] = defaultdict(list)
-    for entry in cuts:
-        cut_entries[str(entry["jurisdiction"])].append(entry)
+    norm_entries = _by_jurisdiction(entries.norms)
+    capture_entries = _by_jurisdiction(entries.captures)
+    cut_entries = _by_jurisdiction(entries.cuts)
+    note_entries = _by_jurisdiction(entries.notes)
     files: dict[str, bytes] = {}
     parts: list[Entry] = []
     for jurisdiction in sorted(set(snapshot_entries) | set(norm_entries) | set(capture_entries)):
@@ -390,7 +507,10 @@ def build(
         cut_files = _entry_files(
             folder, "cuts", cut_entries[jurisdiction], "norm", ("norm", "cut_at", "raw_sha256")
         )
-        files |= snapshot_files | norm_files | capture_files | cut_files
+        note_files = _entry_files(
+            folder, "notes", note_entries[jurisdiction], "provision", ("path", "read_at")
+        )
+        files |= snapshot_files | norm_files | capture_files | cut_files | note_files
         part = document(
             {
                 "schema": PART,
@@ -400,6 +520,7 @@ def build(
                 "norm_files": _listing(norm_files),
                 "capture_files": _listing(capture_files),
                 "cut_files": _listing(cut_files),
+                "note_files": _listing(note_files),
             }
         )
         path = f"manifest/{folder}.json"

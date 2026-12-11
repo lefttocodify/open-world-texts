@@ -60,9 +60,9 @@ jobs:
       contents: read # check out the repository
     env:
       # The change is the commits BASE_SHA..HEAD_SHA. Each of them may add
-      # snapshot files, norm entries, capture entries and cut entries, and may
-      # not change, rename or remove one, except to take a text down as
-      # takedowns.json records.
+      # snapshot files, norm entries, capture entries, cut entries and note
+      # entries, and may not change, rename or remove one, except to take a
+      # text down as takedowns.json records.
       BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
     steps:

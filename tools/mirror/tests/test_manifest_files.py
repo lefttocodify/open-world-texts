@@ -24,6 +24,8 @@ SNAPSHOT_SHARD = f"manifest/ZZ/snapshots/{layout.shard('example-act/1')}.jsonl"
 NORM_SHARD = f"manifest/ZZ/norms/{layout.shard('ZZ-A-2026-1')}.jsonl"
 CAPTURE_SHARD = f"manifest/ZZ/captures/{layout.shard(fixtures.RAW)}.jsonl"
 CUT_SHARD = f"manifest/ZZ/cuts/{layout.shard('ZZ-A-2026-1')}.jsonl"
+NOTE_SHARD = f"manifest/ZZ/notes/{layout.shard('example-act/1')}.jsonl"
+LATER = "ZZ/example-act/1@2026-06-01.en.md"
 
 
 class ManifestTest(unittest.TestCase):
@@ -50,9 +52,13 @@ class ManifestTest(unittest.TestCase):
 
     def build(self) -> dict[str, bytes]:
         found, norms, captures = self.inputs()
-        cuts, problems = manifest_files.read_cut_entries(self.root, gitrepo.files(self.root), norms)
-        self.assertEqual(problems, [])
-        built = manifest_files.build(found, norms, captures, self.accepted, cuts)
+        paths = gitrepo.files(self.root)
+        cuts, problems = manifest_files.read_cut_entries(self.root, paths, norms)
+        listed, _ = takedowns.load(self.root, paths)
+        notes, more = manifest_files.read_note_entries(self.root, paths, found, norms, listed)
+        self.assertEqual(problems + more, [])
+        entries = manifest_files.Entries(norms, captures, cuts, notes)
+        built = manifest_files.build(found, entries, self.accepted)
         self.assertEqual(manifest_files.self_check(self.root, built), [])
         return built
 
@@ -69,6 +75,15 @@ class ManifestTest(unittest.TestCase):
         norms = manifest_files.read_norm_entries(self.root, paths, self.accepted)[0]
         fetched = manifest_files.raw_copies(found, norms)
         return manifest_files.read_capture_entries(self.root, [path], fetched)[1]
+
+    def note_problems(self, path: str, data: bytes | str) -> list[str]:
+        fixtures.write(self.root, path, data)
+        paths = gitrepo.files(self.root)
+        listed, _ = takedowns.load(self.root, paths)
+        days = {held: takedown.date for held, takedown in listed.items()}
+        found = snapshots.check_all(self.root, paths, days)[0]
+        norms = manifest_files.read_norm_entries(self.root, paths, self.accepted)[0]
+        return manifest_files.read_note_entries(self.root, [path], found, norms, listed)[1]
 
     def norm_problems(self, path: str, data: bytes | str) -> list[str]:
         fixtures.write(self.root, path, data)
@@ -106,7 +121,7 @@ class Files(ManifestTest):
             },
         )
         part = json.loads(built["manifest/ZZ.json"])
-        self.assertEqual(part["schema"], "texts-manifest-jurisdiction/5")
+        self.assertEqual(part["schema"], "texts-manifest-jurisdiction/6")
         self.assertEqual(
             part["snapshot_files"],
             [
@@ -168,8 +183,10 @@ class Files(ManifestTest):
 
     def test_the_same_inputs_give_the_same_bytes_in_any_order(self) -> None:
         found, norms, captures = self.inputs()
-        first = manifest_files.build(found, norms, captures, self.accepted)
-        second = manifest_files.build(found[::-1], norms[::-1], captures[::-1], self.accepted)
+        first = manifest_files.build(found, manifest_files.Entries(norms, captures), self.accepted)
+        second = manifest_files.build(
+            found[::-1], manifest_files.Entries(norms[::-1], captures[::-1]), self.accepted
+        )
         self.assertEqual(first, second)
 
 
@@ -531,6 +548,152 @@ class CutEntries(ManifestTest):
                 "manifest/ZZ/cuts/a.jsonl:2: the same norm, raw copy and cut time as "
                 "manifest/ZZ/cuts/a.jsonl:1"
             ],
+        )
+
+
+class NoteEntries(ManifestTest):
+    def setUp(self) -> None:
+        super().setUp()
+        fixtures.write(self.root, fixtures.PATH, fixtures.snapshot())
+        fixtures.write(self.root, "manifest/ZZ/norms/a.jsonl", fixtures.norm_line())
+
+    def test_entries_go_to_the_shard_of_their_provision_by_path_then_time(self) -> None:
+        fixtures.write(self.root, LATER, fixtures.snapshot(b"New wording.\n", version="2026-06-01"))
+        lines = [
+            fixtures.note_line(path=LATER, version="2026-06-01", page_day="2026-06-01"),
+            fixtures.note_line(read_at="2026-12-17T06:00:00Z", notes=[]),
+            fixtures.note_line(),
+        ]
+        fixtures.write(self.root, "manifest/ZZ/notes/a.jsonl", "".join(lines))
+        built = self.build()
+        found = [json.loads(line) for line in built[NOTE_SHARD].decode().split("\n")[:-1]]
+        self.assertEqual(
+            [(entry["path"], entry["read_at"]) for entry in found],
+            [
+                (fixtures.PATH, "2026-12-09T09:05:00Z"),
+                (fixtures.PATH, "2026-12-17T06:00:00Z"),
+                (LATER, "2026-12-09T09:05:00Z"),
+            ],
+        )
+        part = json.loads(built["manifest/ZZ.json"])
+        self.assertEqual(
+            [(listed["path"], listed["entries"]) for listed in part["note_files"]],
+            [(NOTE_SHARD, 3)],
+        )
+
+    def test_a_jurisdiction_without_note_entries_lists_none(self) -> None:
+        self.assertEqual(json.loads(self.build()["manifest/ZZ.json"])["note_files"], [])
+
+    def test_an_entry_may_keep_no_note(self) -> None:
+        line = fixtures.note_line(notes=[], block=None)
+        self.assertEqual(self.note_problems("manifest/ZZ/notes/a.jsonl", line), [])
+
+    def test_bad_entries(self) -> None:
+        path = "manifest/ZZ/notes/aa.jsonl"
+        without = {k: v for k, v in fixtures.note_entry().items() if k != "page_day"}
+        bare = {k: v for k, v in fixtures.note().items() if k != "word_days"}
+        cases: dict[str, tuple[bytes | str, str]] = {
+            "not JSON": ("{\n", "not a JSON object on one line"),
+            "an unknown field": (fixtures.note_line(colour="blue"), "colour: is not a known"),
+            "a missing field": (json.dumps(without) + "\n", "page_day: is missing"),
+            "a note's unknown field": (
+                fixtures.note_line(notes=[fixtures.note(colour="blue")]),
+                "colour: is not a known field",
+            ),
+            "a note's missing field": (
+                fixtures.note_line(notes=[bare]),
+                "word_days: is missing",
+            ),
+            "a time": (
+                fixtures.note_line(read_at="2026-02-30T09:00:00Z"),
+                "read_at '2026-02-30T09:00:00Z' is not a real time",
+            ),
+            "a page day": (
+                fixtures.note_line(page_day="2026-02-30"),
+                "'2026-02-30' is not a real date",
+            ),
+            "a class day": (
+                fixtures.note_line(notes=[fixtures.note(class_day="2026-02-30")]),
+                "'2026-02-30' is not a real date",
+            ),
+            "a word day": (
+                fixtures.note_line(notes=[fixtures.note(word_days=["2026-01-01", "2026-02-30"])]),
+                "'2026-02-30' is not a real date",
+            ),
+            "the folder": (
+                fixtures.note_line(jurisdiction="ZZ/harbour"),
+                "jurisdiction 'ZZ/harbour' does not own folder ZZ",
+            ),
+            "no snapshot file": (
+                fixtures.note_line(path="ZZ/example-act/2@2026-01-01.en.md"),
+                "path ZZ/example-act/2@2026-01-01.en.md names no snapshot file",
+            ),
+            "another version": (
+                fixtures.note_line(version="2026-02-01"),
+                f"jurisdiction, norm, provision and version are not those of {fixtures.PATH}: "
+                "ZZ, ZZ-A-2026-1, example-act/1, 2026-01-01",
+            ),
+            "an unknown raw copy": (
+                fixtures.note_line(raw_sha256="1" * 64),
+                f"raw_sha256 {'1' * 64} is the raw copy of no norm entry of ZZ-A-2026-1",
+            ),
+            "a read before the fetch": (
+                fixtures.note_line(read_at="2026-12-09T08:59:59Z"),
+                "read_at 2026-12-09T08:59:59Z is before the raw copy was fetched, "
+                "2026-12-09T09:00:00Z",
+            ),
+            "a note without text": (
+                fixtures.note_line(notes=[fixtures.note(text=None)]),
+                "a note gives no text, which only a provision taken down may do",
+            ),
+            "no final line feed": (fixtures.note_line().rstrip("\n"), "does not end with a"),
+        }
+        for name, (data, message) in cases.items():
+            with self.subTest(name):
+                problems = self.note_problems(path, data)
+                self.assertTrue(any(message in problem for problem in problems), problems)
+
+    def test_a_marker_has_no_note_entry(self) -> None:
+        marker = fixtures.snapshot(b"", status="not-held", title=None)
+        fixtures.write(self.root, fixtures.PATH, marker)
+        problems = self.note_problems("manifest/ZZ/notes/a.jsonl", fixtures.note_line())
+        self.assertEqual(
+            problems,
+            [
+                f"manifest/ZZ/notes/a.jsonl:1: path {fixtures.PATH} names a marker, "
+                "which holds no wording"
+            ],
+        )
+
+    def test_one_entry_per_wording_and_read_time(self) -> None:
+        data = fixtures.note_line() + fixtures.note_line(notes=[])
+        problems = self.note_problems("manifest/ZZ/notes/a.jsonl", data)
+        self.assertEqual(
+            problems,
+            [
+                "manifest/ZZ/notes/a.jsonl:2: the same wording and read time as "
+                "manifest/ZZ/notes/a.jsonl:1"
+            ],
+        )
+
+    def test_the_notes_of_a_provision_taken_down_give_no_text(self) -> None:
+        fixtures.write(self.root, LATER, fixtures.snapshot(b"New wording.\n", version="2026-06-01"))
+        data = fixtures.snapshot()
+        fixtures.write(self.root, fixtures.PATH, data[: len(data) - len(fixtures.TEXT)])
+        fixtures.write(self.root, "takedowns.json", fixtures.takedown_list(fixtures.PATH))
+        later = {"path": LATER, "version": "2026-06-01", "page_day": "2026-06-01"}
+        quiet = [fixtures.note(text=None)]
+        path = "manifest/ZZ/notes/a.jsonl"
+        self.assertEqual(
+            self.note_problems(
+                path, fixtures.note_line(notes=quiet) + fixtures.note_line(**later, notes=quiet)
+            ),
+            [],
+        )
+        message = "a note gives its text, but the provision was taken down, so its notes give none"
+        self.assertEqual(
+            self.note_problems(path, fixtures.note_line(notes=quiet) + fixtures.note_line(**later)),
+            [f"{path}:2: {message}"],
         )
 
 

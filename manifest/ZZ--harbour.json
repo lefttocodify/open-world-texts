@@ -1,5 +1,5 @@
 {
-  "schema": "texts-manifest-jurisdiction/5",
+  "schema": "texts-manifest-jurisdiction/6",
   "jurisdiction": "ZZ/harbour",
   "folder": "ZZ--harbour",
   "snapshot_files": [
@@ -61,5 +61,6 @@
   ],
   "norm_files": [],
   "capture_files": [],
-  "cut_files": []
+  "cut_files": [],
+  "note_files": []
 }

@@ -147,7 +147,9 @@ def write_manifest(folder: Path) -> None:
         folder, paths, manifest_files.raw_copies(checked, norms)
     )
     cuts, _ = manifest_files.read_cut_entries(folder, paths, norms)
-    for path, data in manifest_files.build(checked, norms, captures, accepted, cuts).items():
+    notes, _ = manifest_files.read_note_entries(folder, paths, checked, norms, listed)
+    entries = manifest_files.Entries(norms, captures, cuts, notes)
+    for path, data in manifest_files.build(checked, entries, accepted).items():
         target = folder / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
@@ -163,7 +165,8 @@ def check(folder: Path) -> list[str]:
     fetched = manifest_files.raw_copies(checked, norms)
     _, captured = manifest_files.read_capture_entries(folder, paths, fetched)
     _, cut = manifest_files.read_cut_entries(folder, paths, norms)
-    return problems + found + captured + cut
+    _, noted = manifest_files.read_note_entries(folder, paths, checked, norms, listed)
+    return problems + found + captured + cut + noted
 
 
 @dataclass

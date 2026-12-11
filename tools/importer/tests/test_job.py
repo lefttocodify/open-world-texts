@@ -36,6 +36,17 @@ LINK = f"https://www.boe.es/buscar/act.php?id={NORM}"
 ARTICLE = f"ES/{NORM.lower()}/articulo-unico@2018-12-07.es.md"
 FINAL = f"ES/{NORM.lower()}/disposicion-final-unica@2018-12-07.es.md"
 BRANCH = f"import/ES/{NORM}-a0273bfbd469"
+WRITTEN = sorted(
+    [
+        ARTICLE,
+        FINAL,
+        importer.cut_file("ES", NORM),
+        importer.norm_file("ES", NORM),
+        importer.note_file("ES", f"{NORM.lower()}/articulo-unico"),
+        importer.note_file("ES", f"{NORM.lower()}/disposicion-final-unica"),
+    ]
+)
+"""The files an import of NORM writes: its two snapshots, its norm, cut and note entries."""
 SECRETS = {
     "CLOUDFLARE_ACCOUNT_ID": "0" * 32,
     "R2_ACCESS_KEY_ID": "key",
@@ -223,13 +234,10 @@ class Prepare(Run):
         self.assertEqual(self.prepare(self.environ(dispatch())), 0)
         evidence = self.folder / "temp" / "evidence"
         self.assertEqual(self.made, [(f"local:{evidence}", False, False)])
-        self.assertEqual(
-            self.result_files(),
-            [ARTICLE, FINAL, importer.cut_file("ES", NORM), importer.norm_file("ES", NORM)],
-        )
+        self.assertEqual(self.result_files(), WRITTEN)
         self.assertEqual(self.output.read_text(encoding="utf-8"), "changed=true\npublish=false\n")
         summary = self.summary.read_text(encoding="utf-8")
-        self.assertIn("A dry run: 4 files changed", summary)
+        self.assertIn("A dry run: 6 files changed", summary)
         self.assertIn("CLOUDFLARE_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY", summary)
         self.assertIn("APP_CLIENT_ID, APP_PRIVATE_KEY", summary)
         details = json.loads((self.result / job.REQUEST).read_text(encoding="utf-8"))
@@ -246,7 +254,9 @@ class Prepare(Run):
         signed = f"{message}\nSigned-off-by: a[bot] <1+a[bot]@users.noreply.github.com>\n"
         self.assertEqual(commit_msg.check_message(signed), [])
         self.assertIn(f"\n{URL}\n", message)
-        self.assertIn("2 new snapshot files, a new norm entry and\na new cut entry", message)
+        self.assertIn(
+            "2 new snapshot files, a new norm entry, a\nnew cut entry and 2 note entries", message
+        )
         self.assertTrue(message.endswith("\n\nRequested in #12.\n"))
 
     def test_a_norm_as_its_gazette_first_published_it_says_so(self) -> None:
@@ -562,10 +572,7 @@ class Publish(Run):
         self.assertEqual(tree["base_tree"], "t0")
         entries = tree["tree"]
         assert isinstance(entries, list)
-        self.assertEqual(
-            [entry["path"] for entry in entries],
-            [ARTICLE, FINAL, importer.cut_file("ES", NORM), importer.norm_file("ES", NORM)],
-        )
+        self.assertEqual([entry["path"] for entry in entries], WRITTEN)
         self.assertEqual({entry["mode"] for entry in entries}, {"100644"})
         first = (self.result / job.FILES / ARTICLE).read_text(encoding="utf-8")
         self.assertEqual(entries[0]["content"], first)
