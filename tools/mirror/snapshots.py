@@ -3,10 +3,12 @@
 Each file must sit where its name says, carry front matter that the schema
 accepts, hold text whose hash is the one its front matter states, and keep the
 stored form of its normalisation version. A file whose text was taken down
-holds no text, and only the takedown list may say so. Across files, a version
-of a provision in one language may not hold the same text as the version
-before it, and no provision id may be a subdivision of another in the same
-jurisdiction.
+holds no text, and only the takedown list may say so. A marker, whose status
+is not-held, holds no text either: it says that the mirror holds no wording of
+the provision from its day. Across files, a version of a provision in one
+language may not hold the same text as the version before it, nor a marker
+follow a marker, and no provision id may be a subdivision of another in the
+same jurisdiction.
 """
 
 from __future__ import annotations
@@ -93,13 +95,24 @@ def _field_problems(
 def _text_problems(
     fields: dict[str, front_matter.Value], parts: front_matter.Parts, taken_down: str | None
 ) -> list[str]:
-    """Check the text against its hash and its stored form, or that a file taken down has none."""
+    """Check the text against its hash and its stored form, or that a file without text has none.
+
+    A file taken down keeps the hash of the text it held. A marker never held
+    one: its hash is that of no bytes.
+    """
+    marker = fields["status"] == layout.NOT_HELD
     if taken_down is not None:
+        if marker:
+            return ["the takedown list names this file, but a marker holds no text to take down"]
         return ["the takedown list names this file, but it still holds text"] if parts.text else []
     text_sha256 = hashlib.sha256(parts.text).hexdigest()
     found = []
     if fields["sha256"] != text_sha256:
         found.append(f"sha256 is {fields['sha256']} but the text hashes to {text_sha256}")
+    if marker:
+        if parts.text:
+            found.append(f"its status is {layout.NOT_HELD}, a marker, but it holds text")
+        return found
     norm = fields["norm"]
     found += front_matter.text_problems(
         parts.text, norm if isinstance(norm, int) else 0, parts.text_line
@@ -153,11 +166,12 @@ def check_file(
 
 
 def _repeated_texts(snapshots: list[Snapshot]) -> list[str]:
-    """Find versions that hold the same text as the version before them.
+    """Find versions that hold the same text as the version before them, and markers in a row.
 
     Versions of one provision in one language are taken in the order of their
     dates. A wording may come back after another one, as when an amendment is
-    undone; it may not follow itself, because a new version is new wording.
+    undone; it may not follow itself, because a new version is new wording. A
+    marker after a marker says nothing the first does not.
     """
     groups: defaultdict[tuple[str, str, str], list[Snapshot]] = defaultdict(list)
     for snapshot in snapshots:
@@ -166,12 +180,17 @@ def _repeated_texts(snapshots: list[Snapshot]) -> list[str]:
     problems: list[str] = []
     for group in groups.values():
         ordered = sorted(group, key=lambda snapshot: snapshot.key.version)
-        problems += [
-            f"{later.path}: holds the same text as {earlier.path}, the version before it; "
-            "a new version needs new wording"
-            for earlier, later in itertools.pairwise(ordered)
-            if later.fields["sha256"] == earlier.fields["sha256"]
-        ]
+        for earlier, later in itertools.pairwise(ordered):
+            if later.fields["status"] == earlier.fields["status"] == layout.NOT_HELD:
+                problems.append(
+                    f"{later.path}: a marker right after {earlier.path}, another marker; "
+                    "the first already says that the mirror holds no wording from its day"
+                )
+            elif later.fields["sha256"] == earlier.fields["sha256"]:
+                problems.append(
+                    f"{later.path}: holds the same text as {earlier.path}, the version before "
+                    "it; a new version needs new wording"
+                )
     return sorted(problems)
 
 

@@ -22,10 +22,10 @@ NAMES = sorted(path.name.removesuffix(".schema.json") for path in SCHEMAS.glob("
 VERSIONS = {
     "texts-capture-entry": 1,
     "texts-manifest": 1,
-    "texts-manifest-jurisdiction": 2,
+    "texts-manifest-jurisdiction": 3,
     "texts-norm-entry": 1,
-    "texts-snapshot": 2,
-    "texts-snapshot-entry": 2,
+    "texts-snapshot": 3,
+    "texts-snapshot-entry": 3,
     "texts-takedowns": 1,
 }
 DOCUMENTS = ("texts-manifest", "texts-manifest-jurisdiction", "texts-takedowns")

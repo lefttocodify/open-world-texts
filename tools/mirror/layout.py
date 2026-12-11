@@ -32,6 +32,10 @@ FILE_NAME_RE = re.compile(
 )
 PROVISION_MAX = 200
 
+NOT_HELD = "not-held"
+"""The status of a marker: a snapshot file with no text, which says that the mirror holds no
+wording of the provision from its version's day, until the provision's next version."""
+
 # The mirror's own generated index, beside the jurisdiction folders.
 MANIFEST_FILE = "manifest.json"
 MANIFEST_FOLDER = "manifest"
