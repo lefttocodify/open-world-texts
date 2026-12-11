@@ -1,0 +1,40 @@
+---
+provision: boe-a-1985-12666/atrescientoscincuentayuno
+version: 2025-01-23
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2025-76
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: 94837c91927119cc39b6ee93e1b68724de8c05938df4b019748fe493069636c7
+---
+Artículo 351.
+
+Los jueces y magistrados serán declarados en la situación de servicios especiales:
+
+a) Cuando sean nombrados Presidente del Tribunal Supremo, Fiscal General del Estado, Vocal del Consejo General del Poder Judicial, Magistrado del Tribunal Constitucional, Defensor del Pueblo o sus Adjuntos, Consejero del Tribunal de Cuentas, Consejero de Estado, Presidente o Consejero de la Comisión Nacional de los Mercados y la Competencia, Director de la Agencia de Protección de Datos, Fiscal Europeo o miembro de Altos Tribunales Internacionales de Justicia, o titulares o miembros de los órganos equivalentes de las Comunidades Autónomas.
+
+b) Cuando sean autorizados por el Consejo General del Poder Judicial para realizar una misión internacional por período determinado, superior a seis meses, en organismos internacionales, gobiernos o entidades públicas extranjeras o en programas de cooperación internacional, previa declaración de interés por el Ministerio de Asuntos Exteriores.
+
+c) Cuando adquieran la condición de funcionarios al servicio de organizaciones internacionales o de carácter supranacional o cuando sean nombrados Fiscales europeos delegados de conformidad con el Reglamento (UE) 2017/1939 del Consejo, de 12 de octubre de 2017, por el que se establece una cooperación reforzada para la creación de la Fiscalía Europea, y la Ley Orgánica de aplicación del citado Reglamento. Durante el tiempo de su mandato actuarán de conformidad con los principios rectores de la Fiscalía Europea, dejando de tener atribuidas las facultades inherentes al ejercicio de la potestad jurisdiccional.
+
+d) Cuando sean nombrados o adscritos como letrados al servicio del Tribunal de Justicia de la Unión Europea, del Tribunal Constitucional, del Consejo General del Poder Judicial o del Tribunal Supremo, o magistrados del Gabinete Técnico del Tribunal Supremo, o al servicio del Ministerio de Justicia, del Defensor del Pueblo u órgano equivalente de las Comunidades Autónomas.
+
+e) Cuando presten servicio, en virtud de nombramiento por Real Decreto, o por Decreto en las Comunidades Autónomas, en cargos que no tengan rango superior a director general.
+
+f) Cuando sean nombrados para cargo político o de confianza en virtud de Real Decreto, Decreto autonómico o acuerdo de Pleno de entidad local con rango de director general o inferior.

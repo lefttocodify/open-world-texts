@@ -1,0 +1,36 @@
+---
+provision: boe-a-1985-12666/aquinientosochentaynueve
+version: 2013-06-30
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2013-7061
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: 1453225133ef1aec153850e49c767ae99956ec8038cf07a4e838276fe1a0b2c8
+---
+Artículo 589.
+
+1. En el primer Pleno ordinario del Consejo General del Poder Judicial posterior a la elección del Presidente del Tribunal Supremo y del Consejo General del Poder Judicial, se deberá elegir al Vicepresidente del Tribunal Supremo.
+
+2. El Vicepresidente del Tribunal Supremo será nombrado, por mayoría absoluta, por el Pleno del Consejo General del Poder Judicial, a propuesta del Presidente. Para figurar en la propuesta será preciso tener la categoría de Magistrado del Tribunal Supremo, estar en servicio activo y reunir los requisitos para ser Presidente de Sala del mismo.
+
+3. La propuesta realizada por el Presidente del Tribunal Supremo deberá comunicarse a los Vocales al menos con siete días de antelación, y se hará pública.
+
+4. De no alcanzarse mayoría absoluta en la votación, el Presidente del Tribunal Supremo y del Consejo General del Poder Judicial deberá efectuar una nueva propuesta de Vicepresidente.
+
+5. El Vicepresidente del Tribunal Supremo podrá ser cesado por el Pleno del Consejo General del Poder Judicial por causa justificada, con el voto favorable de tres quintos de los miembros del Pleno.

@@ -1,0 +1,28 @@
+---
+provision: boe-a-1985-12666/adoscientosveintiocho
+version: 1985-07-03
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-1985-12666
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: aa7e88ba4f28148a392a38773e5bacd275ebd1f9e5f58f59cbbfafe1dcdee207
+---
+Artículo doscientos veintiocho
+
+Contra la decisión de la recusación no se dará recurso alguno, sin perjuicio de que se pueda hacer valer, al recurrir contra la resolución que decida el pleito o causa, la posible nulidad de esta.
