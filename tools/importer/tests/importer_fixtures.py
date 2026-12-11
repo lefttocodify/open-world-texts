@@ -66,6 +66,28 @@ def raw(norm: str) -> bytes:
     return gzip.decompress((FIXTURES / f"{norm}.xml.gz").read_bytes())
 
 
+ITEMS = HERE / "fixtures" / "boe_item"
+"""Items of the gazette, each a norm as the gazette first published it."""
+ITEM = "BOE-A-1977-7445"
+"""An item whose cut reads the records of two other norms, RECORDS."""
+RECORDS = ("BOE-A-1977-9741", "BOE-A-1979-364")
+
+
+def item(norm: str) -> bytes:
+    """Return the raw copy of a fixture item, as the gazette served it."""
+    return gzip.decompress((ITEMS / f"{norm}.xml.gz").read_bytes())
+
+
+def item_link(norm: str) -> str:
+    """Return the link the gazette serves an item at."""
+    return f"https://www.boe.es/diario_boe/xml.php?id={norm}"
+
+
+def item_pages(*norms: str) -> dict[str, Response]:
+    """Return the fake site's pages of fixture items, by link."""
+    return {item_link(norm): Response(body=item(norm)) for norm in norms}
+
+
 def listing(*norms: str, stamps: Mapping[str, str] | None = None) -> tuple[adapter.Listed, ...]:
     """Return the gazette's list of fixture norms, each with its page's update time or another.
 
