@@ -59,9 +59,41 @@ OUTLINE_CLASSES = {
 """Classes of a heading that opens a book, a title, a chapter, a section or a subsection."""
 NAME_CLASSES = frozenset({"libro_tit", "titulo_tit", "capitulo_tit"})
 """Classes of the name of a book, a title or a chapter, under its heading."""
+HEADING_CLASSES = frozenset({HEADING_CLASS, GROUP_CLASS, *OUTLINE_CLASSES, *NAME_CLASSES})
+"""Classes of the norm's own headings: a provision's, a part's and its name, and dispositions'."""
 SIGNATURE_CLASSES = frozenset({"firma_rey", "firma_ministro"})
-TEXT_CLASSES = frozenset({"parrafo", "parrafo_2", "parrafo_3", "centro_redonda", "centro_cursiva"})
-"""Classes of a paragraph of a provision's text."""
+TEXT_CLASSES = frozenset(
+    {
+        "parrafo",
+        "parrafo_2",
+        "parrafo_3",
+        "centro_redonda",
+        "centro_cursiva",
+        "centro_negrita",
+        "sangrado",
+        "sangrado_2",
+        "sangrado_articulo",
+        "cita",
+        "cita_con_pleca",
+    }
+)
+"""Classes of a paragraph of a provision's text. A norm that amends another prints the wording
+it gives in the indented classes sangrado, sangrado_2 and sangrado_articulo, and a note of its
+own under a table, such as one that starts (*) or (1), in cita or cita_con_pleca: an item holds
+the gazette's text, with no note of the agency's."""
+QUOTE_CLASSES = boe.QUOTE_CLASSES
+"""Classes of a <blockquote> of a provision's text: sangrado, in which a later item prints the
+wording a norm gives another, its headings included."""
+TAG_RE = re.compile(r"\[(?P<tag>[a-z]+)\]")
+TAGS = frozenset({"precepto", "encabezado", "ignorar"})
+"""The agency's tags, which some items put at the start of a paragraph, and which are not the
+text: [precepto] marks a provision's heading, [encabezado] the heading of a part or of
+dispositions, and [ignorar] a paragraph that looks like a heading and is not one, such as a
+heading that an amendment quotes."""
+OPENS = "«"
+CLOSES = "»"
+"""The marks that open and close a quotation, such as the wording an amendment gives. The
+gazette does not always balance them: a quotation is sometimes never closed, or closed twice."""
 CLOSING_RE = re.compile(
     r"dad[oa] en |por tanto,?$|mando a todos |palacio\b|asi lo dispongo\b|lo que comunico\b"
 )
@@ -114,6 +146,8 @@ EFFECT_RE = re.compile(
     rf"(?: de ([0-9]{{4}}))?\b"
 )
 NUMBERED_RE = re.compile(r"\b[0-9]+ ?/ ?([0-9]{4})\b")
+GROUNDS_RE = re.compile(r"\bf\. ?j\. ?[0-9]+|\bfj [0-9]+|\bfundamentos? juridicos? [0-9]+")
+"""A ground of a judgment, as in «en el sentido del F.J.9»: its number names no provision."""
 RANK_WORDS = (
     r"real decreto(?:-ley| legislativo)?|decreto(?:-ley| legislativo| foral)?"
     r"|ley(?: organica| foral)?|orden(?: ministerial)?|resolucion|reglamento|acuerdo"
@@ -166,6 +200,11 @@ SUBPART_WORDS = frozenset(
 """Words that name a part of an article, whose numbers name no other article."""
 JOINS = frozenset({"y", "e", ",", "a", "al"})
 TOKEN_RE = re.compile(r"[a-z]+|[0-9]+(?:\.[0-9]+)*|\S")
+DISPOSITION_KINDS = frozenset({"adicional", "transitoria", "final", "derogatoria"})
+DISPOSITION_LEVEL_RE = re.compile(
+    rf"disposicion-(?P<kind>{'|'.join(sorted(DISPOSITION_KINDS))})-(?P<number>[a-z0-9-]+?)"
+    rf"(?:-(?P<suffix>{'|'.join(boe_ids.SUFFIXES)}))?"
+)
 
 
 class CutError(ValueError):
@@ -307,6 +346,37 @@ def _text_of(element: extract.Element) -> str:
     return normalise.match_form(extract.extract(element).text)
 
 
+def _untagged(element: extract.Element) -> tuple[str | None, extract.Element]:
+    """Return the agency's tag at the start of an element's text, and the element without it.
+
+    The tag is the first thing in the text, such as [precepto] in
+    <p class="articulo">[precepto]Primera. Seguimiento de objetivos.</p>; an
+    element without one comes back as it is, with None.
+    """
+    children = list(element.children)
+    for place, child in enumerate(children):
+        if isinstance(child, str):
+            if not child.strip():
+                continue
+            found = TAG_RE.match(child.lstrip())
+            if found is None:
+                return None, element
+            rest = child.lstrip()[found.end() :]
+            children[place : place + 1] = [rest] if rest else []
+            return found["tag"], extract.Element(element.tag, dict(element.attributes), children)
+        tag, inner = _untagged(child)
+        if tag is None:
+            return None, element
+        children[place] = inner
+        return tag, extract.Element(element.tag, dict(element.attributes), children)
+    return None, element
+
+
+def _quotations(words: str) -> int:
+    """Return how many quotations a paragraph's words open and leave open, or close if negative."""
+    return words.count(OPENS) - words.count(CLOSES)
+
+
 @dataclass
 class _Block:
     """One provision of the item's text, as read before it is named."""
@@ -319,7 +389,8 @@ class _Block:
     """The parts it is in, each a level and its number, from the largest."""
     elements: list[extract.Element] = field(default_factory=list)
     unknown: str | None = None
-    """The class of a paragraph it holds that the adapter does not know, if any."""
+    """Why its text cannot be cut, as its remark says after «holds»: a paragraph of a class or
+    a tag the adapter does not know; None when it can."""
 
 
 @dataclass
@@ -355,16 +426,26 @@ class _Reading:
     kind: str | None = None
     """The kind of the dispositions under the last heading of dispositions, such as final."""
     current: _Block | None = None
+    quoting: int = 0
+    """How many quotations the current provision has opened by the gazette's marks and not yet
+    closed, never fewer than none."""
+    follows_quoted: bool = False
+    """Whether the paragraph before was read as quoted text."""
     started: bool = False
     closed: bool = False
     after: list[str] = field(default_factory=list)
     """The paragraphs after the closing formula and the signatures that are neither."""
 
+    def close(self) -> None:
+        """End the current provision, and any quotation it leaves open."""
+        self.current = None
+        self.quoting = 0
+
     def closing(self, element: extract.Element, css: str, folded: str, words: str) -> bool:
         """Read a paragraph of the closing formula or a signature; say whether it was one."""
         if self.closed or css in SIGNATURE_CLASSES:
             self.closed = True
-            self.current = None
+            self.close()
             if css in SIGNATURE_CLASSES or CLOSING_RE.match(folded):
                 self.not_provisions["cierre"] += 1
             else:
@@ -375,9 +456,32 @@ class _Reading:
         if not CLOSING_RE.match(folded):
             return False
         self.closed = True
-        self.current = None
+        self.close()
         self.not_provisions["cierre"] += 1
         return True
+
+    def quoted(self, element: extract.Element, css: str, tag: str | None, words: str) -> bool:
+        """Read a paragraph of quoted text, whatever its class; say whether it was one.
+
+        A paragraph is quoted text when the agency tags it [ignorar], or when
+        it opens a quotation itself, as «Sección 4.ª Incompatibilidad de las
+        prestaciones does: its class then gives the structure of the text
+        quoted, and does not make it a heading. So is the name of a part that
+        follows quoted text, such as Equidad y compensación de las
+        desigualdades en educación under «CAPÍTULO II; and a paragraph of a
+        class that is none of the norm's headings, such as the name of an
+        annex an amendment quotes, while a quotation the provision opened is
+        still open. A paragraph the agency tags [precepto] or [encabezado] is
+        never quoted.
+        """
+        opens = tag == "ignorar" or words[:1] == OPENS
+        named = css in NAME_CLASSES and self.follows_quoted
+        within = self.current is not None and self.quoting > 0 and css not in HEADING_CLASSES
+        quoted = tag not in ("precepto", "encabezado") and (opens or named or within)
+        self.follows_quoted = quoted
+        if quoted:
+            self.text(element, css, words, tag, quoted=True)
+        return quoted
 
     def heading(self, css: str, folded: str, words: str) -> bool:
         """Read the heading or the name of a book, a title, a chapter or a section."""
@@ -387,7 +491,7 @@ class _Reading:
         if level is None and css not in NAME_CLASSES:
             return False
         self.started = True
-        self.current = None
+        self.close()
         self.not_provisions["encabezado"] += 1
         if level is not None:
             match = PART_HEADING_RE.match(folded)
@@ -407,7 +511,7 @@ class _Reading:
         if group is None:
             return False
         self.started = True
-        self.current = None
+        self.close()
         self.kind, plural, only = group
         self.parts = {}
         following = next((later for later in self.children[place + 1 :] if _text_of(later)), None)
@@ -425,6 +529,7 @@ class _Reading:
         if css != HEADING_CLASS:
             return False
         self.started = True
+        self.close()
         label = words.rstrip(" .")
         ordinal = boe_ids.ORDINAL_RE.match(boe_ids.fold(label))
         title = f"Disposición {self.kind} {ordinal.group(0)}" if self.kind and ordinal else label
@@ -432,8 +537,20 @@ class _Reading:
         self.blocks.append(self.current)
         return True
 
-    def text(self, element: extract.Element, css: str, words: str) -> None:
-        """Add a paragraph or a table to the provision it is in, or count or note it."""
+    def text(
+        self,
+        element: extract.Element,
+        css: str,
+        words: str,
+        tag: str | None = None,
+        *,
+        quoted: bool = False,
+    ) -> None:
+        """Add a paragraph, a table or a quoted passage to the provision it is in, or count it.
+
+        A quoted paragraph is text whatever its class, which prints the
+        structure of the text quoted, such as an article's heading.
+        """
         if not self.started:
             self.not_provisions["preambulo"] += 1
             return
@@ -441,10 +558,20 @@ class _Reading:
             self.outside.append(f"outside any provision: {words[:80]}")
             return
         self.current.elements.append(element)
-        if element.name == "p" and css not in TEXT_CLASSES:
-            self.current.unknown = self.current.unknown or f"p of class {css!r}"
-        elif element.name not in ("p", "table"):
-            self.current.unknown = self.current.unknown or f"<{element.name}>"
+        self.quoting = max(0, self.quoting + _quotations(words))
+        unknown = None
+        if tag is not None and tag not in TAGS:
+            unknown = f"the tag [{tag}]"
+        elif tag in ("precepto", "encabezado"):
+            unknown = f"a paragraph tagged [{tag}] that is not a heading"
+        elif element.name == "blockquote" and css not in QUOTE_CLASSES:
+            unknown = f"a <blockquote> of class {css!r}" if css else "a <blockquote>"
+        elif element.name == "p" and not quoted and css not in TEXT_CLASSES:
+            unknown = f"a p of class {css!r}"
+        elif element.name not in ("p", "table", "blockquote"):
+            unknown = f"a <{element.name}>"
+        if unknown is not None and self.current.unknown is None:
+            self.current.unknown = f"{unknown}, which the adapter does not know"
 
 
 def _read_text(text: extract.Element | None) -> _Text:
@@ -457,9 +584,21 @@ def _read_text(text: extract.Element | None) -> _Text:
     the kind of the provisions under it, so that Primera. under it is the
     Disposición final primera, and a single DISPOSICIÓN TRANSITORIA with no
     such paragraph under it opens a provision of its own.
+
+    The text a provision quotes, such as the wording an amendment gives
+    another norm, is its text: the indented paragraphs it is printed in, a
+    <blockquote class="sangrado">, and a paragraph that opens a quotation,
+    whatever its class. The agency's tags at the start of a paragraph are
+    read and left out of the text: [ignorar] marks a paragraph that is not a
+    heading, and [precepto] and [encabezado] one that is. A paragraph of a
+    heading's class is a heading of the norm unless it opens a quotation, is
+    tagged [ignorar], or is the name of a part that follows quoted text; so it
+    is even where the gazette's marks leave a quotation open before it, since
+    they are not always balanced.
     """
     reading = _Reading(list(text.elements()) if text is not None else [])
-    for place, element in enumerate(reading.children):
+    for place, tagged in enumerate(reading.children):
+        tag, element = _untagged(tagged)
         css = element.attributes.get("class", "")
         words = _text_of(element)
         folded = boe_ids.fold(words)
@@ -467,12 +606,14 @@ def _read_text(text: extract.Element | None) -> _Text:
             continue
         if (
             reading.closing(element, css, folded, words)
+            or reading.quoted(element, css, tag, words)
             or reading.heading(css, folded, words)
             or reading.group(place, element, folded, words)
             or reading.provision(element, css, words)
         ):
             continue
-        reading.text(element, css, words)
+        reading.text(element, css, words, tag)
+    reading.close()
     outside = list(reading.outside)
     if reading.after:
         outside.append(
@@ -506,8 +647,9 @@ class _Named:
 
 
 def _plain(words: str) -> str:
-    """Return a reference's words folded, without the norms they cite and their days."""
+    """Return a reference's words folded, without the norms, days and judgment grounds they give."""
     folded = boe_ids.fold(words)
+    folded = GROUNDS_RE.sub(" ", folded)
     folded = EFFECT_RE.sub(" ", folded)
     folded = CITATION_RE.sub(" ", folded)
     folded = DATE_RE.sub(" ", folded)
@@ -582,26 +724,96 @@ def _part(tokens: list[str], index: int) -> tuple[tuple[tuple[str, str], ...] | 
     return tuple(levels), index
 
 
+def _disposition_kind(token: str) -> str | None:
+    """Return the kind of disposition a word gives, singular or plural, or None: adicionales."""
+    kind = re.sub(r"(?:e?s)$", "", token)
+    return kind if kind in DISPOSITION_KINDS else None
+
+
 def _disposition(tokens: list[str], index: int) -> tuple[list[str] | None, int]:
-    """Read dispositions named at a token: disposición final primera, or each of a list."""
+    """Read dispositions named at a token: disposición final primera, or each of a list.
+
+    Each is named by its ordinal in words, of one word or two, or by its
+    number, which may be followed by a part of it: the record's «disposición
+    adicional 42.3.c)» names disposicion-adicional-42, the forty-second. A list
+    may change kind, as «las disposiciones adicional 18, transitoria 15» does,
+    and «3 a 5» names each from the third to the fifth. A kind named with no
+    number, as in «la disposición final», names every disposition of the kind.
+    """
     index += 1
     if index >= len(tokens):
         return None, index
-    kind = re.sub(r"(?:e?s)$", "", tokens[index])
-    if kind not in ("adicional", "transitoria", "final", "derogatoria"):
+    kind = _disposition_kind(tokens[index])
+    if kind is None:
         return None, index
     index += 1
     named: list[str] = []
+    numbered = spans = False
     while index < len(tokens):
-        if tokens[index] in JOINS:
+        token = tokens[index]
+        pair = " ".join(tokens[index : index + 2])
+        if numbered and token in ("a", "al"):
+            spans, index = True, index + 1
+            continue
+        if token in JOINS:
             index += 1
             continue
-        if re.fullmatch(boe_ids.ORDINAL, tokens[index]):
-            named.append(f"disposicion-{kind}-{tokens[index]}")
-            index += 1
+        if re.fullmatch(boe_ids.ORDINAL, pair):
+            number, index = pair.replace(" ", "-"), index + 2
+        elif re.fullmatch(boe_ids.ORDINAL, token) or token[0].isdigit():
+            number, index = token.split(".")[0], index + 1
+        elif (other := _disposition_kind(token)) is not None:
+            if not numbered:
+                named.append(f"disposicion-{kind}")
+            kind, numbered, spans, index = other, False, False, index + 1
             continue
-        break
-    return named or [f"disposicion-{kind}"], index
+        else:
+            break
+        name = f"disposicion-{kind}-{number}"
+        if spans:
+            named.extend(_spanned(named[-1], name))
+        named.append(name)
+        numbered, spans = True, False
+    if not numbered:
+        named.append(f"disposicion-{kind}")
+    return named, index
+
+
+def _spanned(first: str, last: str) -> list[str]:
+    """Return the dispositions between two that a range names, as in 3 a 5: the fourth."""
+    low, high = _disposition_number(first), _disposition_number(last)
+    if low is None or high is None or low[0] != high[0]:
+        return []
+    if not 0 < high[1] - low[1] <= boe_ids.RANGE_MAX:
+        return []
+    return [f"disposicion-{low[0]}-{value}" for value in range(low[1] + 1, high[1])]
+
+
+def _disposition_number(level: str) -> tuple[str, int, str] | None:
+    """Return a disposition's kind, number and suffix from its level, or None when it has none.
+
+    disposicion-final-cuarta and disposicion-final-4 both give ("final", 4, ""),
+    and disposicion-adicional-decima-tercera-bis gives ("adicional", 13, "bis").
+    """
+    match = DISPOSITION_LEVEL_RE.fullmatch(level)
+    if match is None:
+        return None
+    number = match["number"]
+    value = int(number) if number.isdigit() else boe_ids.word_value(number.replace("-", " "))
+    return (match["kind"], value, match["suffix"] or "") if value is not None else None
+
+
+def _same_disposition(named: str, level: str) -> bool:
+    """Say whether a provision's level is a disposition a reference names.
+
+    disposicion-final names every final disposition, disposicion-final-primera
+    the first and those after it with a suffix, and disposicion-final-4 the
+    fourth, whether its title gives cuarta or 4.
+    """
+    if level == named or level.startswith(f"{named}-"):
+        return True
+    number = _disposition_number(named)
+    return number is not None and number == _disposition_number(level)
 
 
 @dataclass
@@ -617,6 +829,9 @@ class _NameReading:
     in_list: bool = False
     """Whether the token follows a list of articles, so that a number is an article."""
     seen_article: bool = False
+    kind: str | None = None
+    """The kind of the dispositions last read, so that «la 9» after them names the ninth, as
+    in «las disposiciones finales 2 y 5, y con los efectos indicados, la 9»."""
 
     def step(self) -> None:
         """Read the token at the index, and move the index past what it read."""
@@ -633,12 +848,10 @@ class _NameReading:
                 self.unread.append(token)
             self.in_list = False
         elif token in ("disposicion", "disposiciones"):
-            named, self.index = _disposition(tokens, self.index)
-            if named is None:
-                self.unread.append(token)
-            else:
-                self.dispositions.extend(named)
-            self.in_list = False
+            self.disposition()
+        elif token[0].isdigit() and self.kind and tokens[self.index - 1] in ("la", "las"):
+            self.dispositions.append(f"disposicion-{self.kind}-{int(token.split('.')[0])}")
+            self.index += 1
         elif token in SUBPART_WORDS:
             self.index += 1
             while self.index < len(tokens) and _in_subpart(tokens[self.index]):
@@ -649,6 +862,17 @@ class _NameReading:
             if token not in JOINS and token not in (".", ")", "(", ";", ":"):
                 self.in_list = False
             self.index += 1
+
+    def disposition(self) -> None:
+        """Read the dispositions a list names, as in las disposiciones finales 2 a 4."""
+        token = self.tokens[self.index]
+        named, self.index = _disposition(self.tokens, self.index)
+        if named is None:
+            self.unread.append(token)
+        else:
+            self.dispositions.extend(named)
+            self.kind = named[-1].split("-")[1]
+        self.in_list = False
 
     def article(self) -> None:
         """Read an article's number, or a range of them, as in los arts. 4 a 7."""
@@ -833,9 +1057,7 @@ def _matches(named: _Named, provisions: list[_Provision]) -> tuple[set[str], lis
         hits = {
             p.provision
             for p in provisions
-            if any(
-                level == disposition or level.startswith(f"{disposition}-") for level in p.levels
-            )
+            if any(_same_disposition(disposition, level) for level in p.levels)
         }
         if hits:
             found |= hits
@@ -1229,7 +1451,7 @@ def _wording(block: _Block, problems: list[str]) -> tuple[str, str | None] | str
     """Return a provision's text and title, or the remark on why it cannot be cut."""
     label = f"{block.title}"
     if block.unknown is not None:
-        remark = f"{label}: holds a {block.unknown}, which the adapter does not know; not cut"
+        remark = f"{label}: holds {block.unknown}; not cut"
         problems.append(remark)
         return remark
     extraction = extract.extract(extract.Element("version", {}, list(block.elements)))
