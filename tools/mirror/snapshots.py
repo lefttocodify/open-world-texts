@@ -51,7 +51,11 @@ def _field_problems(
     fields: dict[str, front_matter.Value],
     accepted: dict[str, licences.Licence],
 ) -> list[str]:
-    """Check what the schema cannot: agreement with the path, real dates, known licences."""
+    """Check what the schema cannot: agreement with the path, real dates, known licences.
+
+    A capture is made after the fetch: the time in capture_url's link is not
+    before fetched_at.
+    """
     problems = [
         f"{name} is '{fields[name]}' but the file name says '{getattr(key, name)}'"
         for name in ("provision", "version", "language")
@@ -65,6 +69,16 @@ def _field_problems(
             problems.append(f"fetched_at '{fetched_at}' is not a real time")
         elif fetched_at[:10] != retrieved:
             problems.append(f"retrieved is {retrieved} but fetched_at is on {fetched_at[:10]}")
+    capture_url = fields["capture_url"]
+    if isinstance(capture_url, str):
+        made = layout.capture_time(capture_url)
+        if made is None:
+            problems.append(f"capture_url {capture_url} gives no time the capture was made")
+        elif isinstance(fetched_at, str) and layout.is_time(fetched_at) and made < fetched_at:
+            problems.append(
+                f"the capture in capture_url was made at {made}, "
+                f"before the raw copy was fetched, {fetched_at}"
+            )
     licence = accepted.get(str(fields["licence"]))
     if licence is None:
         problems.append(f"licence '{fields['licence']}' is not in {licences.LICENCES_FILE}")
