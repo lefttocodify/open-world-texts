@@ -294,7 +294,7 @@ def build(
         files |= snapshot_files | norm_files | capture_files
         part = document(
             {
-                "schema": "texts-manifest-jurisdiction/2",
+                "schema": "texts-manifest-jurisdiction/3",
                 "jurisdiction": jurisdiction,
                 "folder": folder,
                 "snapshot_files": _listing(snapshot_files),

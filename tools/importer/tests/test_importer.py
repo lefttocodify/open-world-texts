@@ -37,9 +37,47 @@ ARTICLE = f"ES/{NORM.lower()}/articulo-unico@2018-12-07.es.md"
 FINAL = f"ES/{NORM.lower()}/disposicion-final-unica@2018-12-07.es.md"
 
 
+MARKER = f"ES/{NORM.lower()}/articulo-unico@2019-01-01.es.md"
+
+Versions = tuple[adapter.Version, ...]
+
+
 def answer(link: str | None) -> Callable[[str], str | None]:
     """Return an archive that answers every request for a capture with one link, or none."""
     return lambda url: link
+
+
+class Changed:
+    """The gazette's adapter, with the versions of its cut changed by a function."""
+
+    def __init__(self, change: Callable[[Versions], Versions]) -> None:
+        self.change = change
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(boe.ADAPTER, name)
+
+    def cut(self, data: bytes, retrieved: str) -> adapter.Cut:
+        cut = boe.ADAPTER.cut(data, retrieved)
+        return dataclasses.replace(cut, versions=self.change(cut.versions))
+
+
+def unheld(version: adapter.Version, day: str | None = None) -> adapter.Version:
+    """Return a marker in place of a version, on its day or another."""
+    return dataclasses.replace(
+        version, version=day or version.version, title=None, text="", status="not-held"
+    )
+
+
+def article_unheld(versions: Versions) -> Versions:
+    """Turn the article's version into a marker."""
+    return tuple(unheld(v) if v.provision.endswith("/articulo-unico") else v for v in versions)
+
+
+def marker_then_wording(versions: Versions) -> Versions:
+    """Add to the article a marker of 2019 and a new wording of 2020."""
+    [article] = [v for v in versions if v.provision.endswith("/articulo-unico")]
+    wording = dataclasses.replace(article, version="2020-01-01", text=article.text + "\nDos.\n")
+    return (*versions, unheld(article, "2019-01-01"), wording)
 
 
 class Import(unittest.TestCase):
@@ -191,6 +229,59 @@ class Import(unittest.TestCase):
         for path, data in written.items():
             self.assertEqual((self.mirror / path).read_bytes(), data)
         self.assertEqual(len(self.norm_lines()), 1)
+
+    def test_a_marker_is_written_without_title_or_text_and_passes_the_checks(self) -> None:
+        with mock.patch.dict(importer.ADAPTERS, {"ES": Changed(marker_then_wording)}):
+            report = self.run_import()
+        self.assertIn(MARKER, report.written)
+        fields = self.fields(MARKER)
+        self.assertEqual(
+            (fields["status"], fields["title"], fields["sha256"]),
+            ("not-held", None, store.digest(b"")),
+        )
+        self.assertEqual(front_matter.split((self.mirror / MARKER).read_bytes()).text, b"")
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+        self.assertIn(
+            "  2 provisions, 4 versions, 1 of them markers: 4 files written, "
+            "0 already in the mirror",
+            importer.summary(report),
+        )
+
+    def test_a_marker_and_a_wording_of_one_version_are_never_the_same(self) -> None:
+        later = self.steps(fetched_at="2026-12-11T09:00:00Z")
+        for first, then, held in (
+            (None, article_unheld, "a wording"),
+            (article_unheld, None, "a marker"),
+        ):
+            with self.subTest(held):
+                self.mirror = importer_fixtures.mirror(self.folder / f"mirror {held}")
+                if first is not None:
+                    with mock.patch.dict(importer.ADAPTERS, {"ES": Changed(first)}):
+                        self.run_import()
+                else:
+                    self.run_import()
+                before = importer_fixtures.files(self.mirror)
+                written = {path: (self.mirror / path).read_bytes() for path in (ARTICLE, FINAL)}
+                expected = f"{ARTICLE}: the mirror holds this version as {held}"
+                with (
+                    mock.patch.dict(importer.ADAPTERS, {"ES": Changed(then or (lambda v: v))}),
+                    self.assertRaisesRegex(importer.ImportRefusedError, expected),
+                ):
+                    self.run_import(steps=later)
+                self.assertEqual(importer_fixtures.files(self.mirror), before)
+                for path, data in written.items():
+                    self.assertEqual((self.mirror / path).read_bytes(), data)
+
+    def test_a_marker_is_not_the_same_as_a_wording_taken_down(self) -> None:
+        self.run_import()
+        parts = front_matter.split((self.mirror / ARTICLE).read_bytes())
+        (self.mirror / ARTICLE).write_bytes(front_matter.OPEN + parts.front_matter + b"---\n")
+        fields, _ = front_matter.parse(parts.front_matter)
+        fields.update(status="not-held", title=None, sha256=store.digest(b""))
+        marker = front_matter.OPEN + front_matter.render(fields) + b"---\n"
+        expected = f"{ARTICLE}: the mirror holds this version as a wording"
+        with self.assertRaisesRegex(importer.ImportRefusedError, expected):
+            importer.compare(self.mirror, {ARTICLE: marker})
 
     def test_a_second_import_of_the_same_text_adds_only_a_new_norm_entry(self) -> None:
         self.run_import()

@@ -51,6 +51,9 @@ class Version:
     text: str
     """The text in its stored form: extracted, then normalised."""
     status: str
+    """One of STATUSES; or not-held for a marker, a version with no title and no text, which
+    says that the mirror holds no wording of the provision from its day, since the page does
+    not say which wording was in force then."""
     gazette: str | None
     """For a consolidated text, the link to the gazette issue behind this version."""
 

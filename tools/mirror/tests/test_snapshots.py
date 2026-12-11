@@ -186,6 +186,73 @@ class SnapshotCheck(unittest.TestCase):
         data = fixtures.snapshot()
         self.assert_problem(data[: len(data) - len(fixtures.TEXT)], "but the text hashes to")
 
+    def test_a_marker_holds_no_title_and_no_text(self) -> None:
+        marker = "ZZ/example-act/1@2026-06-01.en.md"
+        found, problems = self.check(
+            {
+                fixtures.PATH: fixtures.snapshot(),
+                marker: fixtures.snapshot(b"", version="2026-06-01", status="not-held", title=None),
+            }
+        )
+        self.assertEqual(problems, [])
+        self.assertEqual(found[1].text_sha256, hashlib.sha256(b"").hexdigest())
+        cases = {
+            "with text": (
+                fixtures.snapshot(
+                    status="not-held", title=None, sha256=hashlib.sha256().hexdigest()
+                ),
+                "its status is not-held, a marker, but it holds text",
+            ),
+            "with the hash of a text": (
+                fixtures.snapshot(
+                    b"",
+                    status="not-held",
+                    title=None,
+                    sha256=hashlib.sha256(fixtures.TEXT).hexdigest(),
+                ),
+                "sha256:",
+            ),
+            "with a title": (fixtures.snapshot(b"", status="not-held"), "title:"),
+        }
+        for name, (data, message) in cases.items():
+            with self.subTest(name):
+                self.assert_problem(data, message)
+
+    def test_a_marker_is_not_taken_down(self) -> None:
+        fixtures.write(
+            self.root, fixtures.PATH, fixtures.snapshot(b"", status="not-held", title=None)
+        )
+        problems = snapshots.check_all(self.root, [fixtures.PATH], {fixtures.PATH: "2026-12-10"})[1]
+        self.assertEqual(
+            problems,
+            [
+                f"{fixtures.PATH}: the takedown list names this file, but a marker holds no text "
+                "to take down"
+            ],
+        )
+
+    def test_a_marker_may_not_follow_a_marker(self) -> None:
+        first, second = "ZZ/example-act/1@2026-06-01.en.md", "ZZ/example-act/1@2026-09-01.en.md"
+        other = b"1. Example\n\nAn amended text for a test.\n"
+        unheld = {"status": "not-held", "title": None}
+        files = {
+            fixtures.PATH: fixtures.snapshot(),
+            first: fixtures.snapshot(b"", version="2026-06-01", **unheld),
+            second: fixtures.snapshot(b"", version="2026-09-01", **unheld),
+        }
+        self.assertEqual(
+            self.check(files)[1],
+            [
+                f"{second}: a marker right after {first}, another marker; the first already "
+                "says that the mirror holds no wording from its day"
+            ],
+        )
+        files[second] = fixtures.snapshot(other, version="2026-09-01")
+        files["ZZ/example-act/1@2027-01-01.en.md"] = fixtures.snapshot(
+            b"", version="2027-01-01", **unheld
+        )
+        self.assertEqual(self.check(files)[1], [])
+
     def test_files_outside_jurisdiction_folders_are_not_snapshots(self) -> None:
         paths = ["README.md", "docs/a@2026-01-01.en.md", "manifest/ZZ.json", "tools/x.py"]
         self.assertEqual(snapshots.snapshot_paths([*paths, fixtures.PATH]), [fixtures.PATH])

@@ -66,7 +66,7 @@ class Example(unittest.TestCase):
 
     def test_every_text_says_it_is_invented(self) -> None:
         for path, data in self.files.items():
-            if path in taken_down():
+            if path in taken_down() or self.fields[path]["status"] == layout.NOT_HELD:
                 continue
             with self.subTest(path):
                 text = front_matter.split(data).text.decode("utf-8")
@@ -99,6 +99,7 @@ class Example(unittest.TestCase):
         self.assertIn("repealed", [f["status"] for f in fields])
         self.assertIn("annulled", [f["status"] for f in fields])
         self.assertIn("spent", [f["status"] for f in fields])
+        self.assertIn(layout.NOT_HELD, [f["status"] for f in fields])
         self.assertTrue(any("/" in key.jurisdiction for key in keys), "a child jurisdiction")
         self.assertTrue(any(f["authentic"] is False and f["gazette"] for f in fields))
         self.assertIn("manual", [f["verification"] for f in fields])

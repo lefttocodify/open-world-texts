@@ -97,7 +97,7 @@ class Files(ManifestTest):
             },
         )
         part = json.loads(built["manifest/ZZ.json"])
-        self.assertEqual(part["schema"], "texts-manifest-jurisdiction/2")
+        self.assertEqual(part["schema"], "texts-manifest-jurisdiction/3")
         self.assertEqual(
             part["snapshot_files"],
             [

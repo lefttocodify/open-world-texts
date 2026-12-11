@@ -273,12 +273,23 @@ def open_licence(accepted: Mapping[str, licences.Licence], source: Source) -> st
     return found.licence_class
 
 
+def _held(data: bytes) -> tuple[bytes, bool]:
+    """What a snapshot file holds for its version: its text, and whether it is a marker."""
+    parts = front_matter.split(data)
+    fields, _ = front_matter.parse(parts.front_matter)
+    return parts.text, fields.get("status") == layout.NOT_HELD
+
+
 def compare(mirror: Path, files: Mapping[str, bytes]) -> tuple[dict[str, bytes], list[str]]:
     """Split the files into new ones and those the mirror holds with the same text.
 
+    A marker holds no text, and neither does a file taken down, but the two
+    are not the same: a marker is never the same as a wording.
+
     Raises:
-        ImportRefusedError: the mirror holds a version with another text; a
-            second import of a version may never change its text.
+        ImportRefusedError: the mirror holds a version with another text, or
+            holds a marker where the cut has a wording, or the other way round;
+            a second import of a version may never change its text.
     """
     new: dict[str, bytes] = {}
     unchanged: list[str] = []
@@ -287,8 +298,13 @@ def compare(mirror: Path, files: Mapping[str, bytes]) -> tuple[dict[str, bytes],
         target = mirror / path
         if not target.exists():
             new[path] = data
-        elif front_matter.split(target.read_bytes()).text == front_matter.split(data).text:
+            continue
+        held, cut = _held(target.read_bytes()), _held(data)
+        if held == cut:
             unchanged.append(path)
+        elif held[1] != cut[1]:
+            kind = "a marker" if held[1] else "a wording"
+            refused.append(f"{path}: the mirror holds this version as {kind}")
         else:
             refused.append(f"{path}: the mirror holds this version with another text")
     if refused:
@@ -429,14 +445,16 @@ def mirror_checks(mirror: Path) -> list[str]:
 def summary(report: Report) -> list[str]:
     """Say what an import did, in lines of text."""
     cut, norm, copy = report.cut, report.cut.norm, report.copy
+    markers = sum(version.status == layout.NOT_HELD for version in cut.versions)
     lines = [
         f"{norm.norm}: {norm.title}",
         f"  {norm.rank}, {norm.status}, last updated by the publisher {norm.updated or 'never'}",
         f"  raw copy {copy.raw_sha256}: {len(copy.page.data)} bytes from {copy.page.url},",
         f"  fetched {copy.page.fetched_at}, kept in {copy.store}",
         f"  capture: {copy.capture}" + (f", {copy.capture_url}" if copy.capture_url else ""),
-        f"  {cut.provisions} provisions, {len(cut.versions)} versions: "
-        f"{len(report.written)} files written, {len(report.unchanged)} already in the mirror",
+        f"  {cut.provisions} provisions, {len(cut.versions)} versions"
+        + (f", {markers} of them markers" if markers else "")
+        + f": {len(report.written)} files written, {len(report.unchanged)} already in the mirror",
         "  norm entry: "
         + (
             f"added to {report.norm_file}"

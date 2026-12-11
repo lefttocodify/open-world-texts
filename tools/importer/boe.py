@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 import sys
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -274,13 +274,14 @@ def gazette_link(id_norma: str, norm: str) -> str:
 
 @dataclass(frozen=True)
 class _Wording:
-    """One version of a block, read."""
+    """One version of a block, read, or a marker in place of wordings the page does not date."""
 
     day: str
     text: str
     title: str | None
     mark: str | None
     gazette: str
+    marker: bool = False
 
 
 def _without_references(element: extract.Element) -> extract.Element:
@@ -408,6 +409,61 @@ def _after_left_out(
     return {day: item for day, item in by_day.items() if day > last}
 
 
+def _out_of_order(
+    label: str,
+    wordings: list[_Wording],
+    places: list[int],
+    last: _Wording | None,
+    problems: list[str],
+) -> list[_Wording]:
+    """Keep what a page that lists a block's wordings out of the order of their days still says.
+
+    From the first wording out of order on, the page does not say which
+    wording was in force when. The wordings before it are kept when they come
+    in order and their days are all before every day of the rest. The agency
+    writes each wording on the one it lists before it, so the last in the page
+    holds every amendment it lists: it is kept, as the wording in force from
+    the latest day of the rest. A marker, dated by the earliest day of the
+    rest, says that the mirror holds no wording from that day, and the other
+    wordings of the rest are not cut. When the page's last wording is itself
+    left out, no wording follows the marker.
+
+    Args:
+        label: the block, for the remark.
+        wordings: the block's wordings, in the order of their days, one per day.
+        places: where the page lists each of them.
+        last: the wording the page lists last, or None when it is left out.
+        problems: the remarks, which this extends.
+    """
+    pairs = sorted(zip(places, wordings, strict=True), key=lambda pair: pair[0])
+    listed = [wording for _, wording in pairs]
+    days = [wording.day for wording in listed]
+    kept = 0
+    while kept + 1 < len(days) and days[kept] < min(days[kept + 1 :]):
+        kept += 1
+    rest = listed[kept:]
+    first = min(rest, key=lambda wording: wording.day)
+    marker = _Wording(first.day, "", None, None, first.gazette, marker=True)
+    opening = (
+        f"{label}: the page lists its wordings out of the order of their days, so a marker from "
+        f"{first.day} says that the mirror holds no wording from then"
+    )
+    if last is None:
+        others = len(rest)
+        problems.append(
+            f"{opening}, and the page's last wording is left out; {others} "
+            f"{'wording is' if others == 1 else 'wordings are'} not cut"
+        )
+        return [*listed[:kept], marker]
+    latest = max(wording.day for wording in rest)
+    others = sum(wording.text != last.text for wording in rest)
+    problems.append(
+        f"{opening}, and the page's last wording, of {last.day}, is kept from {latest}; "
+        f"{others} other {'wording is' if others == 1 else 'wordings are'} not cut"
+    )
+    return [*listed[:kept], marker, replace(last, day=latest)]
+
+
 def _wordings(
     block: extract.Element, norm: str, made: str | None, problems: list[str]
 ) -> list[_Wording]:
@@ -422,19 +478,21 @@ def _wordings(
     left out, and so is every wording up to its day: the last of them would
     read as in force after the day it was replaced.
 
-    The wordings kept must come in the page in the order of their days, and
-    none may come into force before the day the norm was made. Otherwise the
-    page does not say which wording was in force when, and the block is not
-    cut: an empty list.
+    No version may come into force before the day the norm was made:
+    otherwise the block is not cut, an empty list. The wordings should come in
+    the page in the order of their days; where they do not, _out_of_order
+    keeps what the page still says, with a marker for what it does not.
     """
     label = f"{block.attributes.get('id', '?')} ({block.attributes.get('titulo', '')})"
     by_day: dict[str, tuple[int, _Wording]] = {}
     left_out: list[str] = []
+    last_dated = -1
     for place, version in enumerate(block.elements("version")):
         day = _day(version.attributes.get("fecha_vigencia"))
         if day is None:
             problems.append(f"{label}: a version gives no day it came into force; left out")
             continue
+        last_dated = place
         if made is not None and day < made:
             problems.append(f"{label}: version {day} comes before the norm was made; not cut")
             return []
@@ -474,10 +532,9 @@ def _wordings(
             wordings.append(wording)
             places.append(place)
     if places != sorted(places):
-        problems.append(
-            f"{label}: the page lists its wordings out of the order of their days; not cut"
-        )
-        return []
+        place, last = max(by_day.values(), key=lambda item: item[0])
+        kept = last if place == last_dated else None
+        return _out_of_order(label, wordings, places, kept, problems)
     return wordings
 
 
@@ -581,6 +638,13 @@ def read_norm(data: bytes, retrieved: str) -> tuple[adapter.Norm, tuple[str, ...
     return _norm(metadata, retrieved, problems), tuple(problems)
 
 
+def _status(wording: _Wording, retrieved: str, current: str) -> str:
+    """Return a version's status: a marker's, that of a wording not yet in force, or current."""
+    if wording.marker:
+        return layout.NOT_HELD
+    return "not-yet-in-force" if wording.day > retrieved else current
+
+
 def cut(data: bytes, retrieved: str) -> adapter.Cut:
     """Cut a norm's page into its norm entry and its provisions' versions.
 
@@ -606,7 +670,7 @@ def cut(data: bytes, retrieved: str) -> adapter.Cut:
                 version=wording.day,
                 title=wording.title,
                 text=wording.text,
-                status="not-yet-in-force" if wording.day > retrieved else current,
+                status=_status(wording, retrieved, current),
                 gazette=wording.gazette,
             )
             for wording in wordings

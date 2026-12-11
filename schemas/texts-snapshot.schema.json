@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lefttocodify.com/schemas/texts-snapshot/2.schema.json",
-  "title": "texts-snapshot/2",
+  "$id": "https://lefttocodify.com/schemas/texts-snapshot/3.schema.json",
+  "title": "texts-snapshot/3",
   "description": "The front matter of one snapshot file in the text mirror, once parsed by the rules in schemas/README.md: one version of one provision in one language. Every key is always present, in the order listed here, and a key with nothing after its colon is null. Dates and times stay strings.",
   "type": "object",
   "additionalProperties": false,
@@ -51,7 +51,7 @@
       "type": "boolean"
     },
     "gazette": {
-      "description": "For a consolidated text: the link to the gazette issue this version came from, where the authentic text appeared. Null otherwise. Required when authentic is false and tier is official.",
+      "description": "For a consolidated text: the link to the gazette issue this version came from, where the authentic text appeared, and for a marker the issue of the change in force from its day. Null otherwise. Required when authentic is false and tier is official.",
       "type": [
         "string",
         "null"
@@ -67,13 +67,14 @@
       "$ref": "#/$defs/text"
     },
     "status": {
-      "description": "Whether the provision is in force, as the publisher states it on the day it was retrieved: in-force, repealed, annulled (struck down by a court), spent (its effect is exhausted) or not-yet-in-force, the scale of a norm entry's status.",
+      "description": "Whether the provision is in force, as the publisher states it on the day it was retrieved: in-force, repealed, annulled (struck down by a court), spent (its effect is exhausted) or not-yet-in-force, the scale of a norm entry's status. Or not-held, for a marker: a snapshot with no text, which says that the mirror holds no wording of the provision from its version's day until the provision's next version, so that no citation can quote it.",
       "enum": [
         "in-force",
         "repealed",
         "annulled",
         "spent",
-        "not-yet-in-force"
+        "not-yet-in-force",
+        "not-held"
       ]
     },
     "requested_by": {
@@ -85,7 +86,7 @@
       "$ref": "#/$defs/login"
     },
     "title": {
-      "description": "The provision's heading, as the publisher gives it. Null when it has none.",
+      "description": "The provision's heading, as the publisher gives it. Null when it has none, and for a marker.",
       "type": [
         "string",
         "null"
@@ -178,12 +179,31 @@
       "$ref": "#/$defs/url"
     },
     "sha256": {
-      "description": "The SHA-256 of the text: every byte of the file after the line that closes the front matter. The manifest calls it text_sha256.",
+      "description": "The SHA-256 of the text: every byte of the file after the line that closes the front matter. The manifest calls it text_sha256. A marker has no text, so this is the SHA-256 of no bytes.",
       "type": "string",
       "$ref": "#/$defs/sha256"
     }
   },
   "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "not-held"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "title": {
+            "type": "null"
+          },
+          "sha256": {
+            "const": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        }
+      }
+    },
     {
       "if": {
         "properties": {

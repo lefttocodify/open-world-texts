@@ -6,13 +6,13 @@ Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.jso
 
 | Contract | Schema | Example | Written by | Read by |
 | --- | --- | --- | --- | --- |
-| `texts-snapshot/2` | `texts-snapshot.schema.json` | `examples/texts-snapshot.json` | The import workflow, or a person for a manual import | The mirror's checks, which copy it into the manifest |
-| `texts-snapshot-entry/2` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
+| `texts-snapshot/3` | `texts-snapshot.schema.json` | `examples/texts-snapshot.json` | The import workflow, or a person for a manual import | The mirror's checks, which copy it into the manifest |
+| `texts-snapshot-entry/3` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
 | `texts-norm-entry/1` | `texts-norm-entry.schema.json` | `examples/texts-norm-entry.json` | The import workflow, and the collection workflow, which records a norm without its texts | Every reader of the mirror |
 | `texts-capture-entry/1` | `texts-capture-entry.schema.json` | `examples/texts-capture-entry.json` | The import tools, when a capture succeeds after the import | Every reader that links a text's web-archive capture |
 | `texts-takedowns/1` | `texts-takedowns.schema.json` | `examples/texts-takedowns.json` | A maintainer, by hand, in the commit that takes a text down | The mirror's checks; other readers see each takedown in the snapshot entry's `taken_down` |
 | `texts-manifest/1` | `texts-manifest.schema.json` | `examples/texts-manifest.json` | The manifest generator | Every reader of the mirror, before anything else |
-| `texts-manifest-jurisdiction/2` | `texts-manifest-jurisdiction.schema.json` | `examples/texts-manifest-jurisdiction.json` | The manifest generator | Every reader of the mirror |
+| `texts-manifest-jurisdiction/3` | `texts-manifest-jurisdiction.schema.json` | `examples/texts-manifest-jurisdiction.json` | The manifest generator | Every reader of the mirror |
 
 ## Conventions
 
@@ -104,9 +104,9 @@ A snapshot file is these bytes, in this order:
 1. `---` and a line feed.
 2. The front matter: one line per field, each ending in a line feed.
 3. `---` and a line feed. This is the first line after the opening one that is exactly `---`; in bytes, the first `\n---\n` that starts at or after the file's fourth byte.
-4. The text: every byte after that line feed, to the end of the file. A file whose text was [taken down](#takedowns) has none, and ends with part 3.
+4. The text: every byte after that line feed, to the end of the file. A file whose text was [taken down](#takedowns) has none, and ends with part 3, and so does a [marker](#markers), which never held one.
 
-`sha256` is the SHA-256 of the text, the bytes of part 4 exactly as stored, and of nothing else. A reader that checks a quote reads those bytes, confirms their hash, and searches them. Git stores snapshot files byte for byte, with no line-ending conversion, and no linter or fixer in this repository changes them, so the bytes a reader gets are the bytes that were hashed. The manifest also gives the hash of the whole file, `file_sha256`.
+`sha256` is the SHA-256 of the text, the bytes of part 4 exactly as stored, and of nothing else; for a marker, it is the SHA-256 of no bytes. A reader that checks a quote reads those bytes, confirms their hash, and searches them. Git stores snapshot files byte for byte, with no line-ending conversion, and no linter or fixer in this repository changes them, so the bytes a reader gets are the bytes that were hashed. The manifest also gives the hash of the whole file, `file_sha256`.
 
 The file name ends in `.md`, so GitHub shows the front matter as a table with the text below it. The text's words are the publisher's; how a page's structure becomes lines of text is the business of the extraction. The text may hold a line of `---` of its own: only the first such line, the one that closes the front matter, is special.
 
@@ -125,14 +125,14 @@ A general YAML parser reads most of this the same way, but turns some values int
 | Field | Written | Meaning |
 | --- | --- | --- |
 | `provision` | bare | The provision id. It matches the file's path. |
-| `version` | bare, date | The day this wording came into force, or the day it was first retrieved. It matches the file's name. |
+| `version` | bare, date | The day this wording came into force, or the day it was first retrieved; for a marker, the day from which the mirror holds no wording. It matches the file's name. |
 | `language` | bare | The language of the text, as a BCP 47 tag. It matches the file's name. |
 | `authentic` | `true` or `false` | `true` when this text is legally authoritative. `false` for a version that is not, such as a consolidated text that its publisher offers for information only. |
-| `gazette` | bare, link, or empty | For a text that is not authentic: the gazette issue where the authentic text appeared. Required when `authentic` is `false` and `tier` is `official`; otherwise usually empty. |
+| `gazette` | bare, link, or empty | For a text that is not authentic: the gazette issue where the authentic text appeared, and for a marker, the issue of the change in force from its day. Required when `authentic` is `false` and `tier` is `official`; otherwise usually empty. |
 | `act` | quoted, or empty | The norm the provision belongs to, under the identifier its publisher gives it, such as `BOE-A-2015-11430`. Empty when the publisher gives none. |
-| `status` | bare | `in-force`, `repealed`, `annulled` (struck down by a court), `spent` (its effect is exhausted) or `not-yet-in-force`, as the publisher states it on the day the text was retrieved: the scale of a norm entry's `status`. |
+| `status` | bare | `in-force`, `repealed`, `annulled` (struck down by a court), `spent` (its effect is exhausted) or `not-yet-in-force`, as the publisher states it on the day the text was retrieved: the scale of a norm entry's `status`. Or `not-held`, for a [marker](#markers). |
 | `requested_by` | quoted, or empty | The GitHub account that asked for the import. Empty for the project's own imports. |
-| `title` | quoted, or empty | The provision's heading, as the publisher gives it, without the label of the provision's kind and number that opens it, such as `Artículo 48.`. Empty when it has none, as when the heading is that label alone. |
+| `title` | quoted, or empty | The provision's heading, as the publisher gives it, without the label of the provision's kind and number that opens it, such as `Artículo 48.`. Empty when it has none, as when the heading is that label alone, and for a marker. |
 | `publisher` | quoted | The publisher the text was taken from, by name. |
 | `url` | bare, link | The official page the text was taken from. Its domain is one the main repository's registry approves for the jurisdiction. |
 | `retrieved` | bare, date | The day the text was taken from the publisher. When `fetched_at` is given, its date. |
@@ -154,11 +154,12 @@ A general YAML parser reads most of this the same way, but turns some values int
 - `raw_sha256` and `fetched_at` are both given or both empty, and a fetched text has them. `retrieved` is the date of `fetched_at`.
 - `capture_url` is given exactly when `capture` is `captured`.
 - The time in `capture_url` is not before `fetched_at`: a capture is made after the fetch, as a capture entry is.
-- `status` is the provision's on the day in `retrieved`, not the version's own in its own period, except that a version that comes into force after that day is `not-yet-in-force`. So a version whose text is only a mark, such as `(Derogado)`, was repealed or annulled while it was the wording in force, even where its `status` says `in-force` because a later wording is in force on that day; a reader learns when from that version's text and its date. Article 202 of Spain's Civil Code, `boe-a-1889-4763/articulo-202`, reads `Artículo 202. (Derogado)` in its version of 2001-01-08 and has a new wording from 2021-09-03, so that version says `in-force`.
+- `status` is the provision's on the day in `retrieved`, not the version's own in its own period, except that a version that comes into force after that day is `not-yet-in-force`, and a marker is `not-held`. So a version whose text is only a mark, such as `(Derogado)`, was repealed or annulled while it was the wording in force, even where its `status` says `in-force` because a later wording is in force on that day; a reader learns when from that version's text and its date. Article 202 of Spain's Civil Code, `boe-a-1889-4763/articulo-202`, reads `Artículo 202. (Derogado)` in its version of 2001-01-08 and has a new wording from 2021-09-03, so that version says `in-force`.
 - An official text that is not authentic, such as a consolidated text, names in `gazette` the gazette issue where the authentic text appeared.
 - `licence` is in `tools/licences.toml`, with the class `open`.
 - Dates and times are real ones.
 - Two versions of a provision in one language that follow each other, in the order of their dates, never hold the same text: a new version needs new wording. A wording may come back after another one, as when an amendment is undone. The version that brings it back is a file of its own, whose text and `sha256` are those of the earlier version.
+- A marker, whose `status` is `not-held`, has no `title` and no text, and its `sha256` is the SHA-256 of no bytes. Two markers of a provision in one language never follow each other, and the takedown list never names one.
 - Within a jurisdiction, no provision id is the first levels of another.
 
 A consolidated text, which a publisher offers to inform, with later amendments worked in, is stored with `authentic: false` and stays so: a later file never makes it authentic, and readers show it as informative.
@@ -173,7 +174,7 @@ Normalisation version 1, `norm: 1`, stores the text:
 - with no space or tab at the end of a line;
 - not empty, and ending in exactly one line feed.
 
-The checks test this form and never change a text. The normaliser that produces it is [`tools/text/normalise.py`](../tools/text/normalise.py), which [`tools/text/README.md`](../tools/text/README.md) specifies exactly, with test vectors: a text passes the check exactly when normalising it changes nothing. The import runs it after it cuts the text out of the page (extraction version 1) and before it hashes the text and writes the file. The same specification defines the matching form, in which a reader looks for a quote in a text: both are put in NFC, every run of white space, no-break and other Unicode spaces included, counts as one space, and nothing else is folded. A change to the stored form is a new normalisation version: new snapshots name it in `norm`, files already in the mirror keep their version and their bytes, and the checks learn the new version's form in the same pull request.
+A marker has no text, so nothing of this form applies to it. The checks test this form and never change a text. The normaliser that produces it is [`tools/text/normalise.py`](../tools/text/normalise.py), which [`tools/text/README.md`](../tools/text/README.md) specifies exactly, with test vectors: a text passes the check exactly when normalising it changes nothing. The import runs it after it cuts the text out of the page (extraction version 1) and before it hashes the text and writes the file. The same specification defines the matching form, in which a reader looks for a quote in a text: both are put in NFC, every run of white space, no-break and other Unicode spaces included, counts as one space, and nothing else is folded. A change to the stored form is a new normalisation version: new snapshots name it in `norm`, files already in the mirror keep their version and their bytes, and the checks learn the new version's form in the same pull request.
 
 ## The manifest
 
@@ -201,18 +202,18 @@ manifest/<folder>/captures/<xx>.jsonl      capture entries, one per capture made
 | `licences` | The licences accepted for law text, from `tools/licences.toml`, sorted by id. Each has `licence`, the id front matter uses; `name`; `url`, where its terms are published; and `licence_class`, `open` or `restricted`. |
 | `jurisdictions` | Every jurisdiction with a snapshot or a norm entry, sorted by id. Each has `jurisdiction`; `folder`; `path`, its part, `manifest/<folder>.json`; `file_sha256`, the SHA-256 of that part; `snapshots`, its number of snapshot files; and `norms`, its number of norm entries. |
 
-### `texts-manifest-jurisdiction/2`: `manifest/<folder>.json`
+### `texts-manifest-jurisdiction/3`: `manifest/<folder>.json`
 
 | Field | Meaning |
 | --- | --- |
-| `schema` | `"texts-manifest-jurisdiction/2"`. |
+| `schema` | `"texts-manifest-jurisdiction/3"`. |
 | `jurisdiction` | The jurisdiction, such as `ZZ`. |
 | `folder` | Its folder, which also names this file, such as `ZZ--harbour` for `ZZ/harbour`. |
-| `snapshot_files` | The files of its snapshot entries, whose lines follow `texts-snapshot-entry/2`, sorted by path. Each has `path`, `file_sha256`, and `entries`, its number of lines. Empty when the jurisdiction has no snapshot. |
+| `snapshot_files` | The files of its snapshot entries, whose lines follow `texts-snapshot-entry/3`, sorted by path. Each has `path`, `file_sha256`, and `entries`, its number of lines. Empty when the jurisdiction has no snapshot. |
 | `norm_files` | The files of its norm entries, whose lines follow `texts-norm-entry/1`, the same way. Empty when it has no norm entry. |
 | `capture_files` | The files of its capture entries, whose lines follow `texts-capture-entry/1`, the same way. Empty when it has no capture entry. |
 
-### `texts-snapshot-entry/2`: a line of `manifest/<folder>/snapshots/<xx>.jsonl`
+### `texts-snapshot-entry/3`: a line of `manifest/<folder>/snapshots/<xx>.jsonl`
 
 One snapshot file: every field of its front matter, with the same value, three of them under their shared names, and five facts about the file.
 
@@ -222,7 +223,7 @@ One snapshot file: every field of its front matter, with the same value, three o
 | `jurisdiction` | The jurisdiction whose folder holds it. |
 | `norm` | The front matter's `act`. |
 | `normalisation` | The front matter's `norm`. |
-| `text_sha256` | The front matter's `sha256`: the SHA-256 of the text. |
+| `text_sha256` | The front matter's `sha256`: the SHA-256 of the text, or of no bytes for a marker. |
 | `licence_class` | The class of its licence, from `tools/licences.toml`. |
 | `file_sha256` | The SHA-256 of the whole file, front matter and text. |
 | `taken_down` | The day the file's text was taken down, as `takedowns.json` gives it, or `null`. When given, the file holds its front matter only, and `text_sha256` is the hash of the text it held. |
@@ -267,6 +268,12 @@ A reader that shows a snapshot finds its later captures by the snapshot's `raw_s
 | `capture_url` | The link to the capture. |
 | `captured_at` | When the capture was made. |
 
+## Markers
+
+A publisher's page does not always say which wording of a provision was in force when. Spain's gazette lists a provision's wordings in the order in which it worked the amendments in, each on the one before it, so when it works in an amendment after one that comes into force later, the page gives the wording with both from the later day, and no wording for the days between. The import keeps what the page does say, as [the importer's README](../tools/importer/README.md#versions) describes, and writes a marker for the rest: a snapshot file whose `status` is `not-held`, with no `title` and no text. It says that the mirror holds no wording of the provision from its version's day until the provision's next version, and its `gazette` names the issue of the change in force from that day. The import cuts article 599 of Spain's Judiciary Act, `boe-a-1985-12666/aquinientosnoventaynueve`, into its wordings up to that of 2022-07-29, a marker from 2024-08-06, and the wording of 2024-08-22.
+
+A marker is a version like any other: its file sits where its provision and its day say, the manifest lists it, and it ends the wording before it. It is never a wording: no citation can quote it, and a reader that shows a provision on a day from a marker to the next version shows that the mirror holds no wording for that day. A marker is not a takedown either: a file taken down held a text, which the mirror no longer holds, while a marker never held one. An import that would write a wording where the mirror holds a marker, or a marker where it holds a wording, is refused, since a version's file never changes.
+
 ## Raw copies
 
 `raw_sha256` names the bytes of a page as fetched. They are kept in the evidence store, not in this repository, under their hash, such as `https://evidence.lefttocodify.com/sha256/<raw_sha256>`. The store's address is part of each reader's configuration, and no check in this repository depends on it.
@@ -308,7 +315,7 @@ Clones and forks made before the rewrite keep what they hold. The project can as
 
 The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; one norm entry for the act; a capture of the French page of the act, made after its import; the manifest files that list them; and the takedown list.
 
-The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`), a section whose effect is exhausted (`archives-act/5`), a capture that failed at import and was made the next day (the French text of `wage-act/3`), and a text taken down (`archives-act/4`).
+The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`), a section whose effect is exhausted (`archives-act/5`), a capture that failed at import and was made the next day (the French text of `wage-act/3`), a text taken down (`archives-act/4`), and a [marker](#markers) where the mirror holds no wording (`archives-act/6`).
 
 ## Changes
 
@@ -324,3 +331,5 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 - `texts-takedowns/1`: new. The list of takedowns, which the append-only check reads.
 - [Provision ids from Spain's gazette](#provision-ids-from-spains-gazette): new, with its test vectors. It changes no part: it says how the import forms ids that the parts already hold.
 - `texts-norm-entry/1` now says that a norm entry can stand without snapshot files, for a norm recorded without its texts, and how a reader tells which texts the mirror holds. It changes no part: no norm entry promised texts, and the snapshot entries already say which texts the mirror holds and from which raw copy.
+- `texts-snapshot/3` and `texts-snapshot-entry/3`: `status` may be `not-held`, for a [marker](#markers): a snapshot with no title and no text, which says that the mirror holds no wording of the provision from its day. Front matter written under version 2 is valid under version 3, and no file changes.
+- `texts-manifest-jurisdiction/3`: the snapshot files it lists hold `texts-snapshot-entry/3` lines.

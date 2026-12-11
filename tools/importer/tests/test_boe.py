@@ -289,33 +289,137 @@ class Rules(unittest.TestCase):
             ("a1 (Artículo 1): two versions from 2021-01-01; the later one in the page is kept",),
         )
 
-    def test_a_block_whose_page_breaks_the_order_of_its_days_is_not_cut(self) -> None:
+    def test_a_block_listed_out_of_the_order_of_its_days_keeps_what_the_page_says(self) -> None:
+        # Each case: the versions in page order, then the versions cut, each as its day, its
+        # text (None for a marker) and its gazette item, then the remark.
         cases = {
+            # Two amendments of one summer, the later listed first, as article 599 of the
+            # Judiciary Act: the last wording holds both, and no wording is given between them.
+            "an amendment listed after a later one": (
+                (
+                    version("20200103", heading("1"), p("Uno.")),
+                    version("20220101", heading("1"), p("Dos."), norm="BOE-A-2021-2"),
+                    version("20240822", heading("1"), p("Tres."), norm="BOE-A-2024-3"),
+                    version("20240806", heading("1"), p("Tres y cuatro."), norm="BOE-A-2024-4"),
+                ),
+                [
+                    ("2020-01-03", "Uno.", "BOE-A-2020-1"),
+                    ("2022-01-01", "Dos.", "BOE-A-2021-2"),
+                    ("2024-08-06", None, "BOE-A-2024-4"),
+                    ("2024-08-22", "Tres y cuatro.", "BOE-A-2024-4"),
+                ],
+                "a marker from 2024-08-06 says that the mirror holds no wording from then, and "
+                "the page's last wording, of 2024-08-06, is kept from 2024-08-22; 1 other "
+                "wording is not cut",
+            ),
             # A decree-law's wording, repealed before its day came, then the wording before it
-            # and the one that took its place, as the Social Security Act's article 274.
+            # and the one that took its place, as the Social Security Act's article 274: the
+            # decree-law's wording is not cut.
             "a repealed decree-law": (
-                version("20210101", heading("1"), p("Uno.")),
-                version("20240601", heading("1"), p("Dos.")),
-                version("20240112", heading("1"), p("Uno.")),
-                version("20240523", heading("1"), p("Tres.")),
+                (
+                    version("20200103", heading("1"), p("Uno.")),
+                    version("20210101", heading("1"), p("Dos."), norm="BOE-A-2020-2"),
+                    version("20240601", heading("1"), p("Tres."), norm="BOE-A-2023-3"),
+                    version("20240112", heading("1"), p("Dos."), norm="BOE-A-2024-4"),
+                    version("20240523", heading("1"), p("Cuatro."), norm="BOE-A-2024-5"),
+                ),
+                [
+                    ("2020-01-03", "Uno.", "BOE-A-2020-1"),
+                    ("2021-01-01", "Dos.", "BOE-A-2020-2"),
+                    ("2024-05-23", None, "BOE-A-2024-5"),
+                    ("2024-06-01", "Cuatro.", "BOE-A-2024-5"),
+                ],
+                "a marker from 2024-05-23 says that the mirror holds no wording from then, and "
+                "the page's last wording, of 2024-05-23, is kept from 2024-06-01; 1 other "
+                "wording is not cut",
             ),
             "two wordings listed the wrong way round": (
-                version("20220101", heading("1"), p("Dos.")),
-                version("20210101", heading("1"), p("Uno.")),
+                (
+                    version("20220101", heading("1"), p("Dos.")),
+                    version("20210101", heading("1"), p("Uno."), norm="BOE-A-2020-2"),
+                ),
+                [("2021-01-01", None, "BOE-A-2020-2"), ("2022-01-01", "Uno.", "BOE-A-2020-2")],
+                "a marker from 2021-01-01 says that the mirror holds no wording from then, and "
+                "the page's last wording, of 2021-01-01, is kept from 2022-01-01; 1 other "
+                "wording is not cut",
+            ),
+            # The wording of 2023 comes in order, but after a day of the rest: it is not kept.
+            "a wording in order after a day of the rest": (
+                (
+                    version("20200103", heading("1"), p("Uno.")),
+                    version("20230101", heading("1"), p("Dos."), norm="BOE-A-2022-2"),
+                    version("20220101", heading("1"), p("Tres."), norm="BOE-A-2021-3"),
+                    version("20240101", heading("1"), p("Cuatro."), norm="BOE-A-2023-4"),
+                ),
+                [
+                    ("2020-01-03", "Uno.", "BOE-A-2020-1"),
+                    ("2022-01-01", None, "BOE-A-2021-3"),
+                    ("2024-01-01", "Cuatro.", "BOE-A-2023-4"),
+                ],
+                "a marker from 2022-01-01 says that the mirror holds no wording from then, and "
+                "the page's last wording, of 2024-01-01, is kept from 2024-01-01; 2 other "
+                "wordings are not cut",
             ),
         }
-        kept = article("2", version("20200103", heading("2"), p("Uno.")))
-        for name, versions in cases.items():
+        for name, (versions, expected, remark) in cases.items():
             with self.subTest(name):
-                cut = boe.cut(page(article("1", *versions) + kept), RETRIEVED)
-                self.assertEqual([v.provision for v in cut.versions], ["boe-a-2020-1/articulo-2"])
+                cut = boe.cut(page(article("1", *versions)), RETRIEVED)
                 self.assertEqual(
-                    cut.problems,
-                    (
-                        "a1 (Artículo 1): the page lists its wordings out of the order of their "
-                        "days; not cut",
-                    ),
+                    [
+                        (
+                            v.version,
+                            None if v.status == "not-held" else v.text.split("\n\n")[1].strip(),
+                            v.gazette.rsplit("=", 1)[1] if v.gazette else None,
+                        )
+                        for v in cut.versions
+                    ],
+                    expected,
                 )
+                opening = (
+                    "a1 (Artículo 1): the page lists its wordings out of the order of their days"
+                )
+                self.assertEqual(cut.problems, (f"{opening}, so {remark}",))
+                [marker] = [v for v in cut.versions if v.status == "not-held"]
+                self.assertEqual((marker.title, marker.text), (None, ""))
+                self.assertEqual({v.status for v in cut.versions if v is not marker}, {"in-force"})
+
+    def test_no_wording_follows_the_marker_when_the_page_s_last_wording_is_left_out(self) -> None:
+        # The page's last wording holds an image: the wording listed before it lacks its
+        # amendment, so it cannot stand for the latest day.
+        image = '<p class="imagen"><img src="data:image/png;base64,AAAA"/></p>'
+        versions = (
+            version("20200103", heading("1"), p("Uno.")),
+            version("20240101", heading("1"), p("Dos."), norm="BOE-A-2023-2"),
+            version("20220101", heading("1"), p("Tres."), norm="BOE-A-2021-3"),
+            version("20210101", heading("1"), image, norm="BOE-A-2020-4"),
+        )
+        cut = boe.cut(page(article("1", *versions)), RETRIEVED)
+        self.assertEqual(
+            [(v.version, v.status, v.gazette) for v in cut.versions],
+            [("2022-01-01", "not-held", "https://www.boe.es/buscar/doc.php?id=BOE-A-2021-3")],
+        )
+        self.assertEqual(
+            cut.problems[-1],
+            "a1 (Artículo 1): the page lists its wordings out of the order of their days, so a "
+            "marker from 2022-01-01 says that the mirror holds no wording from then, and the "
+            "page's last wording is left out; 2 wordings are not cut",
+        )
+
+    def test_the_last_wording_kept_after_the_fetch_is_not_yet_in_force(self) -> None:
+        versions = (
+            version("20200103", heading("1", "Objeto."), p("Uno.")),
+            version("20301001", heading("1", "Fin."), p("Dos.")),
+            version("20250101", heading("1", "Alcance."), p("Tres.")),
+        )
+        cut = boe.cut(page(article("1", *versions)), RETRIEVED)
+        self.assertEqual(
+            [(v.version, v.status, v.title) for v in cut.versions],
+            [
+                ("2020-01-03", "in-force", "Objeto"),
+                ("2025-01-01", "not-held", None),
+                ("2030-10-01", "not-yet-in-force", "Alcance"),
+            ],
+        )
 
     def test_a_block_with_a_version_before_the_norm_was_made_is_not_cut(self) -> None:
         cases = {
