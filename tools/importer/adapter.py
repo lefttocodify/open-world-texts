@@ -59,6 +59,26 @@ class Listed:
 
 
 @dataclass(frozen=True)
+class Note:
+    """One of the publisher's notes beside a wording, as the page gives it.
+
+    The import keeps two kinds: a note that names the wording's own norm in the
+    publisher's reference to it, and a note whose class dates the version itself.
+    """
+
+    note_class: str | None
+    """The note's class in the page, or None when it has none."""
+    text: str
+    """Its words, as one line, up to where it starts to quote an earlier wording."""
+    quotes_earlier: bool
+    """Whether the note went on to quote an earlier wording, which the text leaves out."""
+    class_day: str | None
+    """The day its class gives, YYYY-MM-DD, or None."""
+    word_days: tuple[str, ...]
+    """The days its words give after the phrases the contract lists, in the order they come."""
+
+
+@dataclass(frozen=True)
 class Version:
     """One version of one provision, in the page's language."""
 
@@ -75,6 +95,16 @@ class Version:
     not say which wording was in force then."""
     gazette: str | None
     """For a consolidated text, the link to the gazette issue behind this version."""
+    notes: tuple[Note, ...] | None = None
+    """The publisher's notes kept beside a wording, in the page's order, which may be none;
+    None for a marker, and for a page that gives no notes, such as a first publication."""
+    block: str | None = None
+    """The id in the page of the block the wording comes from, where notes are read."""
+    page_day: str | None = None
+    """The day the page gives the version the wording comes from, where notes are read. It
+    differs from version only where the page lists a provision's wordings out of order."""
+    written_by: str | None = None
+    """The norm the page names as the wording's own, where notes are read."""
 
 
 @dataclass(frozen=True)

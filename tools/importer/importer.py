@@ -13,18 +13,22 @@
     python tools/importer/importer.py norms ES --laws ../open-world-laws
     python tools/importer/importer.py collection ES
         --laws ../open-world-laws --store local:../evidence --limit 1000
+    python tools/importer/importer.py notes ES --store local:../evidence
 
 The import checks the link against the jurisdiction's approved publishers in
 the main repository's registry, fetches the page within the limits of
 tools/import.toml, keeps its bytes in the evidence store, asks a web archive
 for a capture when told to, cuts the page with the publisher's adapter,
-writes the snapshot files, the norm entry and the cut entry, and runs the
-mirror's checks, which also write the manifest. A link to a norm as its
+writes the snapshot files, the norm entry, the cut entry and the note
+entries, and runs the mirror's checks, which also write the manifest. A link
+to a norm as its
 gazette first published it, or the identifier of a norm whose current entry
 is of one, is cut by the jurisdiction's format for first publications, which
 also reads the records of other norms that the cut needs. The collection
 command records a batch of a collection's norms without cutting them: the raw
-copy and the norm entry only. README.md gives every rule.
+copy and the norm entry only. The notes command adds the note entries of the
+wordings the mirror holds, each read from the raw copy it was cut from, as the
+evidence store keeps it, without fetching. README.md gives every rule.
 """
 
 from __future__ import annotations
@@ -74,6 +78,8 @@ published them, for a norm of which the publisher holds no consolidated text."""
 
 type Format = adapter.Adapter | adapter.FirstPublished
 """A publisher format the import can cut with."""
+type Entry = dict[str, object]
+"""An entry of the manifest, as one line of its file gives it."""
 
 LOGIN_RE = re.compile(r"[A-Za-z0-9](?:-?[A-Za-z0-9])*")
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
@@ -87,6 +93,11 @@ BATCH = 1000
 """How many norms a run of the collection fetches at most, unless told otherwise."""
 REFUSED_IN_A_ROW = 5
 """A run of the collection takes no further norm after this many norms in a row are refused."""
+
+
+def now() -> str:
+    """Say the time now, in UTC, to the second."""
+    return time.strftime(TIME_FORMAT, time.gmtime())
 
 
 class ImportRefusedError(Exception):
@@ -116,8 +127,8 @@ class Steps:
     """Asks a web archive for a capture and returns its link; None when no capture is asked."""
     check: Callable[[Path], list[str]]
     """Runs the mirror's checks on a checkout and returns the problems."""
-    clock: Callable[[], str] = lambda: time.strftime(TIME_FORMAT, time.gmtime())
-    """Says the time now, in UTC, for a cut entry's cut_at."""
+    clock: Callable[[], str] = now
+    """Says the time now, in UTC, for a cut entry's cut_at and a note entry's read_at."""
     related_page: Callable[[Source, str, Format], fetch.Page] | None = None
     """Gets the record of another norm that the cut of a first publication reads, given the
     source of the norm cut and the other norm; None where none can be had, which refuses
@@ -182,6 +193,8 @@ class Report:
     """The cut file the new cut entry went to; None when the raw copy's latest lists the same."""
     related: tuple[Related, ...] = ()
     """The records of other norms that the cut of a first publication read, by norm."""
+    noted: tuple[str, ...] = ()
+    """The snapshot files whose wordings got a new note entry."""
 
 
 def resolve(entry: registry.Entry, chosen: Format, target: str) -> Source:
@@ -307,6 +320,109 @@ def norm_file(jurisdiction: str, norm: str) -> str:
 def cut_file(jurisdiction: str, norm: str) -> str:
     """Return the cut file, relative to the mirror's root, that holds a norm's cut entries."""
     return f"manifest/{layout.folder_of(jurisdiction)}/cuts/{layout.shard(norm)}.jsonl"
+
+
+def note_file(jurisdiction: str, provision: str) -> str:
+    """Return the note file, relative to the mirror's root, of a provision's note entries."""
+    return f"manifest/{layout.folder_of(jurisdiction)}/notes/{layout.shard(provision)}.jsonl"
+
+
+def latest_notes(mirror: Path, jurisdiction: str, provisions: set[str]) -> dict[str, Entry]:
+    """Return the current note entry of each wording of some provisions, by its snapshot file."""
+    latest: dict[str, Entry] = {}
+    for name in sorted({note_file(jurisdiction, provision) for provision in provisions}):
+        path = mirror / name
+        lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+        for entry in map(json.loads, lines):
+            if (
+                entry.get("jurisdiction") != jurisdiction
+                or entry.get("provision") not in provisions
+            ):
+                continue
+            held = latest.get(str(entry.get("path")))
+            if held is None or str(entry.get("read_at")) > str(held.get("read_at")):
+                latest[str(entry.get("path"))] = entry
+    return latest
+
+
+def withdrawn(mirror: Path, jurisdiction: str) -> set[str]:
+    """Return the provisions of a jurisdiction with a snapshot file whose text was taken down."""
+    provisions: set[str] = set()
+    for path in _taken_down(mirror):
+        try:
+            key = layout.parse_snapshot_path(path)
+        except layout.LayoutError:
+            continue
+        if key.jurisdiction == jurisdiction:
+            provisions.add(key.provision)
+    return provisions
+
+
+@dataclass(frozen=True)
+class Reading:
+    """One read of a raw copy's notes: for which jurisdiction, from which raw copy, and when."""
+
+    jurisdiction: str
+    raw_sha256: str
+    read_at: str
+
+
+def note_entry(
+    reading: Reading, cut: adapter.Cut, version: adapter.Version, *, taken_down: bool
+) -> Entry:
+    """Write a wording's kept notes as its note entry; a provision taken down keeps no words."""
+    path = layout.snapshot_path(
+        layout.SnapshotKey(reading.jurisdiction, version.provision, version.version, cut.language)
+    )
+    return {
+        "jurisdiction": reading.jurisdiction,
+        "path": path,
+        "norm": cut.norm.norm,
+        "provision": version.provision,
+        "version": version.version,
+        "raw_sha256": reading.raw_sha256,
+        "read_at": reading.read_at,
+        "block": one_line(version.block),
+        "written_by": version.written_by,
+        "page_day": version.page_day,
+        "notes": [
+            {
+                "class": one_line(note.note_class),
+                "text": None if taken_down else one_line(note.text),
+                "quotes_earlier": note.quotes_earlier,
+                "class_day": note.class_day,
+                "word_days": list(note.word_days),
+            }
+            for note in version.notes or ()
+        ],
+    }
+
+
+def note_entries(mirror: Path, reading: Reading, cut: adapter.Cut, paths: set[str]) -> list[Entry]:
+    """Return the note entries to add for the wordings of a cut that some snapshot files hold.
+
+    A wording gets an entry when its file is among the paths and the cut read
+    notes beside it, even none, unless the wording's current entry gives the
+    same notes. A marker gets none, and so does a wording of a page that gives
+    no notes, such as a first publication.
+    """
+    wordings = [
+        version
+        for version in cut.versions
+        if version.notes is not None and version.status != layout.NOT_HELD
+    ]
+    provisions = {version.provision for version in wordings}
+    current = latest_notes(mirror, reading.jurisdiction, provisions)
+    taken = withdrawn(mirror, reading.jurisdiction)
+    entries: list[Entry] = []
+    for version in wordings:
+        entry = note_entry(reading, cut, version, taken_down=version.provision in taken)
+        if entry["path"] not in paths:
+            continue
+        held = current.get(str(entry["path"]))
+        if held is None or held.get("notes") != entry["notes"]:
+            entries.append(entry)
+    return entries
 
 
 def one_line(text: str | None) -> str | None:
@@ -698,15 +814,22 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
         entries.append((entry_path, line))
     items = [left_out_item(item) for item in left_out]
     latest = latest_cut(mirror, jurisdiction, cut.norm.norm, raw_sha256)
+    now = steps.clock()
     if latest is None or latest.get("left_out") != items:
         cut_entry: dict[str, object] = {
             "jurisdiction": jurisdiction,
             "norm": cut.norm.norm,
             "raw_sha256": raw_sha256,
-            "cut_at": steps.clock(),
+            "cut_at": now,
             "left_out": items,
         }
         entries.append((cut_file(jurisdiction, cut.norm.norm), manifest_files.line(cut_entry)))
+    reading = Reading(jurisdiction, raw_sha256, now)
+    notes = note_entries(mirror, reading, cut, {*new, *unchanged})
+    entries += [
+        (note_file(jurisdiction, str(note["provision"])), manifest_files.line(note))
+        for note in notes
+    ]
     undo = _write(mirror, new, entries)
     problems = steps.check(mirror)
     if problems:
@@ -729,6 +852,7 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
         if cut_file(jurisdiction, cut.norm.norm) in written
         else None,
         related or (),
+        tuple(sorted(str(note["path"]) for note in notes)),
     )
 
 
@@ -774,6 +898,7 @@ def summary(report: Report) -> list[str]:
             if report.cut_file
             else "none added, since the latest one of this raw copy lists the same"
         ),
+        *_noted(report),
     ]
     if cut.not_provisions:
         parts = ", ".join(f"{kind} {count}" for kind, count in cut.not_provisions)
@@ -789,6 +914,21 @@ def summary(report: Report) -> list[str]:
     lines.append(f"  cut cleanly: {clean}")
     lines.extend(f"    {remark}" for remark in remarks)
     return lines
+
+
+def _noted(report: Report) -> list[str]:
+    """Say how many wordings got a note entry, in lines of text; none for a first publication."""
+    if report.cut.first_published:
+        return []
+    kept = sum(
+        len(version.notes or ())
+        for version in report.cut.versions
+        if version.status != layout.NOT_HELD
+    )
+    return [
+        f"  note entries: {len(report.noted)} added; the page gives {kept} notes "
+        "that name a wording's own norm or date its version"
+    ]
 
 
 def _first_published(report: Report) -> list[str]:
@@ -1187,6 +1327,122 @@ def recapture(
     return entry
 
 
+@dataclass(frozen=True)
+class Noted:
+    """What the notes command did."""
+
+    jurisdiction: str
+    wordings: int
+    """The wordings held that it read, markers and first-published wordings left aside."""
+    raw_copies: int
+    """The raw copies it read them from."""
+    entries: tuple[Entry, ...]
+    """The note entries it added."""
+    unmatched: tuple[str, ...]
+    """The snapshot files whose wording the cut of their raw copy no longer gives with the same
+    text, which get no entry."""
+
+
+def held_wordings(mirror: Path, jurisdiction: str) -> list[Entry]:
+    """Return the snapshot entries of a jurisdiction's wordings cut from a consolidated text.
+
+    A marker holds no wording, and a first-published wording's page gives no
+    notes, so neither is returned.
+    """
+    folder = mirror / layout.MANIFEST_FOLDER / layout.folder_of(jurisdiction) / "snapshots"
+    return [
+        entry
+        for path in sorted(folder.glob("*.jsonl"))
+        for entry in map(json.loads, path.read_text(encoding="utf-8").splitlines())
+        if entry.get("status") != layout.NOT_HELD and not entry.get("first_published")
+    ]
+
+
+def record_notes(
+    mirror: Path,
+    jurisdiction: str,
+    keep: store.Store,
+    check: Callable[[Path], list[str]],
+    clock: Callable[[], str],
+) -> Noted:
+    """Add the note entries of the wordings a jurisdiction holds, read from their raw copies.
+
+    Each wording is read from the raw copy its snapshot names, as the evidence
+    store keeps it, without fetching, and cut with the jurisdiction's adapter,
+    which reads the notes beside each wording. A wording whose version the cut
+    gives with the same text gets an entry, unless its current entry gives the
+    same notes, so a second run adds none. A wording that the cut no longer
+    gives with the same text gets none, and is listed.
+
+    Raises:
+        ImportRefusedError: no format is written for the jurisdiction, it
+            cannot cut a raw copy, or the checks refuse the entries.
+        store.StoreError: the store does not hold a raw copy.
+    """
+    chosen = ADAPTERS.get(jurisdiction)
+    if chosen is None:
+        message = f"no publisher format is written for {jurisdiction}"
+        raise ImportRefusedError(message)
+    by_raw: defaultdict[str, list[Entry]] = defaultdict(list)
+    held = held_wordings(mirror, jurisdiction)
+    for entry in held:
+        by_raw[str(entry["raw_sha256"])].append(entry)
+    read_at = clock()
+    entries: list[Entry] = []
+    unmatched: list[str] = []
+    for raw_sha256, wordings in sorted(by_raw.items()):
+        data = keep.get(raw_sha256)
+        try:
+            cut = chosen.cut(data, str(wordings[0]["retrieved"]))
+        except ValueError as error:
+            message = f"raw copy {raw_sha256}: {error}"
+            raise ImportRefusedError(message) from error
+        wanted = {str(entry["path"]): entry["text_sha256"] for entry in wordings}
+        given = {
+            path
+            for version in cut.versions
+            if version.notes is not None and version.status != layout.NOT_HELD
+            for path in [
+                layout.snapshot_path(
+                    layout.SnapshotKey(
+                        jurisdiction, version.provision, version.version, cut.language
+                    )
+                )
+            ]
+            if wanted.get(path) == store.digest(version.text.encode("utf-8"))
+        }
+        unmatched += sorted(set(wanted) - given)
+        entries += note_entries(mirror, Reading(jurisdiction, raw_sha256, read_at), cut, given)
+    lines = [
+        (note_file(jurisdiction, str(entry["provision"])), manifest_files.line(entry))
+        for entry in entries
+    ]
+    undo = _write(mirror, {}, lines)
+    problems = check(mirror)
+    if problems:
+        undo()
+        check(mirror)
+        message = "\n".join(
+            ["the mirror's checks refuse the note entries, so nothing was kept:", *problems]
+        )
+        raise ImportRefusedError(message)
+    return Noted(jurisdiction, len(held), len(by_raw), tuple(entries), tuple(unmatched))
+
+
+def noted_summary(done: Noted) -> list[str]:
+    """Say what the notes command did, in lines of text."""
+    files = {note_file(done.jurisdiction, str(entry["provision"])) for entry in done.entries}
+    with_notes = sum(bool(entry["notes"]) for entry in done.entries)
+    lines = [
+        f"notes of {done.jurisdiction}: {done.wordings} wordings held, read from "
+        f"{done.raw_copies} raw copies",
+        f"  note entries: {len(done.entries)} added, in {len(files)} files; "
+        f"{with_notes} of them keep a note",
+        f"  not given again with the same text, so not read: {len(done.unmatched)}",
+    ]
+    return lines + [f"    {path}" for path in done.unmatched]
+
+
 def fetching_steps(keep: store.Store, mirror: Path, *, capture_pages: bool) -> Steps:
     """Build the steps of an import that fetches: within the limits, with a capture if asked.
 
@@ -1368,6 +1624,12 @@ def _parser() -> argparse.ArgumentParser:
         "--remote", default="origin", help="the remote whose branches the batch leaves alone"
     )
     many.add_argument("--mirror", type=Path, default=ROOT, help="the checkout to write to")
+    noted = commands.add_parser(
+        "notes", help="add the note entries of the wordings held, from their stored raw copies"
+    )
+    noted.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
+    noted.add_argument("--store", required=True, help="the evidence store: local:<folder> or r2")
+    noted.add_argument("--mirror", type=Path, default=ROOT, help="the checkout to write to")
     again = commands.add_parser("capture", help="ask again for a capture of a raw copy's page")
     again.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
     again.add_argument("raw_sha256", help="the raw copy, as its norm entry names it")
@@ -1393,6 +1655,12 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if arguments.command == "collection":
             return _collection(arguments)
+        if arguments.command == "notes":
+            mirror = arguments.mirror.resolve()
+            keep = evidence.open_store(arguments.store, mirror, os.environ)
+            done = record_notes(mirror, arguments.jurisdiction, keep, mirror_checks, now)
+            print("\n".join(noted_summary(done)))
+            return 0
         if arguments.command == "norms":
             chosen = ADAPTERS.get(arguments.jurisdiction)
             if chosen is None:

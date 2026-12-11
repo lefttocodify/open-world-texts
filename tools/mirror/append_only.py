@@ -1,11 +1,13 @@
 """Check that the text mirror only grows.
 
-Between two commits, snapshot files, norm entries, capture entries and cut
-entries may be added, but never changed, renamed or removed. There is one exception, a
-takedown: a commit may cut the text out of a snapshot file, keeping its front
-matter byte for byte, if the same commit adds the file to the takedown list.
-The list itself only grows. A range of commits is checked one commit at a
-time against its parent, because each commit lands on main as it is.
+Between two commits, snapshot files, norm entries, capture entries, cut
+entries and note entries may be added, but never changed, renamed or removed.
+There is one exception, a takedown: a commit may cut the text out of a
+snapshot file, keeping its front matter byte for byte, if the same commit adds
+the file to the takedown list; and the same commit may set to null the text of
+each note in the note entries of that file's provision, keeping everything
+else. The list itself only grows. A range of commits is checked one commit at
+a time against its parent, because each commit lands on main as it is.
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -61,6 +64,12 @@ KINDS = (
         ("jurisdiction", "norm", "raw_sha256", "cut_at"),
         "cut entry of {1} of {0}, raw copy {2}, cut at {3}",
     ),
+    Kind(
+        "note entry",
+        layout.NOTE_FILE_RE,
+        ("jurisdiction", "path", "read_at"),
+        "note entry of {1} of {0}, read at {2}",
+    ),
 )
 
 
@@ -100,10 +109,13 @@ def _takes_text_down(old: bytes | None, new: bytes | None) -> bool:
 
 def _snapshot_problems(
     root: Path, old: str, new: str, changes: Iterable[gitrepo.Change]
-) -> list[str]:
+) -> tuple[list[str], set[str]]:
     """Report every snapshot file that a change touches other than by adding it.
 
     The one change allowed is a takedown that the same commit records.
+
+    Returns:
+        The problems, and the snapshot files whose text the commit takes down.
     """
     changes = list(changes)
     recorded: set[str] = set()
@@ -130,7 +142,27 @@ def _snapshot_problems(
         "text down, keeping its front matter"
         for path in sorted(recorded - taken_down)
     ]
-    return problems
+    return problems, taken_down
+
+
+def _withdraws_notes(before: dict[str, object], after: dict[str, object]) -> bool:
+    """Say whether after is a note entry before with the text of each note set to null."""
+    notes = before.get("notes")
+    if not isinstance(notes, list) or not all(isinstance(note, dict) for note in notes):
+        return False
+    return after == {**before, "notes": [{**note, "text": None} for note in notes]}
+
+
+def _provisions(paths: Iterable[str]) -> set[tuple[str, str]]:
+    """Return the jurisdiction and the provision of each snapshot file."""
+    named: set[tuple[str, str]] = set()
+    for path in paths:
+        try:
+            key = layout.parse_snapshot_path(path)
+        except layout.LayoutError:
+            continue
+        named.add((key.jurisdiction, key.provision))
+    return named
 
 
 def _entries(
@@ -159,9 +191,19 @@ def _entries(
 
 
 def _entry_problems(
-    root: Path, old: str, new: str, changes: list[gitrepo.Change], kind: Kind
+    root: Path,
+    commits: tuple[str, str],
+    changes: list[gitrepo.Change],
+    kind: Kind,
+    withdrawn: AbstractSet[tuple[str, str]],
 ) -> list[str]:
-    """Report every entry of one kind that new changes or removes, wherever it moved."""
+    """Report every entry of one kind that the later commit changes or removes, wherever it moved.
+
+    A note entry of a provision in withdrawn, which the later commit takes
+    down, may have the text of each of its notes set to null, and nothing else
+    changed.
+    """
+    old, new = commits
     folders = {
         match["folder"]
         for change in changes
@@ -177,7 +219,11 @@ def _entry_problems(
         label = kind.label.format(*key)
         if key not in after:
             problems.append(f"{label}: removed")
-        elif after[key] != entry:
+        elif after[key] != entry and not (
+            kind.files is layout.NOTE_FILE_RE
+            and (str(entry.get("jurisdiction")), str(entry.get("provision"))) in withdrawn
+            and _withdraws_notes(entry, after[key])
+        ):
             problems.append(f"{label}: changed")
     return problems
 
@@ -191,9 +237,10 @@ def check_pair(root: Path, old: str, new: str) -> list[str]:
         new: the commit after.
     """
     changes = gitrepo.changes(root, old, new)
-    problems = _snapshot_problems(root, old, new, changes)
+    problems, taken_down = _snapshot_problems(root, old, new, changes)
+    withdrawn = _provisions(taken_down)
     for kind in KINDS:
-        problems += _entry_problems(root, old, new, changes, kind)
+        problems += _entry_problems(root, (old, new), changes, kind, withdrawn)
     return problems
 
 

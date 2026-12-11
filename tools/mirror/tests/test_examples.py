@@ -126,6 +126,16 @@ class Example(unittest.TestCase):
         )
         reasons = {i["reason"] for i in left_out}
         self.assertLessEqual({"corrected", "changed"}, reasons)
+        notes = [
+            note
+            for entry in entries("notes")
+            if isinstance(entry["notes"], list)
+            for note in entry["notes"]
+        ]
+        self.assertTrue(
+            [n for n in notes if n["class_day"]], "a note whose class dates its version"
+        )
+        self.assertTrue([n for n in notes if n["quotes_earlier"]], "a note that quoted a wording")
 
     def _a_wording_returns(self) -> bool:
         texts: defaultdict[tuple[str, str], list[tuple[str, object]]] = defaultdict(list)
@@ -157,6 +167,8 @@ class Example(unittest.TestCase):
         self.assertIn(capture, entries("captures"))
         cut = json.loads((examples / "texts-cut-entry.json").read_text(encoding="utf-8"))
         self.assertIn(cut, entries("cuts"))
+        note = json.loads((examples / "texts-note-entry.json").read_text(encoding="utf-8"))
+        self.assertIn(note, entries("notes"))
         listed = json.loads((examples / "texts-takedowns.json").read_text(encoding="utf-8"))
         self.assertEqual(listed, {"schema": "texts-takedowns/1", "takedowns": takedowns()})
 
@@ -165,7 +177,7 @@ class Example(unittest.TestCase):
         part = json.loads(
             (examples / "texts-manifest-jurisdiction.json").read_text(encoding="utf-8")
         )
-        for kind in ("snapshot_files", "norm_files", "capture_files", "cut_files"):
+        for kind in ("snapshot_files", "norm_files", "capture_files", "cut_files", "note_files"):
             for listed in part[kind]:
                 with self.subTest(listed["path"]):
                     data = (ROOT / listed["path"]).read_bytes()

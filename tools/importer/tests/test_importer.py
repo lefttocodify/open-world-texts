@@ -26,6 +26,7 @@ import fetch
 import front_matter
 import importer
 import importer_fixtures
+import layout
 import manifest_files
 import registry
 import store
@@ -39,6 +40,21 @@ FINAL = f"ES/{NORM.lower()}/disposicion-final-unica@2018-12-07.es.md"
 
 MARKER = f"ES/{NORM.lower()}/articulo-unico@2019-01-01.es.md"
 LATER = f"ES/{NORM.lower()}/articulo-unico@2019-01-01.es.md"
+NOTE = adapter.Note(
+    "nota_pie",
+    "Se modifica, con efectos de 1 de enero de 2019. Ref. BOE-A-2018-16672",
+    False,
+    None,
+    ("2019-01-01",),
+)
+"""A note beside the article, as a later page of the norm could give it."""
+WRITTEN_NOTE = {
+    "class": "nota_pie",
+    "text": "Se modifica, con efectos de 1 de enero de 2019. Ref. BOE-A-2018-16672",
+    "quotes_earlier": False,
+    "class_day": None,
+    "word_days": ["2019-01-01"],
+}
 
 Versions = tuple[adapter.Version, ...]
 
@@ -93,6 +109,14 @@ def article_later(versions: Versions) -> Versions:
         dataclasses.replace(v, version="2019-01-01")
         if v.provision.endswith("/articulo-unico")
         else v
+        for v in versions
+    )
+
+
+def article_noted(versions: Versions) -> Versions:
+    """Give the article's wording the note NOTE."""
+    return tuple(
+        dataclasses.replace(v, notes=(NOTE,)) if v.provision.endswith("/articulo-unico") else v
         for v in versions
     )
 
@@ -157,6 +181,176 @@ class Import(unittest.TestCase):
 
     def assert_nothing_written(self) -> None:
         self.assertEqual(importer_fixtures.files(self.mirror), self.before)
+
+    def notes_of(self, path: str) -> list[dict[str, object]]:
+        """Return the note entries of a wording, in the order of their file."""
+        found = self.mirror / importer.note_file("ES", layout.parse_snapshot_path(path).provision)
+        lines = found.read_text(encoding="utf-8").splitlines() if found.is_file() else []
+        return [entry for entry in map(json.loads, lines) if entry["path"] == path]
+
+    def test_an_import_writes_a_note_entry_for_each_wording_it_reads(self) -> None:
+        report = self.run_import()
+        self.assertEqual(report.noted, (ARTICLE, FINAL))
+        blocks = {provision: block for provision, block, _ in report.cut.blocks}
+        provision = f"{NORM.lower()}/articulo-unico"
+        self.assertEqual(
+            self.notes_of(ARTICLE),
+            [
+                {
+                    "jurisdiction": "ES",
+                    "path": ARTICLE,
+                    "norm": NORM,
+                    "provision": provision,
+                    "version": "2018-12-07",
+                    "raw_sha256": report.copy.raw_sha256,
+                    "read_at": FETCHED_AT,
+                    "block": blocks[provision],
+                    "written_by": NORM,
+                    "page_day": "2018-12-07",
+                    "notes": [],
+                }
+            ],
+        )
+        self.assertIn(
+            "  note entries: 2 added; the page gives 0 notes that name a wording's own norm or "
+            "date its version",
+            importer.summary(report),
+        )
+        again = self.run_import(steps=self.steps(cut_at="2026-12-10T10:00:00Z"))
+        self.assertEqual(again.noted, ())
+        self.assertEqual([len(self.notes_of(path)) for path in (ARTICLE, FINAL)], [1, 1])
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+
+    def test_a_later_page_s_notes_reach_a_wording_the_mirror_holds(self) -> None:
+        first = self.run_import()
+        with mock.patch.dict(importer.ADAPTERS, {"ES": Changed(article_noted)}):
+            later = self.run_import(steps=self.steps(cut_at="2026-12-11T09:00:00Z"))
+            again = self.run_import(steps=self.steps(cut_at="2026-12-12T09:00:00Z"))
+        self.assertEqual((later.written, later.unchanged), ((), (ARTICLE, FINAL)))
+        self.assertEqual((later.noted, again.noted), ((ARTICLE,), ()))
+        entries = self.notes_of(ARTICLE)
+        self.assertEqual(
+            [(entry["read_at"], entry["notes"]) for entry in entries],
+            [(FETCHED_AT, []), ("2026-12-11T09:00:00Z", [WRITTEN_NOTE])],
+        )
+        self.assertEqual(entries[-1]["raw_sha256"], first.copy.raw_sha256)
+        self.assertEqual(len(self.notes_of(FINAL)), 1)
+        self.assertIn(
+            "  note entries: 1 added; the page gives 1 notes that name a wording's own norm or "
+            "date its version",
+            importer.summary(later),
+        )
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+
+    def test_a_marker_gets_no_note_entry(self) -> None:
+        with mock.patch.dict(importer.ADAPTERS, {"ES": Changed(article_unheld)}):
+            report = self.run_import()
+        self.assertEqual(report.noted, (FINAL,))
+        self.assertEqual(self.notes_of(ARTICLE), [])
+
+    def test_the_notes_of_a_provision_taken_down_keep_no_words(self) -> None:
+        self.run_import()
+        parts = front_matter.split((self.mirror / ARTICLE).read_bytes())
+        (self.mirror / ARTICLE).write_bytes(front_matter.OPEN + parts.front_matter + b"---\n")
+        taken = {"path": ARTICLE, "date": "2026-12-10", "reason": "An invented request."}
+        listed = {"schema": "texts-takedowns/1", "takedowns": [taken]}
+        (self.mirror / "takedowns.json").write_text(json.dumps(listed, indent=2) + "\n")
+
+        def later_and_noted(versions: Versions) -> Versions:
+            return tuple(
+                dataclasses.replace(
+                    v, version="2019-01-01", text=v.text + "\nDos.\n", notes=(NOTE,)
+                )
+                if v.provision.endswith("/articulo-unico")
+                else v
+                for v in versions
+            )
+
+        with mock.patch.dict(importer.ADAPTERS, {"ES": Changed(later_and_noted)}):
+            report = self.run_import(steps=self.steps(cut_at="2026-12-11T09:00:00Z"))
+        self.assertEqual((report.written, report.noted), ((LATER,), (LATER,)))
+        [entry] = self.notes_of(LATER)
+        self.assertEqual(entry["notes"], [{**WRITTEN_NOTE, "text": None}])
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+
+    def held_before_notes(self) -> importer.Report:
+        """Import the norm, then leave the mirror as it was before note entries began."""
+        report = self.run_import()
+        for found in (self.mirror / "manifest" / "ES" / "notes").glob("*.jsonl"):
+            found.unlink()
+        importer_fixtures.write_manifest(self.mirror)
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+        return report
+
+    def test_the_notes_command_reads_each_wording_from_its_stored_raw_copy(self) -> None:
+        report = self.held_before_notes()
+        done = importer.record_notes(
+            self.mirror, "ES", self.keep, importer_fixtures.check, lambda: "2026-12-12T09:00:00Z"
+        )
+        self.assertEqual([entry["path"] for entry in done.entries], [ARTICLE, FINAL])
+        self.assertEqual((done.wordings, done.raw_copies, done.unmatched), (2, 1, ()))
+        [entry] = self.notes_of(ARTICLE)
+        self.assertEqual(
+            (entry["raw_sha256"], entry["read_at"], entry["notes"]),
+            (report.copy.raw_sha256, "2026-12-12T09:00:00Z", []),
+        )
+        self.assertEqual(
+            importer.noted_summary(done),
+            [
+                "notes of ES: 2 wordings held, read from 1 raw copies",
+                "  note entries: 2 added, in 2 files; 0 of them keep a note",
+                "  not given again with the same text, so not read: 0",
+            ],
+        )
+        importer_fixtures.write_manifest(self.mirror)
+        again = importer.record_notes(
+            self.mirror, "ES", self.keep, importer_fixtures.check, lambda: "2026-12-13T09:00:00Z"
+        )
+        self.assertEqual(again.entries, ())
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+
+    def test_the_notes_command_reads_no_wording_the_cut_gives_otherwise(self) -> None:
+        self.held_before_notes()
+
+        def final_changed(versions: Versions) -> Versions:
+            return tuple(
+                dataclasses.replace(v, text=v.text + "\nOtro.\n")
+                if v.provision.endswith("/disposicion-final-unica")
+                else v
+                for v in versions
+            )
+
+        with mock.patch.dict(
+            importer.ADAPTERS, {"ES": Changed(lambda v: article_noted(final_changed(v)))}
+        ):
+            done = importer.record_notes(
+                self.mirror,
+                "ES",
+                self.keep,
+                importer_fixtures.check,
+                lambda: "2026-12-12T09:00:00Z",
+            )
+        self.assertEqual([entry["path"] for entry in done.entries], [ARTICLE])
+        self.assertEqual(done.unmatched, (FINAL,))
+        self.assertEqual(self.notes_of(ARTICLE)[0]["notes"], [WRITTEN_NOTE])
+        self.assertEqual(self.notes_of(FINAL), [])
+        self.assertEqual(
+            importer.noted_summary(done)[1:],
+            [
+                "  note entries: 1 added, in 1 files; 1 of them keep a note",
+                "  not given again with the same text, so not read: 1",
+                f"    {FINAL}",
+            ],
+        )
+
+    def test_the_notes_command_keeps_nothing_the_checks_refuse(self) -> None:
+        self.held_before_notes()
+        before = importer_fixtures.files(self.mirror)
+        with self.assertRaisesRegex(importer.ImportRefusedError, "refuse the note entries"):
+            importer.record_notes(
+                self.mirror, "ES", self.keep, lambda _: ["an invented problem"], lambda: "x"
+            )
+        self.assertEqual(importer_fixtures.files(self.mirror), before)
 
     def test_an_import_writes_snapshots_and_a_norm_entry_that_pass_the_checks(self) -> None:
         report = self.run_import()
@@ -688,6 +882,9 @@ class FirstPublished(unittest.TestCase):
         lines = importer.summary(report)
         self.assertIn("  records of other norms read: 2", lines)
         self.assertTrue(any(line.startswith("  as first published:") for line in lines))
+        self.assertEqual(report.noted, ())
+        self.assertFalse((self.mirror / "manifest" / "ES" / "notes").exists())
+        self.assertFalse([line for line in lines if line.startswith("  note entries")])
 
     def test_the_norm_s_identifier_is_cut_as_first_published_once_its_entry_is_one(self) -> None:
         self.assertIsNone(importer.first_publication(self.mirror, "ES", ITEM))
@@ -864,6 +1061,22 @@ class CommandLine(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(asked.call_args.args[0], URL)
         self.assertIn(f'"capture_url":"{link}"', out.getvalue())
+
+    def test_the_notes_command_runs_from_the_command_line(self) -> None:
+        self.main("--raw", str(self.raw), "--fetched-at", FETCHED_AT)
+        for found in (self.mirror / "manifest" / "ES" / "notes").glob("*.jsonl"):
+            found.unlink()
+        importer_fixtures.write_manifest(self.mirror)
+        out = io.StringIO()
+        spec = f"local:{self.folder / 'evidence'}"
+        with (
+            contextlib.redirect_stdout(out),
+            mock.patch.object(importer, "mirror_checks", importer_fixtures.check),
+            mock.patch.object(fetch, "fetch", self.fetched),
+        ):
+            status = importer.main(["notes", "ES", "--store", spec, "--mirror", str(self.mirror)])
+        self.assertEqual(status, 0)
+        self.assertIn("  note entries: 2 added, in 2 files; 0 of them keep a note", out.getvalue())
 
     def test_a_raw_copy_needs_its_fetch_time_and_no_capture(self) -> None:
         for extra in (

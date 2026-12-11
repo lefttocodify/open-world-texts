@@ -24,7 +24,7 @@ A maintainer approves both, and no raw copy of the publisher's goes into this re
 
 1. **Read what an adapter has to fit.**
    - [A publisher format](README.md#a-publisher-format) says what an adapter gives the import, and [`adapter.py`](adapter.py) defines each field of it. [`boe.py`](boe.py) is the worked one, with [its rules in words](README.md#spain-the-boletín-oficial-del-estado) and [its tests](tests/test_boe.py).
-   - [schemas/README.md](../../schemas/README.md) is the contract of what the import writes: where a file goes, the fields of a snapshot, of a norm entry and of a cut entry, and markers.
+   - [schemas/README.md](../../schemas/README.md) is the contract of what the import writes: where a file goes, the fields of a snapshot, of a norm entry, of a cut entry and of a note entry, and markers.
    - [tools/text/README.md](../text/README.md) says how a page's markup becomes the stored text.
    - The publisher's own documentation of its pages says how it names a norm, what each part of a page holds, and what each day in it means. The adapter is written from that documentation, and checked against the pages.
 
@@ -48,6 +48,7 @@ A maintainer approves both, and no raw copy of the publisher's goes into this re
    - A wording's day is the day it came into force, as the publisher states it. Never work a day out, and never take the day of publication for it.
    - What the page does not settle is left out, never guessed, with one of the reasons in `REASONS` and a remark in words. A reason that is not there is a change to the contract, for the issue.
    - The text is the law's words, extracted and normalised by `tools/text`, without the notes the publisher adds. A version whose extraction reports a loss, such as an image, is left out, and so are the versions before it, the last of which would otherwise read as still in force.
+   - A version may give in `notes` the publisher's notes on its wording that a [note entry](../../schemas/README.md#texts-note-entry1-a-line-of-manifestfoldernotesxxjsonl) records, each a `Note`: the import writes them there, never in the text. An adapter that reads no notes gives `None`, and the import writes no note entry for its wordings.
    - Two versions that follow each other never hold the same text.
    - `authentic` is true only where the publisher says that the text is. Each version of an official text that is not authentic gives in `gazette` the link to the issue where the authentic text appeared.
 
@@ -55,7 +56,7 @@ A maintainer approves both, and no raw copy of the publisher's goes into this re
 
 7. **Test it**, in `tests/test_<name>.py`, with no network. Test that each fixture has the hash its README gives; what the cut of each fixture holds, against the publisher's page as you read it: the norm's facts, how many provisions and versions, and some wordings with their days, titles and statuses; each rule and each refusal, on made-up pages where no real one shows it; and the vectors of step 6.
 
-8. **Say what it does**, in a section of [README.md](README.md) for the publisher, in the order of Spain's: pages and links, the norm entry field by field, provisions, versions with the rule behind each reason for leaving one out, text with the notes left out, and status. Name the adapter too where the documents say which publishers have one, such as under [What an import does](README.md#what-an-import-does).
+8. **Say what it does**, in a section of [README.md](README.md) for the publisher, in the order of Spain's: pages and links, the norm entry field by field, provisions, versions with the rule behind each reason for leaving one out, text with the notes left out, the notes kept, and status. Name the adapter too where the documents say which publishers have one, such as under [What an import does](README.md#what-an-import-does).
 
 9. **Try it on a raw copy**, into a second checkout of this repository, without fetching. For one of the gazette's fixtures:
 

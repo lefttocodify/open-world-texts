@@ -136,6 +136,10 @@ repos:
         files: ^schemas/examples/texts-cut-entry\.json$
         args: [--schemafile, schemas/texts-cut-entry.schema.json]
       - id: check-jsonschema
+        name: Validate the note entry example (contract texts-note-entry/1)
+        files: ^schemas/examples/texts-note-entry\.json$
+        args: [--schemafile, schemas/texts-note-entry.schema.json]
+      - id: check-jsonschema
         name: Validate the takedown list (contract texts-takedowns/1)
         files: ^(takedowns|schemas/examples/texts-takedowns)\.json$
         args: [--schemafile, schemas/texts-takedowns.schema.json]
@@ -144,6 +148,6 @@ repos:
         files: ^(manifest|schemas/examples/texts-manifest)\.json$
         args: [--schemafile, schemas/texts-manifest.schema.json]
       - id: check-jsonschema
-        name: Validate the manifest's parts (contract texts-manifest-jurisdiction/5)
+        name: Validate the manifest's parts (contract texts-manifest-jurisdiction/6)
         files: ^(manifest/[^/]+|schemas/examples/texts-manifest-jurisdiction)\.json$
         args: [--schemafile, schemas/texts-manifest-jurisdiction.schema.json]

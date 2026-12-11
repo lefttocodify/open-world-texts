@@ -45,6 +45,8 @@ NORM_FILE_RE = re.compile(r"manifest/(?P<folder>[^/]+)/norms/[^/]+\.jsonl")
 CAPTURE_FILE_RE = re.compile(r"manifest/(?P<folder>[^/]+)/captures/[^/]+\.jsonl")
 # A file of cut entries for the jurisdiction whose folder is <folder>.
 CUT_FILE_RE = re.compile(r"manifest/(?P<folder>[^/]+)/cuts/[^/]+\.jsonl")
+# A file of note entries for the jurisdiction whose folder is <folder>.
+NOTE_FILE_RE = re.compile(r"manifest/(?P<folder>[^/]+)/notes/[^/]+\.jsonl")
 # The time in a capture's link: 14 digits between slashes, before the page's own link.
 CAPTURE_TIME_RE = re.compile(
     r"/([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})/https?://"
@@ -171,8 +173,9 @@ def parse_snapshot_path(path: str) -> SnapshotKey:
 def shard(key: str) -> str:
     """Return the shard of a manifest entry: two hex characters of the SHA-256 of its key.
 
-    The key is a snapshot's provision id, a norm's id for a norm entry or a
-    cut entry, or the raw_sha256 of a capture entry, as UTF-8.
+    The key is a snapshot's provision id, also for a note entry, a norm's id
+    for a norm entry or a cut entry, or the raw_sha256 of a capture entry, as
+    UTF-8.
     """
     return hashlib.sha256(key.encode("utf-8")).hexdigest()[:2]
 

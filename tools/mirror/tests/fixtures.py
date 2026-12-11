@@ -143,6 +143,44 @@ def cut_line(**overrides: object) -> str:
     return json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
 
 
+def note(**overrides: object) -> dict[str, object]:
+    """Return a valid note of a note entry, with some fields changed."""
+    item: dict[str, object] = {
+        "class": "nota_pie",
+        "text": "Section 1 is amended, with effect from 1 January 2026. Ref. ZZ-A-2026-1.",
+        "quotes_earlier": False,
+        "class_day": None,
+        "word_days": ["2026-01-01"],
+    }
+    item.update(overrides)
+    return item
+
+
+def note_entry(**overrides: object) -> dict[str, object]:
+    """Return a valid note entry of the snapshot PATH, read from RAW, with some fields changed."""
+    entry: dict[str, object] = {
+        "jurisdiction": "ZZ",
+        "path": PATH,
+        "norm": "ZZ-A-2026-1",
+        "provision": "example-act/1",
+        "version": "2026-01-01",
+        "raw_sha256": RAW,
+        "read_at": "2026-12-09T09:05:00Z",
+        "block": "a1",
+        "written_by": "ZZ-A-2026-1",
+        "page_day": "2026-01-01",
+        "notes": [note()],
+    }
+    entry.update(overrides)
+    return entry
+
+
+def note_line(**overrides: object) -> str:
+    """Return a note entry as one line of a note file."""
+    entry = note_entry(**overrides)
+    return json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+
+
 def git(root: Path, *arguments: str) -> str:
     """Run git in a test repository, untouched by the user's hooks and signing setup."""
     command = [

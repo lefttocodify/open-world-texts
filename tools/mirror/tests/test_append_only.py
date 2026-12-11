@@ -18,6 +18,8 @@ NORMS = "manifest/ZZ/norms/aa.jsonl"
 CAPTURES = "manifest/ZZ/captures/aa.jsonl"
 CAPTURE = "https://web.archive.org/web/20261210060000/https://laws.zz.example/acts/2026/1/en"
 CUTS = "manifest/ZZ/cuts/aa.jsonl"
+NOTES = "manifest/ZZ/notes/aa.jsonl"
+OTHER = "ZZ/example-act/2@2026-01-01.en.md"
 
 
 class AppendOnlyTest(unittest.TestCase):
@@ -191,6 +193,35 @@ class CutEntries(AppendOnlyTest):
         self.assertEqual(self.check(), [])
 
 
+class NoteEntries(AppendOnlyTest):
+    def setUp(self) -> None:
+        super().setUp()
+        fixtures.write(self.root, NOTES, fixtures.note_line())
+        self.base = fixtures.commit(self.root, "feat: add a note entry")
+        self.label = f"note entry of {fixtures.PATH} of ZZ, read at 2026-12-09T09:05:00Z"
+
+    def test_an_added_entry_is_accepted(self) -> None:
+        later = fixtures.note_line(read_at="2026-12-17T06:00:00Z", notes=[])
+        fixtures.write(self.root, NOTES, fixtures.note_line() + later)
+        self.assertEqual(self.check(), [])
+
+    def test_a_changed_entry_is_rejected(self) -> None:
+        fixtures.write(self.root, NOTES, fixtures.note_line(notes=[]))
+        self.assert_one_problem(self.check(), f"{self.label}: changed")
+
+    def test_a_removed_entry_is_rejected(self) -> None:
+        self.git("rm", "-q", NOTES)
+        self.assert_one_problem(self.check(), f"{self.label}: removed")
+
+    def test_an_entry_may_move_to_another_file_of_its_jurisdiction(self) -> None:
+        self.git("mv", NOTES, "manifest/ZZ/notes/bb.jsonl")
+        self.assertEqual(self.check(), [])
+
+    def test_a_note_s_text_may_not_be_set_to_null_without_a_takedown(self) -> None:
+        fixtures.write(self.root, NOTES, fixtures.note_line(notes=[fixtures.note(text=None)]))
+        self.assert_one_problem(self.check(), f"{self.label}: changed")
+
+
 class Takedowns(AppendOnlyTest):
     def take_down(self) -> None:
         data = (self.root / fixtures.PATH).read_bytes()
@@ -261,6 +292,61 @@ class Takedowns(AppendOnlyTest):
             self.check(),
             "takedowns.json: an earlier takedown was changed or removed; "
             "takedowns are only added, at the end",
+        )
+
+    def with_notes(self) -> str:
+        """Add a note entry of each of two versions of the provision, and one of another."""
+        fixtures.write(self.root, LATER, fixtures.snapshot(b"New wording.\n", version="2026-06-01"))
+        fixtures.write(self.root, OTHER, fixtures.snapshot(provision="example-act/2"))
+        lines = [
+            fixtures.note_line(),
+            fixtures.note_line(path=LATER, version="2026-06-01", page_day="2026-06-01"),
+            fixtures.note_line(path=OTHER, provision="example-act/2"),
+        ]
+        fixtures.write(self.root, NOTES, "".join(lines))
+        self.base = fixtures.commit(self.root, "feat: add note entries")
+        return "".join(lines)
+
+    def test_a_takedown_may_set_to_null_the_text_of_its_provision_s_notes(self) -> None:
+        self.with_notes()
+        self.take_down()
+        self.record(fixtures.PATH)
+        quiet = [fixtures.note(text=None)]
+        fixtures.write(
+            self.root,
+            NOTES,
+            fixtures.note_line(notes=quiet)
+            + fixtures.note_line(
+                path=LATER, version="2026-06-01", page_day="2026-06-01", notes=quiet
+            )
+            + fixtures.note_line(path=OTHER, provision="example-act/2"),
+        )
+        self.assertEqual(self.check(), [])
+
+    def test_a_takedown_may_change_nothing_else_in_its_provision_s_notes(self) -> None:
+        lines = self.with_notes()
+        self.take_down()
+        self.record(fixtures.PATH)
+        changed = [fixtures.note(text=None, class_day="2026-01-01")]
+        first, *rest = lines.splitlines(keepends=True)
+        fixtures.write(self.root, NOTES, fixtures.note_line(notes=changed) + "".join(rest))
+        self.assert_one_problem(
+            self.check(),
+            f"note entry of {fixtures.PATH} of ZZ, read at 2026-12-09T09:05:00Z: changed",
+        )
+        self.assertTrue(first)
+
+    def test_a_takedown_may_not_touch_the_notes_of_another_provision(self) -> None:
+        lines = self.with_notes()
+        self.take_down()
+        self.record(fixtures.PATH)
+        *kept, _ = lines.splitlines(keepends=True)
+        other = fixtures.note_line(
+            path=OTHER, provision="example-act/2", notes=[fixtures.note(text=None)]
+        )
+        fixtures.write(self.root, NOTES, "".join(kept) + other)
+        self.assert_one_problem(
+            self.check(), f"note entry of {OTHER} of ZZ, read at 2026-12-09T09:05:00Z: changed"
         )
 
     def test_a_taken_down_file_stays_as_it_is(self) -> None:

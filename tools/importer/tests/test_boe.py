@@ -202,6 +202,287 @@ class Rules(unittest.TestCase):
         self.assertEqual(cut.versions[0].title, "Objeto")
         self.assertEqual(cut.problems, ())
 
+    def test_each_wording_keeps_the_notes_that_speak_of_it(self) -> None:
+        # Article 90 of the VAT Act, BOE-A-1992-28740, with its notes as the agency gives them
+        # and its paragraphs shortened. The wording of 1995 gives its day of effect only in the
+        # words of its change note; that of 2012 also in an «Atención» whose class dates it.
+        # Each version repeats the change notes before it, which name other norms.
+        def note(words: str, norm: str, after: str = "") -> str:
+            return f'<p class="nota_pie">{words} <a class="refPost">Ref. {norm}</a>{after}</p>'
+
+        of_1994 = note(
+            "Se modifica el apartado 1, con efectos desde el 1 de enero de 1995, por el art. "
+            "78.1 de la Ley 41/1994, de 30 de diciembre.",
+            "BOE-A-1994-28967",
+        )
+        of_1995 = note(
+            "Se modifica el apartado 3 por el art. 28.13 del Real Decreto-Ley 12/1995, de 28 de "
+            "diciembre.",
+            "BOE-A-1995-27964",
+        )
+        of_2012 = note(
+            "Se modifica el apartado 1, con efectos desde el 1 de septiembre de 2012, por el art. "
+            "23.2 del Real Decreto-ley 20/2012, de 13 de julio.",
+            "BOE-A-2012-9364",
+            ".",
+        )
+        attention = (
+            '<blockquote class="noDesde20120901"><p class="parrafo"><strong>Atención: </strong>'
+            "esta última actualización del apartado 1 surte efectos desde el 1 de septiembre de "
+            "2012.</p></blockquote>"
+        )
+        title = heading("90", "Tipo impositivo general.")
+        data = page(
+            article(
+                "90",
+                version("19930101", title, p("Uno. 15."), norm="BOE-A-1992-28740"),
+                version(
+                    "19950120",
+                    title,
+                    p("Uno. 16."),
+                    f"<blockquote>{of_1994}</blockquote>",
+                    norm="BOE-A-1994-28967",
+                    published="19941231",
+                ),
+                version(
+                    "19960101",
+                    title,
+                    p("Uno. 16."),
+                    p("Tres. Bis."),
+                    f"<blockquote>{of_1995}{of_1994}</blockquote>",
+                    norm="BOE-A-1995-27964",
+                    published="19951230",
+                ),
+                version(
+                    "20120715",
+                    title,
+                    p("Uno. 21."),
+                    attention,
+                    p("Tres. Bis."),
+                    f"<blockquote>{of_2012}{of_1995}{of_1994}</blockquote>",
+                    norm="BOE-A-2012-9364",
+                    published="20120714",
+                ),
+            ),
+            identificador="BOE-A-1992-28740",
+            fecha_disposicion="19921228",
+            fecha_publicacion="19921229",
+            fecha_vigencia="19930101",
+        )
+        cut = boe.cut(data, RETRIEVED)
+        self.assertEqual(
+            [(v.version, v.block, v.page_day, v.written_by) for v in cut.versions],
+            [
+                ("1993-01-01", "a90", "1993-01-01", "BOE-A-1992-28740"),
+                ("1995-01-20", "a90", "1995-01-20", "BOE-A-1994-28967"),
+                ("1996-01-01", "a90", "1996-01-01", "BOE-A-1995-27964"),
+                ("2012-07-15", "a90", "2012-07-15", "BOE-A-2012-9364"),
+            ],
+        )
+        self.assertEqual(
+            [v.notes for v in cut.versions],
+            [
+                (),
+                (
+                    adapter.Note(
+                        "nota_pie",
+                        "Se modifica el apartado 1, con efectos desde el 1 de enero de 1995, por "
+                        "el art. 78.1 de la Ley 41/1994, de 30 de diciembre. Ref. BOE-A-1994-28967",
+                        False,
+                        None,
+                        ("1995-01-01",),
+                    ),
+                ),
+                (
+                    adapter.Note(
+                        "nota_pie",
+                        "Se modifica el apartado 3 por el art. 28.13 del Real Decreto-Ley 12/1995, "
+                        "de 28 de diciembre. Ref. BOE-A-1995-27964",
+                        False,
+                        None,
+                        (),
+                    ),
+                ),
+                (
+                    adapter.Note(
+                        "noDesde20120901",
+                        "Atención: esta última actualización del apartado 1 surte efectos desde el "
+                        "1 de septiembre de 2012.",
+                        False,
+                        "2012-09-01",
+                        ("2012-09-01",),
+                    ),
+                    adapter.Note(
+                        "nota_pie",
+                        "Se modifica el apartado 1, con efectos desde el 1 de septiembre de 2012, "
+                        "por el art. 23.2 del Real Decreto-ley 20/2012, de 13 de julio. Ref. "
+                        "BOE-A-2012-9364.",
+                        False,
+                        None,
+                        ("2012-09-01",),
+                    ),
+                ),
+            ],
+        )
+        self.assertNotIn("Atención", cut.versions[-1].text)
+
+    def test_a_note_s_days_come_from_its_class_and_from_its_words(self) -> None:
+        # Each case: a note beside a wording of BOE-A-2020-2, then the note kept, or None.
+        own = '<a class="refPost">Ref. BOE-A-2020-2#df-10</a>'
+        cases: dict[str, tuple[str, adapter.Note | None]] = {
+            # The class the agency gives notes on court rulings and partial repeals, which
+            # dates nothing; «de 1 de junio» follows none of the phrases.
+            "a class that gives no day": (
+                '<blockquote class="noDesde99999999"><p class="parrafo">Se declara '
+                "inconstitucional y nulo el inciso destacado del apartado 2 por Sentencia del TC "
+                '149/2000, de 1 de junio. <a class="refPost">Ref. BOE-T-2000-12320</a> .</p>'
+                "</blockquote>",
+                adapter.Note(
+                    "noDesde99999999",
+                    "Se declara inconstitucional y nulo el inciso destacado del apartado 2 por "
+                    "Sentencia del TC 149/2000, de 1 de junio. Ref. BOE-T-2000-12320 .",
+                    False,
+                    None,
+                    (),
+                ),
+            ),
+            "two days, in the order of the words": (
+                '<blockquote class="nota_pie_2"><p class="nota_pie_2">Esta modificación entra en '
+                "vigor el 18 de marzo de 2020, con efectos desde el 1 de enero de 2020, según "
+                f"establece la disposición final 10. {own}</p></blockquote>",
+                adapter.Note(
+                    "nota_pie_2",
+                    "Esta modificación entra en vigor el 18 de marzo de 2020, con efectos desde el "
+                    "1 de enero de 2020, según establece la disposición final 10. Ref. "
+                    "BOE-A-2020-2#df-10",
+                    False,
+                    None,
+                    ("2020-03-18", "2020-01-01"),
+                ),
+            ),
+            "three phrases, «produce efectos» among them": (
+                '<blockquote class="nota_pie_2"><p class="nota_pie_2">La derogación del apartado 4 '
+                "produce efectos el 1 de enero de 2022, la modificación del apartado 2 entra en "
+                "vigor el 1 de enero de 2021, y el nuevo apartado 5 entra en vigor el 18 de marzo "
+                f"de 2020. {own}</p></blockquote>",
+                adapter.Note(
+                    "nota_pie_2",
+                    "La derogación del apartado 4 produce efectos el 1 de enero de 2022, la "
+                    "modificación del apartado 2 entra en vigor el 1 de enero de 2021, y el nuevo "
+                    "apartado 5 entra en vigor el 18 de marzo de 2020. Ref. BOE-A-2020-2#df-10",
+                    False,
+                    None,
+                    ("2022-01-01", "2021-01-01", "2020-03-18"),
+                ),
+            ),
+            "capitals, «1º», and a day that is not a date": (
+                '<blockquote><p class="nota_pie">Se modifica, Con Efectos de 1º de enero de 2021 '
+                f"y con efectos de 31 de febrero de 2021. {own}</p></blockquote>",
+                adapter.Note(
+                    "nota_pie",
+                    "Se modifica, Con Efectos de 1º de enero de 2021 y con efectos de 31 de "
+                    "febrero de 2021. Ref. BOE-A-2020-2#df-10",
+                    False,
+                    None,
+                    ("2021-01-01",),
+                ),
+            ),
+            "a full stop between the phrase and the day": (
+                '<blockquote><p class="nota_pie">Se modifica y entra en vigor. Desde el 1 de enero '
+                f"de 2021 se aplica. {own}</p></blockquote>",
+                adapter.Note(
+                    "nota_pie",
+                    "Se modifica y entra en vigor. Desde el 1 de enero de 2021 se aplica. Ref. "
+                    "BOE-A-2020-2#df-10",
+                    False,
+                    None,
+                    (),
+                ),
+            ),
+            "an earlier wording quoted, whose days are not read": (
+                '<blockquote class="soloTexto"><p class="parrafo">Téngase en cuenta que esta '
+                f"actualización, establecida por el art. único.5, {own} , entra en vigor el 1 de "
+                'enero de 2021. Redacción anterior: "2. Con efectos desde el 1 de enero de 2019, '
+                'las pensiones se revalorizarán."</p></blockquote>',
+                adapter.Note(
+                    "soloTexto",
+                    "Téngase en cuenta que esta actualización, establecida por el art. único.5, "
+                    "Ref. BOE-A-2020-2#df-10 , entra en vigor el 1 de enero de 2021.",
+                    True,
+                    None,
+                    ("2021-01-01",),
+                ),
+            ),
+            "nothing of its own before the earlier wording": (
+                '<blockquote class="soloTexto"><p class="parrafo">Redacción anterior: "2. Texto." '
+                f"{own}</p></blockquote>",
+                None,
+            ),
+            "a note of another norm": (
+                '<blockquote><p class="nota_pie">Se modifica, con efectos de 1 de enero de 2021. '
+                '<a class="refPost">Ref. BOE-A-2020-20</a></p></blockquote>',
+                None,
+            ),
+            "a note that names the norm outside the agency's reference": (
+                '<blockquote><p class="nota_pie">Se modifica por BOE-A-2020-2, con efectos de 1 '
+                "de enero de 2021.</p></blockquote>",
+                None,
+            ),
+        }
+        for name, (notes, kept) in cases.items():
+            with self.subTest(name):
+                data = page(
+                    article(
+                        "1",
+                        version("20200103", heading("1"), p("Uno.")),
+                        version("20200601", heading("1"), p("Dos."), notes, norm="BOE-A-2020-2"),
+                    )
+                )
+                cut = boe.cut(data, RETRIEVED)
+                self.assertEqual(cut.versions[-1].notes, () if kept is None else (kept,))
+                self.assertEqual(cut.versions[-1].text, "Artículo 1. Objeto.\n\nDos.\n")
+
+    def test_a_marker_keeps_no_notes_and_the_wording_after_it_keeps_its_own(self) -> None:
+        # The page lists a wording of 2020-06-01 after one of 2021-01-01: the mirror holds the
+        # page's last wording from 2021-01-01, with the notes and the day the page gives it,
+        # and a marker from 2020-06-01, which keeps no notes.
+        def note(norm: str) -> str:
+            return (
+                f'<blockquote><p class="nota_pie">Se modifica. <a class="refPost">Ref. {norm}</a>'
+                "</p></blockquote>"
+            )
+
+        data = page(
+            article(
+                "1",
+                version("20200103", heading("1"), p("Uno.")),
+                version(
+                    "20210101", heading("1"), p("Dos."), note("BOE-A-2020-2"), norm="BOE-A-2020-2"
+                ),
+                version(
+                    "20200601", heading("1"), p("Tres."), note("BOE-A-2020-3"), norm="BOE-A-2020-3"
+                ),
+            )
+        )
+        cut = boe.cut(data, RETRIEVED)
+        self.assertEqual(
+            [
+                (v.version, v.status == "not-held", v.page_day, v.written_by, v.notes)
+                for v in cut.versions
+            ],
+            [
+                ("2020-01-03", False, "2020-01-03", "BOE-A-2020-1", ()),
+                ("2020-06-01", True, None, None, None),
+                (
+                    "2021-01-01",
+                    False,
+                    "2020-06-01",
+                    "BOE-A-2020-3",
+                    (adapter.Note("nota_pie", "Se modifica. Ref. BOE-A-2020-3", False, None, ()),),
+                ),
+            ],
+        )
+
     def test_a_version_the_adapter_cannot_cut_cleanly_is_left_out_and_said(self) -> None:
         cases = {
             "unknown class": '<blockquote class="nuevo"><p>?</p></blockquote>',
