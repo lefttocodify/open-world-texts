@@ -1422,6 +1422,11 @@
       "path": "manifest/ES/cuts/79.jsonl",
       "file_sha256": "83a38e7bfe29acb17fc349aec93251b7104e1dc5c3110243955082370e3196fe",
       "entries": 1
+    },
+    {
+      "path": "manifest/ES/cuts/e1.jsonl",
+      "file_sha256": "847dd9394a0b7304a2f3522faa802ba5dda16ea472c824be19ae38da94f17c6a",
+      "entries": 1
     }
   ]
 }
