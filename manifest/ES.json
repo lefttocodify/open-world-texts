@@ -1412,5 +1412,11 @@
     }
   ],
   "capture_files": [],
-  "cut_files": []
+  "cut_files": [
+    {
+      "path": "manifest/ES/cuts/3a.jsonl",
+      "file_sha256": "9e724a711c18c129536ef14328dbb1ce04d295570e79826e3096355ebe060c80",
+      "entries": 1
+    }
+  ]
 }
