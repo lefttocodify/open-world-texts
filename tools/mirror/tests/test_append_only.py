@@ -1,4 +1,4 @@
-"""Tests for the append-only check: snapshots and norm entries are added, never changed."""
+"""Tests for the append-only check: snapshots and entries are added, never changed."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ LATER = "ZZ/example-act/1@2026-06-01.en.md"
 NORMS = "manifest/ZZ/norms/aa.jsonl"
 CAPTURES = "manifest/ZZ/captures/aa.jsonl"
 CAPTURE = "https://web.archive.org/web/20261210060000/https://laws.zz.example/acts/2026/1/en"
+CUTS = "manifest/ZZ/cuts/aa.jsonl"
 
 
 class AppendOnlyTest(unittest.TestCase):
@@ -160,6 +161,33 @@ class CaptureEntries(AppendOnlyTest):
 
     def test_an_entry_may_move_to_another_file_of_its_jurisdiction(self) -> None:
         self.git("mv", CAPTURES, "manifest/ZZ/captures/bb.jsonl")
+        self.assertEqual(self.check(), [])
+
+
+class CutEntries(AppendOnlyTest):
+    def setUp(self) -> None:
+        super().setUp()
+        fixtures.write(self.root, CUTS, fixtures.cut_line())
+        self.base = fixtures.commit(self.root, "feat: add a cut entry")
+        self.label = (
+            f"cut entry of ZZ-A-2026-1 of ZZ, raw copy {fixtures.RAW}, cut at 2026-12-09T09:05:00Z"
+        )
+
+    def test_an_added_entry_is_accepted(self) -> None:
+        later = fixtures.cut_line(cut_at="2026-12-17T06:00:00Z", left_out=[])
+        fixtures.write(self.root, CUTS, fixtures.cut_line() + later)
+        self.assertEqual(self.check(), [])
+
+    def test_a_changed_entry_is_rejected(self) -> None:
+        fixtures.write(self.root, CUTS, fixtures.cut_line(left_out=[]))
+        self.assert_one_problem(self.check(), f"{self.label}: changed")
+
+    def test_a_removed_entry_is_rejected(self) -> None:
+        self.git("rm", "-q", CUTS)
+        self.assert_one_problem(self.check(), f"{self.label}: removed")
+
+    def test_an_entry_may_move_to_another_file_of_its_jurisdiction(self) -> None:
+        self.git("mv", CUTS, "manifest/ZZ/cuts/bb.jsonl")
         self.assertEqual(self.check(), [])
 
 

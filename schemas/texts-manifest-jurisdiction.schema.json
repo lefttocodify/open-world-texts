@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lefttocodify.com/schemas/texts-manifest-jurisdiction/3.schema.json",
-  "title": "texts-manifest-jurisdiction/3",
-  "description": "The manifest's part for one jurisdiction, manifest/<folder>.json: the files that hold its snapshot entries, its norm entries and its capture entries, each with its hash. Lines of those files name no version of their own: this part's version says which they follow.",
+  "$id": "https://lefttocodify.com/schemas/texts-manifest-jurisdiction/4.schema.json",
+  "title": "texts-manifest-jurisdiction/4",
+  "description": "The manifest's part for one jurisdiction, manifest/<folder>.json: the files that hold its snapshot entries, its norm entries, its capture entries and its cut entries, each with its hash. Lines of those files name no version of their own: this part's version says which they follow.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,12 +11,13 @@
     "folder",
     "snapshot_files",
     "norm_files",
-    "capture_files"
+    "capture_files",
+    "cut_files"
   ],
   "properties": {
     "schema": {
-      "description": "The contract and its version: always texts-manifest-jurisdiction/3.",
-      "const": "texts-manifest-jurisdiction/3"
+      "description": "The contract and its version: always texts-manifest-jurisdiction/4.",
+      "const": "texts-manifest-jurisdiction/4"
     },
     "jurisdiction": {
       "description": "The jurisdiction, such as ZZ.",
@@ -107,6 +108,37 @@
             "description": "The file's path, manifest/<folder>/captures/<xx>.jsonl, where xx is the first two hexadecimal characters of the SHA-256 of each entry's raw_sha256.",
             "type": "string",
             "pattern": "^manifest/(?:[A-Z]{2}(?:-[A-Z0-9]{1,3})?(?:--[a-z0-9]+(?:-[a-z0-9]+)*)?|INT-[a-z0-9]+(?:-[a-z0-9]+)*)/captures/[0-9a-f]{2}\\.jsonl$"
+          },
+          "file_sha256": {
+            "description": "The SHA-256 of the file's bytes.",
+            "type": "string",
+            "$ref": "#/$defs/sha256"
+          },
+          "entries": {
+            "description": "The number of lines in the file, one entry each.",
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "cut_files": {
+      "description": "The files of cut entries, whose lines follow texts-cut-entry/1, sorted by path. Empty when the jurisdiction has no cut entry.",
+      "type": "array",
+      "items": {
+        "description": "One cut file of the manifest.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "file_sha256",
+          "entries"
+        ],
+        "properties": {
+          "path": {
+            "description": "The file's path, manifest/<folder>/cuts/<xx>.jsonl, where xx is the first two hexadecimal characters of the SHA-256 of each entry's norm.",
+            "type": "string",
+            "pattern": "^manifest/(?:[A-Z]{2}(?:-[A-Z0-9]{1,3})?(?:--[a-z0-9]+(?:-[a-z0-9]+)*)?|INT-[a-z0-9]+(?:-[a-z0-9]+)*)/cuts/[0-9a-f]{2}\\.jsonl$"
           },
           "file_sha256": {
             "description": "The SHA-256 of the file's bytes.",

@@ -19,7 +19,7 @@
       "jurisdiction": "ES",
       "folder": "ES",
       "path": "manifest/ES.json",
-      "file_sha256": "8fb41ed1c9ab5c488ccb41246ace8fbcd40b8dd2f6b16599a66f2d74c2b46d12",
+      "file_sha256": "1fe88662252a452a755e0b31313c31e5ae78bd048924784e8b476925c392e19c",
       "snapshots": 11603,
       "norms": 29
     },
@@ -27,7 +27,7 @@
       "jurisdiction": "ZZ",
       "folder": "ZZ",
       "path": "manifest/ZZ.json",
-      "file_sha256": "88c20c6caba58838e75b77ad7c74f7721a31e2322a4edd1617baf54eb5c0eaa2",
+      "file_sha256": "a54c6ca5b58f5b9371bb12d8cd324bec75244f963ebd858a316b21bca22cb995",
       "snapshots": 108,
       "norms": 24
     },
@@ -35,7 +35,7 @@
       "jurisdiction": "ZZ/harbour",
       "folder": "ZZ--harbour",
       "path": "manifest/ZZ--harbour.json",
-      "file_sha256": "fccf2b0ea87a7b56856729ace3fbde7f254652cba6d7f138d4e76c55d5e11638",
+      "file_sha256": "be8412ae90469d416f7fe51256507755c3a8bbe0870108110b976d9ae1f84c5e",
       "snapshots": 11,
       "norms": 0
     }

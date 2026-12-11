@@ -1,5 +1,5 @@
 {
-  "schema": "texts-manifest-jurisdiction/3",
+  "schema": "texts-manifest-jurisdiction/4",
   "jurisdiction": "ES",
   "folder": "ES",
   "snapshot_files": [
@@ -1411,5 +1411,6 @@
       "entries": 1
     }
   ],
-  "capture_files": []
+  "capture_files": [],
+  "cut_files": []
 }

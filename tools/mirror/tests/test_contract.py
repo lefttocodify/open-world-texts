@@ -21,8 +21,9 @@ SCHEMAS = fixtures.ROOT / "schemas"
 NAMES = sorted(path.name.removesuffix(".schema.json") for path in SCHEMAS.glob("*.schema.json"))
 VERSIONS = {
     "texts-capture-entry": 1,
+    "texts-cut-entry": 1,
     "texts-manifest": 1,
-    "texts-manifest-jurisdiction": 3,
+    "texts-manifest-jurisdiction": 4,
     "texts-norm-entry": 1,
     "texts-snapshot": 3,
     "texts-snapshot-entry": 3,

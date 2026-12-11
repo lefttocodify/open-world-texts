@@ -3,10 +3,10 @@
 The manifest is manifest.json, which lists every jurisdiction's part with its
 hash, and under manifest/ one part per jurisdiction and the files of entries
 the parts list. Snapshot entries are generated from the front matter of the
-snapshot files. Norm entries and capture entries have no file of their own:
-the import adds them to the norm files and the capture files, and this module
-keeps those files in their one standard form. The same inputs always give the
-same bytes.
+snapshot files. Norm entries, capture entries and cut entries have no file of
+their own: the import adds them to the norm files, the capture files and the
+cut files, and this module keeps those files in their one standard form. The
+same inputs always give the same bytes.
 """
 
 from __future__ import annotations
@@ -28,8 +28,10 @@ PART_SCHEMA = "schemas/texts-manifest-jurisdiction.schema.json"
 SNAPSHOT_ENTRY_SCHEMA = "schemas/texts-snapshot-entry.schema.json"
 NORM_ENTRY_SCHEMA = "schemas/texts-norm-entry.schema.json"
 CAPTURE_ENTRY_SCHEMA = "schemas/texts-capture-entry.schema.json"
+CUT_ENTRY_SCHEMA = "schemas/texts-cut-entry.schema.json"
+PART = "texts-manifest-jurisdiction/4"
 GENERATED_RE = re.compile(
-    r"manifest/[^/]+\.json|manifest/[^/]+/(?:snapshots|norms|captures)/[^/]+\.jsonl"
+    r"manifest/[^/]+\.json|manifest/[^/]+/(?:snapshots|norms|captures|cuts)/[^/]+\.jsonl"
 )
 NORM_DATES = ("dated", "published", "in_force_from", "ended", "updated")
 
@@ -231,6 +233,63 @@ def read_capture_entries(
     return entries, problems
 
 
+def _cut_problems(entry: Entry, folder: str, fetched: dict[tuple[str, str, str], str]) -> list[str]:
+    """Check what the cut entry schema cannot."""
+    problems: list[str] = []
+    jurisdiction, norm = str(entry["jurisdiction"]), str(entry["norm"])
+    raw_sha256, cut_at = str(entry["raw_sha256"]), str(entry["cut_at"])
+    if jurisdiction != layout.jurisdiction_of(folder):
+        problems.append(f"jurisdiction '{jurisdiction}' does not own folder {folder}")
+    if not layout.is_time(cut_at):
+        problems.append(f"cut_at '{cut_at}' is not a real time")
+    first = fetched.get((jurisdiction, norm, raw_sha256))
+    if first is None:
+        problems.append(f"raw_sha256 {raw_sha256} is the raw copy of no norm entry of {norm}")
+    elif cut_at < first:
+        problems.append(f"cut_at {cut_at} is before the raw copy was fetched, {first}")
+    left_out = entry["left_out"]
+    items = left_out if isinstance(left_out, list) else []
+    for item in items:
+        version = item.get("version") if isinstance(item, dict) else None
+        if isinstance(version, str) and not layout.is_date(version):
+            problems.append(f"left_out: version '{version}' is not a real date")
+    return problems
+
+
+def read_cut_entries(
+    root: Path, paths: Iterable[str], norms: Iterable[Entry]
+) -> tuple[list[Entry], list[str]]:
+    """Read and check every cut entry in the cut files.
+
+    Args:
+        root: the repository.
+        paths: the repository's files.
+        norms: the norm entries, whose raw copies cut entries name.
+
+    Returns:
+        The entries that passed, and the problems found, each naming its file
+        and line.
+    """
+    fetched: dict[tuple[str, str, str], str] = {}
+    for norm in norms:
+        key = (str(norm["jurisdiction"]), str(norm["norm"]), str(norm["raw_sha256"]))
+        fetched[key] = min(fetched.get(key, str(norm["fetched_at"])), str(norm["fetched_at"]))
+    read, problems = _read_entries(root, paths, layout.CUT_FILE_RE, CUT_ENTRY_SCHEMA)
+    entries: list[Entry] = []
+    seen: dict[tuple[object, ...], str] = {}
+    for where, folder, entry in read:
+        found = _cut_problems(entry, folder, fetched)
+        unique = (entry["jurisdiction"], entry["norm"], entry["raw_sha256"], entry["cut_at"])
+        if not found and unique in seen:
+            found = [f"the same norm, raw copy and cut time as {seen[unique]}"]
+        if found:
+            problems += [f"{where}: {problem}" for problem in found]
+            continue
+        seen[unique] = where
+        entries.append(entry)
+    return entries, problems
+
+
 def _entry_files(
     folder: str, kind: str, entries: list[Entry], key: str, order: tuple[str, ...]
 ) -> dict[str, bytes]:
@@ -263,6 +322,7 @@ def build(
     norms: list[Entry],
     captures: list[Entry],
     accepted: dict[str, licences.Licence],
+    cuts: Iterable[Entry] = (),
 ) -> dict[str, bytes]:
     """Return every manifest file, by path, as the snapshots and the entries give it."""
     snapshot_entries: defaultdict[str, list[Entry]] = defaultdict(list)
@@ -274,6 +334,9 @@ def build(
     capture_entries: defaultdict[str, list[Entry]] = defaultdict(list)
     for entry in captures:
         capture_entries[str(entry["jurisdiction"])].append(entry)
+    cut_entries: defaultdict[str, list[Entry]] = defaultdict(list)
+    for entry in cuts:
+        cut_entries[str(entry["jurisdiction"])].append(entry)
     files: dict[str, bytes] = {}
     parts: list[Entry] = []
     for jurisdiction in sorted(set(snapshot_entries) | set(norm_entries) | set(capture_entries)):
@@ -291,15 +354,19 @@ def build(
             "raw_sha256",
             ("raw_sha256", "captured_at", "capture_url"),
         )
-        files |= snapshot_files | norm_files | capture_files
+        cut_files = _entry_files(
+            folder, "cuts", cut_entries[jurisdiction], "norm", ("norm", "cut_at", "raw_sha256")
+        )
+        files |= snapshot_files | norm_files | capture_files | cut_files
         part = document(
             {
-                "schema": "texts-manifest-jurisdiction/3",
+                "schema": PART,
                 "jurisdiction": jurisdiction,
                 "folder": folder,
                 "snapshot_files": _listing(snapshot_files),
                 "norm_files": _listing(norm_files),
                 "capture_files": _listing(capture_files),
+                "cut_files": _listing(cut_files),
             }
         )
         path = f"manifest/{folder}.json"

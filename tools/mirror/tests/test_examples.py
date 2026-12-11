@@ -113,6 +113,10 @@ class Example(unittest.TestCase):
         failed = {f["raw_sha256"] for f in fields if f["capture"] == "failed"}
         later = [entry for entry in entries("captures") if entry["raw_sha256"] in failed]
         self.assertTrue(later, "a capture made after an import whose own request failed")
+        lists = [entry["left_out"] for entry in entries("cuts")]
+        left_out = [item for items in lists if isinstance(items, list) for item in items]
+        self.assertTrue([i for i in left_out if i["version"]], "a version left out")
+        self.assertTrue([i for i in left_out if i["version"] is None], "a block left out")
 
     def _a_wording_returns(self) -> bool:
         texts: defaultdict[tuple[str, str], list[tuple[str, object]]] = defaultdict(list)
@@ -142,6 +146,8 @@ class Example(unittest.TestCase):
         self.assertIn(norm, norm_entries())
         capture = json.loads((examples / "texts-capture-entry.json").read_text(encoding="utf-8"))
         self.assertIn(capture, entries("captures"))
+        cut = json.loads((examples / "texts-cut-entry.json").read_text(encoding="utf-8"))
+        self.assertIn(cut, entries("cuts"))
         listed = json.loads((examples / "texts-takedowns.json").read_text(encoding="utf-8"))
         self.assertEqual(listed, {"schema": "texts-takedowns/1", "takedowns": takedowns()})
 
@@ -150,7 +156,7 @@ class Example(unittest.TestCase):
         part = json.loads(
             (examples / "texts-manifest-jurisdiction.json").read_text(encoding="utf-8")
         )
-        for kind in ("snapshot_files", "norm_files", "capture_files"):
+        for kind in ("snapshot_files", "norm_files", "capture_files", "cut_files"):
             for listed in part[kind]:
                 with self.subTest(listed["path"]):
                     data = (ROOT / listed["path"]).read_bytes()

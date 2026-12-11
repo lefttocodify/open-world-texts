@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lefttocodify.com/schemas/texts-cut-entry/1.schema.json",
+  "title": "texts-cut-entry/1",
+  "description": "One line of a cut file of the manifest, manifest/<folder>/cuts/<xx>.jsonl: what one cut of a norm's raw copy left out. The import adds one each time it cuts a raw copy, unless the latest entry for that raw copy lists the same. A norm's record is the latest entry for the raw copy of its current norm entry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "jurisdiction",
+    "norm",
+    "raw_sha256",
+    "cut_at",
+    "left_out"
+  ],
+  "properties": {
+    "jurisdiction": {
+      "description": "The jurisdiction whose folder the entry is in, such as ES.",
+      "type": "string",
+      "$ref": "#/$defs/jurisdiction"
+    },
+    "norm": {
+      "description": "The norm, under the identifier its publisher gives it, as its norm entries give it.",
+      "type": "string",
+      "$ref": "#/$defs/text"
+    },
+    "raw_sha256": {
+      "description": "The raw copy that was cut. A norm entry of the same jurisdiction and norm gives the same value.",
+      "type": "string",
+      "$ref": "#/$defs/sha256"
+    },
+    "cut_at": {
+      "description": "When the import cut the raw copy, in UTC. Not before the raw copy was fetched.",
+      "type": "string",
+      "$ref": "#/$defs/time"
+    },
+    "left_out": {
+      "description": "Each block of a provision, or each version of one, that the cut left out. Empty when it left out none. Parts of the page that are not provisions, such as headings and a preamble, are not listed.",
+      "type": "array",
+      "items": {
+        "description": "A block, or a version of it, that the cut left out, and why.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "block",
+          "title",
+          "provision",
+          "version",
+          "reason",
+          "remark"
+        ],
+        "properties": {
+          "block": {
+            "description": "The block's id in the publisher's page, or null when the page gives none.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "$ref": "#/$defs/text"
+          },
+          "title": {
+            "description": "The block's title in the page, or null when it has none.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "$ref": "#/$defs/text"
+          },
+          "provision": {
+            "description": "The provision id that the block's snapshots have or would have, or null when the block gives none.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "$ref": "#/$defs/provision"
+          },
+          "version": {
+            "description": "The day the page gives the version left out, or null for the whole block or for a version that gives no day.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "$ref": "#/$defs/date"
+          },
+          "reason": {
+            "description": "Why, as one code: no-day, before-made, cannot-cut, replaced-by-left-out, same-day, undone, out-of-order, unknown-kind, no-provision-id, shared-id or repeats-taken-down. schemas/README.md says what each means.",
+            "type": "string",
+            "enum": [
+              "no-day",
+              "before-made",
+              "cannot-cut",
+              "replaced-by-left-out",
+              "same-day",
+              "undone",
+              "out-of-order",
+              "unknown-kind",
+              "no-provision-id",
+              "shared-id",
+              "repeats-taken-down"
+            ]
+          },
+          "remark": {
+            "description": "The import's remark on it, in words.",
+            "type": "string",
+            "$ref": "#/$defs/text"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "jurisdiction": {
+      "description": "A jurisdiction id: an ISO 3166-1 code such as ES or ZZ; an ISO 3166-2 code such as ES-CT; either of those, a slash and a lowercase slug, such as ZZ/harbour; or INT- and a slug.",
+      "pattern": "^(?:[A-Z]{2}(?:-[A-Z0-9]{1,3})?(?:/[a-z0-9]+(?:-[a-z0-9]+)*)?|INT-[a-z0-9]+(?:-[a-z0-9]+)*)$"
+    },
+    "text": {
+      "description": "One line of text: no control characters or line separators, and no space at either end.",
+      "pattern": "^[^ \\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029](?:[^\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]*[^ \\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029])?$"
+    },
+    "sha256": {
+      "description": "A SHA-256, as 64 lowercase hexadecimal characters.",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "time": {
+      "description": "A time in UTC, RFC 3339 with Z, to the second.",
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z$"
+    },
+    "provision": {
+      "description": "A provision id: lowercase ASCII segments joined by slashes. A segment is letters and digits, with single dots or hyphens between them; the first segment starts with a letter.",
+      "maxLength": 200,
+      "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*(?:/[a-z0-9]+(?:[.-][a-z0-9]+)*)*$"
+    },
+    "date": {
+      "description": "A date, YYYY-MM-DD.",
+      "pattern": "^[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])$"
+    }
+  }
+}

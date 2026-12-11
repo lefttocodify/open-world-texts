@@ -40,13 +40,15 @@ def _gather(root: Path) -> tuple[dict[str, bytes], list[str]]:
     fetched = manifest_files.raw_copies(checked, norms)
     captures, found = manifest_files.read_capture_entries(root, paths, fetched)
     problems += found
+    cuts, found = manifest_files.read_cut_entries(root, paths, norms)
+    problems += found
     if problems:
         return {}, problems
-    built = manifest_files.build(checked, norms, captures, accepted)
+    built = manifest_files.build(checked, norms, captures, accepted, cuts)
     problems += manifest_files.self_check(root, built)
     print(
-        f"{len(checked)} snapshot files, {len(norms)} norm entries "
-        f"and {len(captures)} capture entries "
+        f"{len(checked)} snapshot files, {len(norms)} norm entries, "
+        f"{len(captures)} capture entries and {len(cuts)} cut entries "
         f"in {sum(1 for path in built if path.count('/') == 1)} jurisdictions"
     )
     return built, problems

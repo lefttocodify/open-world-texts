@@ -1,7 +1,7 @@
 """Check that the text mirror only grows.
 
-Between two commits, snapshot files, norm entries and capture entries may be
-added, but never changed, renamed or removed. There is one exception, a
+Between two commits, snapshot files, norm entries, capture entries and cut
+entries may be added, but never changed, renamed or removed. There is one exception, a
 takedown: a commit may cut the text out of a snapshot file, keeping its front
 matter byte for byte, if the same commit adds the file to the takedown list.
 The list itself only grows. A range of commits is checked one commit at a
@@ -54,6 +54,12 @@ KINDS = (
         layout.CAPTURE_FILE_RE,
         ("jurisdiction", "raw_sha256", "capture_url"),
         "capture entry {2} of raw copy {1} of {0}",
+    ),
+    Kind(
+        "cut entry",
+        layout.CUT_FILE_RE,
+        ("jurisdiction", "norm", "raw_sha256", "cut_at"),
+        "cut entry of {1} of {0}, raw copy {2}, cut at {3}",
     ),
 )
 
