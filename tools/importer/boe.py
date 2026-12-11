@@ -319,21 +319,31 @@ def _mark(text: str) -> str | None:
     return None
 
 
-def _wordings(block: extract.Element, norm: str, problems: list[str]) -> list[_Wording]:
+def _wordings(
+    block: extract.Element, norm: str, made: str | None, problems: list[str]
+) -> list[_Wording]:
     """Read every version of a block that can be cut cleanly, in date order, one per day.
 
     A version with no day it came into force is left out: the agency gives
     none for a wording that is not in force, such as one that comes into
     force on a later event, one that never came into force, or an older
     wording that it lists again under a court's ruling.
+
+    The wordings kept must come in the page in the order of their days, and
+    none may come into force before the day the norm was made. Otherwise the
+    page does not say which wording was in force when, and the block is not
+    cut: an empty list.
     """
     label = f"{block.attributes.get('id', '?')} ({block.attributes.get('titulo', '')})"
-    by_day: dict[str, _Wording] = {}
-    for version in block.elements("version"):
+    by_day: dict[str, tuple[int, _Wording]] = {}
+    for place, version in enumerate(block.elements("version")):
         day = _day(version.attributes.get("fecha_vigencia"))
         if day is None:
             problems.append(f"{label}: a version gives no day it came into force; left out")
             continue
+        if made is not None and day < made:
+            problems.append(f"{label}: version {day} comes before the norm was made; not cut")
+            return []
         law, reason = _law_text(version)
         if law is None:
             problems.append(f"{label}: version {day} holds {reason}; left out")
@@ -357,11 +367,19 @@ def _wordings(block: extract.Element, norm: str, problems: list[str]) -> list[_W
         if day in by_day:
             problems.append(f"{label}: two versions from {day}; the later one in the page is kept")
         title = _title(version, block.attributes.get("titulo", ""))
-        by_day[day] = _Wording(day, text, title, _mark(text), gazette_link(id_norma, norm))
+        wording = _Wording(day, text, title, _mark(text), gazette_link(id_norma, norm))
+        by_day[day] = (place, wording)
     wordings: list[_Wording] = []
-    for wording in sorted(by_day.values(), key=lambda w: w.day):
+    places: list[int] = []
+    for place, wording in sorted(by_day.values(), key=lambda item: item[1].day):
         if not wordings or wordings[-1].text != wording.text:
             wordings.append(wording)
+            places.append(place)
+    if places != sorted(places):
+        problems.append(
+            f"{label}: the page lists its wordings out of the order of their days; not cut"
+        )
+        return []
     return wordings
 
 
@@ -481,7 +499,7 @@ def cut(data: bytes, retrieved: str) -> adapter.Cut:
     norm = _norm(metadata, retrieved, problems)
     versions: list[adapter.Version] = []
     for provision, block in _blocks(text, norm.norm, problems, left_out).items():
-        wordings = _wordings(block, norm.norm, problems)
+        wordings = _wordings(block, norm.norm, norm.dated, problems)
         effective = [w for w in wordings if w.day <= retrieved]
         current = (effective[-1].mark if effective else None) or norm.status
         versions.extend(

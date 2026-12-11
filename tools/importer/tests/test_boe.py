@@ -219,15 +219,18 @@ class Rules(unittest.TestCase):
                 self.assertIn("version 2021-01-01", cut.problems[0])
                 self.assertIn("left out", cut.problems[0])
 
-    def test_versions_are_sorted_by_day_one_per_day_and_unchanged_texts_folded(self) -> None:
+    def test_versions_are_one_per_day_and_unchanged_texts_folded(self) -> None:
+        # The last version repeats, out of its place, the wording in force on its day, as the
+        # agency lists a block again to add a note: it changes nothing.
         data = page(
             article(
                 "1",
-                version("20220101", heading("1"), p("Tres.")),
                 version("20200103", heading("1"), p("Uno.")),
                 version("20210101", heading("1"), p("Dos.")),
                 version("20210101", heading("1"), p("Dos bis.")),
+                version("20220101", heading("1"), p("Tres.")),
                 version("20230101", heading("1"), p("Tres.")),
+                version("20200601", heading("1"), p("Uno.")),
             )
         )
         cut = boe.cut(data, RETRIEVED)
@@ -239,6 +242,61 @@ class Rules(unittest.TestCase):
             cut.problems,
             ("a1 (Artículo 1): two versions from 2021-01-01; the later one in the page is kept",),
         )
+
+    def test_a_block_whose_page_breaks_the_order_of_its_days_is_not_cut(self) -> None:
+        cases = {
+            # A decree-law's wording, repealed before its day came, then the wording before it
+            # and the one that took its place, as the Social Security Act's article 274.
+            "a repealed decree-law": (
+                version("20210101", heading("1"), p("Uno.")),
+                version("20240601", heading("1"), p("Dos.")),
+                version("20240112", heading("1"), p("Uno.")),
+                version("20240523", heading("1"), p("Tres.")),
+            ),
+            "two wordings listed the wrong way round": (
+                version("20220101", heading("1"), p("Dos.")),
+                version("20210101", heading("1"), p("Uno.")),
+            ),
+        }
+        kept = article("2", version("20200103", heading("2"), p("Uno.")))
+        for name, versions in cases.items():
+            with self.subTest(name):
+                cut = boe.cut(page(article("1", *versions) + kept), RETRIEVED)
+                self.assertEqual([v.provision for v in cut.versions], ["boe-a-2020-1/articulo-2"])
+                self.assertEqual(
+                    cut.problems,
+                    (
+                        "a1 (Artículo 1): the page lists its wordings out of the order of their "
+                        "days; not cut",
+                    ),
+                )
+
+    def test_a_block_with_a_version_before_the_norm_was_made_is_not_cut(self) -> None:
+        cases = {
+            # The VAT Act's article 115 has a version of 0998-01-01, with the text of the one
+            # before it, and the Corporate Income Tax Act's article 22 an amendment of 2016
+            # dated 2006-12-03.
+            "with the text of the next": (
+                version("09980101", heading("1"), p("Uno.")),
+                version("20200103", heading("1"), p("Uno.")),
+                version("20210101", heading("1"), p("Dos.")),
+            ),
+            "with a text of its own": (
+                version("20200103", heading("1"), p("Uno.")),
+                version("20061203", heading("1"), p("Dos.")),
+            ),
+        }
+        kept = article("2", version("20200103", heading("2"), p("Uno.")))
+        for name, versions in cases.items():
+            with self.subTest(name):
+                cut = boe.cut(page(article("1", *versions) + kept), RETRIEVED)
+                self.assertEqual([v.provision for v in cut.versions], ["boe-a-2020-1/articulo-2"])
+                self.assertEqual(len(cut.problems), 1)
+                self.assertRegex(
+                    cut.problems[0],
+                    r"^a1 \(Artículo 1\): version (0998-01-01|2006-12-03) comes before the "
+                    r"norm was made; not cut$",
+                )
 
     def test_a_version_without_a_day_is_left_out(self) -> None:
         # As the Civil Code's article 56 lists a wording of 2015 that never came into force,
