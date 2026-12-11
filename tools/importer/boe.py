@@ -75,14 +75,17 @@ OTHER_KINDS = frozenset({"nota_inicial", HEADING_KIND, "firma", "preambulo", "in
 ANNEX_CLASS = "anexo"
 """The class of an annex's heading. The agency files an annex as a block of kind encabezado."""
 
-NOTE_CLASSES = frozenset({"", "soloTexto", "siempreSeVe", "docrel"})
-"""Classes of <blockquote> that hold the agency's notes, which are not the law's text."""
+NOTE_CLASSES = frozenset({"", "soloTexto", "siempreSeVe", "docrel", "codigos", "nota_pie_2"})
+"""Classes of <blockquote> that hold the agency's notes, which are not the law's text: codigos
+holds its references, such as "Véase el artículo 161.1 de la Constitución Española"."""
 
 NOTE_PREFIX = "noDesde"
 QUOTE_CLASSES = frozenset({"sangrado"})
 """Classes of <blockquote> that are part of the law's text, such as a quoted passage."""
 
-NOTE_PARAGRAPHS = frozenset({"siempreSeVe", "nota_pie"})
+NOTE_PARAGRAPHS = frozenset({"siempreSeVe", "nota_pie", "cita_con_pleca"})
+"""Classes of <p> that hold the agency's notes: cita_con_pleca is its note that starts "(*)",
+such as "(*) Entiéndase que se refiere al art. 83."."""
 REFERENCE_CLASS = "refPost"
 HEADING_CLASSES = frozenset({"articulo", ANNEX_CLASS})
 
