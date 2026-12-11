@@ -231,7 +231,7 @@ It writes nothing and reaches nothing: the import fetches, and the adapter reads
 
 ### Status of a version
 
-A version that comes into force after the day of the fetch is `not-yet-in-force`. Every other version of a provision takes the provision's status, which its latest version in force gives: `repealed` when that text is a mark such as `(Derogado)`, `(Suprimido)`, `(Sin efecto)` or `(Sin contenido)`, alone, after its heading, or after its label in the heading itself, as in `Artículo 1231. (Derogado)`; `annulled` when the mark is `(Anulado)`; otherwise the norm's status. Paragraphs of white space alone, which the agency leaves after some marks, do not count.
+A version that comes into force after the day of the fetch is `not-yet-in-force`. Every other version of a provision takes the provision's status, which its latest version in force gives: `repealed` when that text is a mark such as `(Derogado)`, `(Suprimido)`, `(Sin efecto)` or `(Sin contenido)`; `annulled` when the mark is `(Anulado)`; otherwise the norm's status. The mark stands alone, after headings only, however many, or after its label in a heading, as in `Artículo 1231. (Derogado)`. A heading is a paragraph of class `articulo` or `anexo`, or of a class that heads a book, a title, a chapter, a section or a subsection: `libro_num`, `libro_tit`, `titulo`, `titulo_num`, `titulo_tit`, `capitulo`, `capitulo_num`, `capitulo_tit`, `seccion` or `subseccion`. So the Criminal Code's `TÍTULO XIX bis`, which the agency files as a provision, is repealed by its last version: its two headings, then `(Suprimido)`. Paragraphs of white space alone, which the agency leaves after some marks, do not count.
 
 ## Tests
 

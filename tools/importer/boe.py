@@ -97,6 +97,23 @@ NOTE_PARAGRAPHS = frozenset({"siempreSeVe", "nota_pie", "cita_con_pleca"})
 such as "(*) Entiéndase que se refiere al art. 83."."""
 REFERENCE_CLASS = "refPost"
 HEADING_CLASSES = frozenset({"articulo", ANNEX_CLASS})
+OUTLINE_CLASSES = frozenset(
+    {
+        "libro_num",
+        "libro_tit",
+        "titulo",
+        "titulo_num",
+        "titulo_tit",
+        "capitulo",
+        "capitulo_num",
+        "capitulo_tit",
+        "seccion",
+        "subseccion",
+    }
+)
+"""Classes of <p> that head a book, a title, a chapter, a section or a subsection of a norm,
+as in a block of kind encabezado, and that a block of kind precepto can hold too: the
+Criminal Code files its TÍTULO XIX bis as one."""
 
 
 class CutError(ValueError):
@@ -344,18 +361,25 @@ def _title(version: extract.Element, block_title: str) -> str | None:
     return title
 
 
-def _mark(text: str) -> str | None:
+def _is_heading(part: extract.Element) -> bool:
+    """Say whether a part of a version's text is a heading: a paragraph of a heading's class."""
+    kind = part.attributes.get("class")
+    return part.name == "p" and (kind in HEADING_CLASSES or kind in OUTLINE_CLASSES)
+
+
+def _mark(law: extract.Element) -> str | None:
     """Return the status a version's text marks, such as (Derogado), or None.
 
-    The mark is the text's last paragraph, after the heading or alone, or
-    the heading after its label, as in Artículo 1231. (Derogado). Paragraphs
-    of white space alone do not count.
+    The mark is the text's last part, alone or after headings only, however
+    many, as in TÍTULO XIX bis, its name, then (Suprimido); or a heading
+    whose label the mark follows, as in Artículo 1231. (Derogado). Parts of
+    white space alone do not count.
     """
-    paragraphs = [normalise.match_form(paragraph) for paragraph in text.split("\n\n")]
-    paragraphs = [paragraph for paragraph in paragraphs if paragraph]
-    if not paragraphs or len(paragraphs) > 2:  # noqa: PLR2004
+    parts = [(part, normalise.match_form(extract.extract(part).text)) for part in law.elements()]
+    parts = [(part, text) for part, text in parts if text]
+    if not parts or not all(_is_heading(part) for part, _ in parts[:-1]):
         return None
-    last = paragraphs[-1]
+    last = parts[-1][1]
     rest = _after_label(last)
     if rest is not None:
         last = rest.lstrip(LABEL_SIGNS)
@@ -440,7 +464,7 @@ def _wordings(
         if day in by_day:
             problems.append(f"{label}: two versions from {day}; the later one in the page is kept")
         title = _title(version, block.attributes.get("titulo", ""))
-        wording = _Wording(day, text, title, _mark(text), gazette_link(id_norma, norm))
+        wording = _Wording(day, text, title, _mark(law), gazette_link(id_norma, norm))
         by_day[day] = (place, wording)
     by_day = _after_left_out(label, by_day, left_out, problems)
     wordings: list[_Wording] = []
