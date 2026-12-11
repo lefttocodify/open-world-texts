@@ -319,19 +319,21 @@ def _mark(text: str) -> str | None:
     return None
 
 
-def _wordings(
-    block: extract.Element, norm: str, retrieved: str, problems: list[str]
-) -> list[_Wording]:
-    """Read every version of a block that can be cut cleanly, in date order, one per day."""
+def _wordings(block: extract.Element, norm: str, problems: list[str]) -> list[_Wording]:
+    """Read every version of a block that can be cut cleanly, in date order, one per day.
+
+    A version with no day it came into force is left out: the agency gives
+    none for a wording that is not in force, such as one that comes into
+    force on a later event, one that never came into force, or an older
+    wording that it lists again under a court's ruling.
+    """
     label = f"{block.attributes.get('id', '?')} ({block.attributes.get('titulo', '')})"
     by_day: dict[str, _Wording] = {}
     for version in block.elements("version"):
         day = _day(version.attributes.get("fecha_vigencia"))
         if day is None:
-            problems.append(
-                f"{label}: a version gives no day it came into force; dated {retrieved}"
-            )
-            day = retrieved
+            problems.append(f"{label}: a version gives no day it came into force; left out")
+            continue
         law, reason = _law_text(version)
         if law is None:
             problems.append(f"{label}: version {day} holds {reason}; left out")
@@ -479,7 +481,7 @@ def cut(data: bytes, retrieved: str) -> adapter.Cut:
     norm = _norm(metadata, retrieved, problems)
     versions: list[adapter.Version] = []
     for provision, block in _blocks(text, norm.norm, problems, left_out).items():
-        wordings = _wordings(block, norm.norm, retrieved, problems)
+        wordings = _wordings(block, norm.norm, problems)
         effective = [w for w in wordings if w.day <= retrieved]
         current = (effective[-1].mark if effective else None) or norm.status
         versions.extend(
