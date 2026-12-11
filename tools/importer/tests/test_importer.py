@@ -159,10 +159,10 @@ class Import(unittest.TestCase):
         self,
         target: str = NORM,
         steps: importer.Steps | None = None,
-        requested_by: str | None = None,
+        requester: importer.Requester | None = None,
         jurisdiction: str = "ES",
     ) -> importer.Report:
-        request = importer.Request(jurisdiction, target, requested_by)
+        request = importer.Request(jurisdiction, target, requester)
         return importer.import_norm(request, self.mirror, self.laws, steps or self.steps())
 
     def fields(self, path: str) -> dict[str, front_matter.Value]:
@@ -382,6 +382,7 @@ class Import(unittest.TestCase):
             "capture_url": None,
         }
         self.assertEqual({name: fields[name] for name in expected}, expected)
+        self.assertNotIn("requested_by_id", fields)
         text = front_matter.split((self.mirror / ARTICLE).read_bytes()).text
         self.assertEqual(fields["sha256"], store.digest(text))
         self.assertTrue(
@@ -656,14 +657,20 @@ class Import(unittest.TestCase):
             self.run_import(steps=self.steps(site))
         self.assert_nothing_written()
 
-    def test_the_account_that_asked_is_recorded(self) -> None:
-        self.run_import(requested_by="octo-cat")
-        self.assertEqual(self.fields(ARTICLE)["requested_by"], "octo-cat")
+    def test_the_account_that_asked_is_recorded_by_its_login_and_its_id(self) -> None:
+        self.run_import(requester=importer.Requester("octo-cat", 1234567))
+        fields = self.fields(ARTICLE)
+        self.assertEqual((fields["requested_by"], fields["requested_by_id"]), ("octo-cat", 1234567))
+        front = front_matter.split((self.mirror / ARTICLE).read_bytes()).front_matter
+        self.assertTrue(front.endswith(b"\nrequested_by_id: 1234567\n"))
 
-    def test_anything_but_an_account_name_is_refused(self) -> None:
+    def test_anything_but_an_account_name_and_its_id_is_refused(self) -> None:
         for wrong in ("-octocat", "octo--cat", "octo cat", "a" * 40, ""):
             with self.subTest(wrong), self.assertRaises(importer.ImportRefusedError):
-                self.run_import(requested_by=wrong)
+                self.run_import(requester=importer.Requester(wrong, 1234567))
+        for number in (0, -5, True):
+            with self.subTest(number), self.assertRaises(importer.ImportRefusedError):
+                self.run_import(requester=importer.Requester("octo-cat", number))
         self.assertEqual(self.site.requests, [])
 
     def test_a_capture_that_is_made_is_recorded_with_its_link(self) -> None:
@@ -1046,6 +1053,20 @@ class CommandLine(unittest.TestCase):
                 status, _, err = self.main("--stored", *extra)
                 self.assertEqual(status, 1)
                 self.assertIn("--stored cannot go with", err)
+
+    def test_the_account_that_asked_is_given_by_its_login_and_its_id_together(self) -> None:
+        raw = ["--raw", str(self.raw), "--fetched-at", FETCHED_AT]
+        for alone in (["--requested-by", "octo-cat"], ["--requested-by-id", "1234567"]):
+            with self.subTest(alone):
+                status, _, err = self.main(*raw, *alone)
+                self.assertEqual(status, 1)
+                self.assertIn("by its login and its numeric id together", err)
+        asked = ["--requested-by", "octo-cat", "--requested-by-id", "1234567"]
+        status, _, err = self.main(*raw, *asked)
+        self.assertEqual((status, err), (0, ""))
+        data = (self.mirror / ARTICLE).read_bytes()
+        fields, _ = front_matter.parse(front_matter.split(data).front_matter)
+        self.assertEqual((fields["requested_by"], fields["requested_by_id"]), ("octo-cat", 1234567))
 
     def test_a_capture_is_asked_for_again_from_the_command_line(self) -> None:
         self.main("--raw", str(self.raw), "--fetched-at", FETCHED_AT)

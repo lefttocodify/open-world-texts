@@ -31,7 +31,7 @@
       "$ref": "#/$defs/folder"
     },
     "snapshot_files": {
-      "description": "The files of snapshot entries, whose lines follow texts-snapshot-entry/4, sorted by path. Empty when the jurisdiction has no snapshot.",
+      "description": "The files of snapshot entries, whose lines follow texts-snapshot-entry/5, sorted by path. Empty when the jurisdiction has no snapshot.",
       "type": "array",
       "items": {
         "description": "One snapshot file of the manifest.",

@@ -63,14 +63,15 @@ ISSUE = {
     "issue": {
         "number": 12,
         "body": FORM,
-        "user": {"login": "octo-cat"},
+        "user": {"login": "octo-cat", "id": 1234567},
         "labels": [{"name": "source request"}, {"name": "source accepted"}],
     },
 }
 
 
 def dispatch(target: str = NORM, **inputs: object) -> dict[str, object]:
-    return {"inputs": {"jurisdiction": "ES", "target": target, "requested_by": "", **inputs}}
+    given = {"jurisdiction": "ES", "target": target, "requested_by": "", "requested_by_id": ""}
+    return {"inputs": {**given, **inputs}}
 
 
 def batch(limit: object = 1000) -> dict[str, object]:
@@ -115,8 +116,12 @@ class ReadRequest(unittest.TestCase):
             with self.subTest(given):
                 ask = job.read_request("workflow_dispatch", dispatch(LINK, capture=given))
                 self.assertEqual(ask, job.Ask("ES", LINK, None, wanted, None))
-        ask = job.read_request("workflow_dispatch", dispatch(requested_by=" octo-cat "))
-        self.assertEqual(ask, job.Ask("ES", NORM, "octo-cat", True, None))
+        asked = importer.Requester("octo-cat", 1234567)
+        for number in (" 1234567 ", 1234567):
+            with self.subTest(requested_by_id=number):
+                given = dispatch(requested_by=" octo-cat ", requested_by_id=number)
+                ask = job.read_request("workflow_dispatch", given)
+                self.assertEqual(ask, job.Ask("ES", NORM, asked, True, None))
         for given, wanted in cases.items():
             with self.subTest(from_store=given):
                 ask = job.read_request("workflow_dispatch", dispatch(from_store=given))
@@ -128,7 +133,30 @@ class ReadRequest(unittest.TestCase):
                 event = json.loads(json.dumps(ISSUE))
                 event["issue"]["body"] = body
                 ask = job.read_request("issues", event)
-                self.assertEqual(ask, job.Ask("ES", LINK, "octo-cat", True, 12))
+                asked = importer.Requester("octo-cat", 1234567)
+                self.assertEqual(ask, job.Ask("ES", LINK, asked, True, 12))
+
+    def test_the_account_that_asked_comes_with_its_numeric_id_or_is_refused(self) -> None:
+        for inputs in (
+            {"requested_by": "octo-cat"},
+            {"requested_by_id": "1234567"},
+            {"requested_by": "octo-cat", "requested_by_id": "0"},
+            {"requested_by": "octo-cat", "requested_by_id": "12a"},
+            {"requested_by": "octo-cat", "requested_by_id": "-5"},
+            {"requested_by": "octo-cat", "requested_by_id": True},
+        ):
+            with self.subTest(inputs), self.assertRaises(job.JobError):
+                job.read_request("workflow_dispatch", dispatch(**inputs))
+        for user in (
+            {"login": "octo-cat"},
+            {"login": "octo-cat", "id": "1234567"},
+            {"login": "octo-cat", "id": 0},
+            {"login": "octo-cat", "id": True},
+        ):
+            event = json.loads(json.dumps(ISSUE))
+            event["issue"]["user"] = user
+            with self.subTest(user), self.assertRaises(job.JobError):
+                job.read_request("issues", event)
 
     def test_a_field_of_the_form_left_empty_is_none(self) -> None:
         body = "### Jurisdiction\n\nES\n\n### Official link\n\n_No response_\n"
@@ -279,7 +307,7 @@ class Prepare(Run):
         self.assertEqual(self.prepare(self.environ(ISSUE, "issues")), 0)
         data = (self.result / job.FILES / ARTICLE).read_bytes()
         fields, _ = front_matter.parse(front_matter.split(data).front_matter)
-        self.assertEqual(fields["requested_by"], "octo-cat")
+        self.assertEqual((fields["requested_by"], fields["requested_by_id"]), ("octo-cat", 1234567))
         self.assertIn("Requested in #12.", (self.result / job.BODY).read_text(encoding="utf-8"))
 
     def test_with_the_secrets_the_copy_goes_to_r2_and_the_pull_request_is_opened(self) -> None:
