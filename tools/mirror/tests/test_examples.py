@@ -44,9 +44,14 @@ def norm_entries() -> list[dict[str, object]]:
     return entries("norms")
 
 
-def taken_down() -> list[str]:
+def takedowns() -> list[dict[str, object]]:
+    """Return the takedowns of the example's files, which the list holds among the mirror's."""
     listed = json.loads(TAKEDOWNS.read_text(encoding="utf-8"))["takedowns"]
-    return [str(takedown["path"]) for takedown in listed]
+    return [takedown for takedown in listed if str(takedown["path"]).split("/", 1)[0] in FOLDERS]
+
+
+def taken_down() -> list[str]:
+    return [str(takedown["path"]) for takedown in takedowns()]
 
 
 class Example(unittest.TestCase):
@@ -74,10 +79,10 @@ class Example(unittest.TestCase):
 
     def test_a_text_taken_down_keeps_its_front_matter_only(self) -> None:
         self.assertTrue(taken_down(), "a takedown")
-        for path in taken_down():
-            with self.subTest(path):
-                self.assertEqual(front_matter.split(self.files[path]).text, b"")
-                self.assertIn("invented", TAKEDOWNS.read_text(encoding="utf-8"))
+        for takedown in takedowns():
+            with self.subTest(takedown["path"]):
+                self.assertEqual(front_matter.split(self.files[str(takedown["path"])]).text, b"")
+                self.assertIn("invented", str(takedown["reason"]))
 
     def test_every_publisher_and_link_is_invented(self) -> None:
         for path, fields in self.fields.items():
@@ -137,8 +142,8 @@ class Example(unittest.TestCase):
         self.assertIn(norm, norm_entries())
         capture = json.loads((examples / "texts-capture-entry.json").read_text(encoding="utf-8"))
         self.assertIn(capture, entries("captures"))
-        listed = (examples / "texts-takedowns.json").read_text(encoding="utf-8")
-        self.assertEqual(listed, TAKEDOWNS.read_text(encoding="utf-8"))
+        listed = json.loads((examples / "texts-takedowns.json").read_text(encoding="utf-8"))
+        self.assertEqual(listed, {"schema": "texts-takedowns/1", "takedowns": takedowns()})
 
     def test_the_manifest_examples_name_files_of_the_zz_example_by_their_hashes(self) -> None:
         examples = ROOT / "schemas" / "examples"
