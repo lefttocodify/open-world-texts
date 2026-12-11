@@ -1,0 +1,28 @@
+---
+provision: boe-a-2015-3444/disposicion-final-segunda
+version: 2015-04-20
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2015-3444
+act: "BOE-A-2015-3444"
+status: in-force
+requested_by:
+title: "Entrada en vigor"
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-3444
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: e7c83643d54bfe373ac2b058ca2ae37f9a57933abe42a531b2b485d68239ea51
+fetched_at: 2026-12-11T07:29:44Z
+capture: captured
+capture_url: https://web.archive.org/web/20261211070748/https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2015-3444
+sha256: d40b948d1db37f851cbcabc8eccfe8a80c46236c7423ceb73c7e25a1cf660802
+---
+Disposición final segunda. Entrada en vigor.
+
+La presente ley entrará en vigor a los veinte días de su publicación en el «Boletín Oficial del Estado».
