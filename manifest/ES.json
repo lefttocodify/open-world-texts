@@ -1396,5 +1396,11 @@
       "entries": 1
     }
   ],
-  "capture_files": []
+  "capture_files": [
+    {
+      "path": "manifest/ES/captures/7c.jsonl",
+      "file_sha256": "518499c8945606fe3bf86365f7f48c7673ddce02119590c83b7d798f6ccdb75a",
+      "entries": 1
+    }
+  ]
 }
