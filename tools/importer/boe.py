@@ -43,6 +43,15 @@ DAY_RE = re.compile(r"([0-9]{4})([0-9]{2})([0-9]{2})")
 STAMP_RE = re.compile(r"([0-9]{4})([0-9]{2})([0-9]{2})T([0-9]{2})([0-9]{2})([0-9]{2})Z")
 MARK_RE = re.compile(r"\((Derogad[oa]s?|Suprimid[oa]s?|Sin efecto|Sin contenido)\)\.?")
 ANNULLED_RE = re.compile(r"\(Anulad[oa]s?\)\.?")
+ARTICLE_LABEL_RE = re.compile(r"(?:articulos?|arts?\.?) ")
+"""The word an article's label starts with, in folded form: Artículo 5, Art. 240, Arts. 1 a 3."""
+LABEL_END_RE = re.compile(r"\.(?![0-9])")
+"""The full stop that ends a label: the first that is not inside a number, as 9.2 is."""
+LABEL_SIGNS = (
+    " .:-\N{EN DASH}\N{EM DASH}"
+    "\N{MASCULINE ORDINAL INDICATOR}\N{FEMININE ORDINAL INDICATOR}\N{DEGREE SIGN}"
+)
+"""What can stand between a label and the heading after it, as in Artículo 1.º Objeto."""
 
 RANKS = {
     "1070": "constitution",  # Constitución
@@ -291,19 +300,48 @@ def _law_text(version: extract.Element) -> tuple[extract.Element | None, str | N
     return extract.Element("version", {}, kept), None
 
 
+def _after_label(text: str) -> str | None:
+    """Return what follows the label a heading starts with, or None when it starts with none.
+
+    A label is the provision's kind and number: an article's, as Artículo 240
+    or Art. 240, whatever its number, or the numbers the id rule reads, as in
+    Disposición adicional primera, DISPOSICION ADICIONAL or Primera. It runs to
+    its first full stop that is not inside a number, or to the end.
+    """
+    folded = boe_ids.fold(text)
+    if ARTICLE_LABEL_RE.match(folded):
+        start = text.find(" ") + 1
+    elif boe_ids.numbers(text):
+        start = 0
+    else:
+        return None
+    end = LABEL_END_RE.search(text, start)
+    return "" if end is None else text[end.end() :]
+
+
 def _title(version: extract.Element, block_title: str) -> str | None:
-    """Return a version's heading without the block's title in front, or None when it has none."""
+    """Return a version's heading without its label, or None when it carries nothing more.
+
+    The label is read in the heading itself, however the block's title writes
+    it: Artículo 240. under Art 240 gives no title, and Artículo 208. Objeto.
+    under Artículo doscientos ocho gives Objeto. A heading with no label loses
+    the block's title from its front instead. A mark such as (Derogado) is
+    the version's status, not its title.
+    """
     heading = next(
         (p for p in version.elements() if p.attributes.get("class") in HEADING_CLASSES), None
     )
     if heading is None:
         return None
     text = normalise.match_form(extract.extract(heading).text)
-    name = normalise.match_form(block_title)
-    if text.casefold().startswith(name.casefold()):
-        text = text[len(name) :]
-    title = text.strip(" .")
-    return title or None
+    rest = _after_label(text)
+    if rest is None:
+        name = normalise.match_form(block_title)
+        rest = text[len(name) :] if text.casefold().startswith(name.casefold()) else text
+    title = rest.lstrip(LABEL_SIGNS).rstrip(" .")
+    if not title or MARK_RE.fullmatch(title) or ANNULLED_RE.fullmatch(title):
+        return None
+    return title
 
 
 def _mark(text: str) -> str | None:

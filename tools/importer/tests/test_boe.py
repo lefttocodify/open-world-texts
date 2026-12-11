@@ -46,9 +46,10 @@ def page(blocks: str, **changes: str | None) -> bytes:
     ).encode()
 
 
-def article(number: str, *versions: str, kind: str = "precepto") -> str:
-    """Return a block of a made-up page."""
-    head = f'<bloque id="a{number}" tipo="{kind}" titulo="Artículo {number}">'
+def article(number: str, *versions: str, kind: str = "precepto", titulo: str = "") -> str:
+    """Return a block of a made-up page, titled Artículo <number> unless a titulo is given."""
+    titulo = titulo or f"Artículo {number}"
+    head = f'<bloque id="a{number}" tipo="{kind}" titulo="{titulo}">'
     return f"{head}{''.join(versions)}</bloque>"
 
 
@@ -386,6 +387,83 @@ class Rules(unittest.TestCase):
             with self.subTest(name):
                 cut = boe.cut(page(article("1", *versions), **changes), RETRIEVED)
                 self.assertEqual([v.status for v in cut.versions], statuses)
+
+    def test_the_title_is_the_heading_without_its_label(self) -> None:
+        cases = {
+            "the label alone, the block's title abridged": (
+                "240",
+                "Art 240",
+                "Artículo 240.",
+                None,
+            ),
+            "the label alone, the block's title in words": (
+                "208",
+                "Artículo doscientos ocho",
+                "Artículo 208.",
+                None,
+            ),
+            "a heading after the label, the block's title in words": (
+                "208",
+                "Artículo doscientos ocho",
+                "Artículo 208. Objeto.",
+                "Objeto",
+            ),
+            "a number in words the id rule does not read": (
+                "100",
+                "Artículo ciento",
+                "Artículo cien",
+                None,
+            ),
+            "a suffix the id rule does not read": (
+                "163",
+                "Artículo 163 sexvivies",
+                "Artículo 163 sexvicies. Devengo.",
+                "Devengo",
+            ),
+            "a full stop inside the number": (
+                "9",
+                "Artículo 9.2",
+                "Artículo 9.2. Objeto.",
+                "Objeto",
+            ),
+            "a sign after the number": ("1", "Artículo 1", "Artículo 1.º Objeto", "Objeto"),
+            "a range": ("1231", "Artículos 1231 a 1253", "Arts. 1231 a 1253.", None),
+            "a disposition without its number": (
+                "1",
+                "Disposición adicional primera",
+                "DISPOSICION ADICIONAL",
+                None,
+            ),
+            "an ordinal alone": ("1", "Disposición transitoria primera", "Primera.", None),
+            "a disposition whose number the id rule does not read": (
+                "62",
+                "Disposición adicional sexagésima segunda",
+                "Disposición adicional nueva [sic]. Mejora de la gestión.",
+                "Mejora de la gestión",
+            ),
+            "a heading that starts as a label does": (
+                "121",
+                "Artículo 121",
+                "Artículo 121. Disposición de activos del Fondo.",
+                "Disposición de activos del Fondo",
+            ),
+            "a mark after the label": ("1231", "Art 1231", "Artículo 1231. (Derogado)", None),
+        }
+        for name, (number, titulo, text, title) in cases.items():
+            with self.subTest(name):
+                block = article(
+                    number, version("20200103", p(text, "articulo"), p("Uno.")), titulo=titulo
+                )
+                cut = boe.cut(page(block), RETRIEVED)
+                self.assertEqual([v.title for v in cut.versions], [title])
+                self.assertEqual(cut.problems, ())
+        annex = (
+            '<bloque id="ai" tipo="encabezado" titulo="ANEXO I">'
+            + version("20200103", p("ANEXO I. Cuadro de valores", "anexo"), p("Uno."))
+            + "</bloque>"
+        )
+        cut = boe.cut(page(annex), RETRIEVED)
+        self.assertEqual([v.title for v in cut.versions], ["Cuadro de valores"])
 
     def test_the_status_of_a_norm(self) -> None:
         cases = {

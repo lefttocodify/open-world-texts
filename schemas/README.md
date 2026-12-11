@@ -132,7 +132,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 | `act` | quoted, or empty | The norm the provision belongs to, under the identifier its publisher gives it, such as `BOE-A-2015-11430`. Empty when the publisher gives none. |
 | `status` | bare | `in-force`, `repealed`, `annulled` (struck down by a court), `spent` (its effect is exhausted) or `not-yet-in-force`, as the publisher states it on the day the text was retrieved: the scale of a norm entry's `status`. |
 | `requested_by` | quoted, or empty | The GitHub account that asked for the import. Empty for the project's own imports. |
-| `title` | quoted, or empty | The provision's heading, as the publisher gives it. Empty when it has none. |
+| `title` | quoted, or empty | The provision's heading, as the publisher gives it, without the label of the provision's kind and number that opens it, such as `Artículo 48.`. Empty when it has none, as when the heading is that label alone. |
 | `publisher` | quoted | The publisher the text was taken from, by name. |
 | `url` | bare, link | The official page the text was taken from. Its domain is one the main repository's registry approves for the jurisdiction. |
 | `retrieved` | bare, date | The day the text was taken from the publisher. When `fetched_at` is given, its date. |
