@@ -65,7 +65,16 @@ class SnapshotCheck(unittest.TestCase):
                 capture="captured",
                 capture_url="https://web.archive.org/web/20261209090000/https://laws.zz.example/",
             ),
-            "a requested import": fixtures.snapshot(requested_by="ada-example"),
+            "a requested import": fixtures.snapshot(
+                requested_by="ada-example", requested_by_id=1234567
+            ),
+            "a requested first-published wording": fixtures.snapshot(
+                authentic=False,
+                gazette="https://laws.zz.example/gazette/2026/4",
+                first_published=True,
+                requested_by="ada-example",
+                requested_by_id=1234567,
+            ),
             "a first-published wording": fixtures.snapshot(
                 authentic=False,
                 gazette="https://laws.zz.example/gazette/2026/4",
@@ -123,7 +132,22 @@ class SnapshotCheck(unittest.TestCase):
                 "gazette: must not be empty",
             ),
             "unknown normalisation": (fixtures.snapshot(norm=2), "norm:"),
-            "bad login": (fixtures.snapshot(requested_by="-ada"), "requested_by:"),
+            "bad login": (
+                fixtures.snapshot(requested_by="-ada", requested_by_id=1234567),
+                "requested_by:",
+            ),
+            "a requester without its id": (
+                fixtures.snapshot(requested_by="ada-example"),
+                "requested_by_id: is missing",
+            ),
+            "an id without a requester": (
+                fixtures.snapshot(requested_by_id=1234567),
+                "requested_by: must not be empty",
+            ),
+            "an id that is no account's": (
+                fixtures.snapshot(requested_by="ada-example", requested_by_id=0),
+                "requested_by_id: must be at least 1",
+            ),
             "bad url": (fixtures.snapshot(url="ftp://laws.zz.example/"), "url:"),
             "first_published false": (
                 fixtures.snapshot(first_published=False),

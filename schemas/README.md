@@ -6,8 +6,8 @@ Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.jso
 
 | Contract | Schema | Example | Written by | Read by |
 | --- | --- | --- | --- | --- |
-| `texts-snapshot/4` | `texts-snapshot.schema.json` | `examples/texts-snapshot.json` | The import workflow, or a person for a manual import | The mirror's checks, which copy it into the manifest |
-| `texts-snapshot-entry/4` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
+| `texts-snapshot/5` | `texts-snapshot.schema.json` | `examples/texts-snapshot.json` | The import workflow, or a person for a manual import | The mirror's checks, which copy it into the manifest |
+| `texts-snapshot-entry/5` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
 | `texts-norm-entry/2` | `texts-norm-entry.schema.json` | `examples/texts-norm-entry.json` | The import workflow, and the collection workflow, which records a norm without its texts | Every reader of the mirror |
 | `texts-capture-entry/1` | `texts-capture-entry.schema.json` | `examples/texts-capture-entry.json` | The import tools, when a capture succeeds after the import | Every reader that links a text's web-archive capture |
 | `texts-cut-entry/2` | `texts-cut-entry.schema.json` | `examples/texts-cut-entry.json` | The import workflow, each time it cuts a raw copy | Every reader that shows what the mirror lacks of a norm, and why |
@@ -20,7 +20,7 @@ Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.jso
 
 The conventions of every Open World Laws contract hold here too.
 
-- Keys are `snake_case`. Schemas are strict: an object accepts no key that its schema does not describe, and lists the keys it requires. In this contract every key is required, and a value that can be missing is `null`, except the two keys of a [first-published wording](#first-published-wordings), `first_published` and `related`, which only a snapshot or a norm entry of one gives.
+- Keys are `snake_case`. Schemas are strict: an object accepts no key that its schema does not describe, and lists the keys it requires. In this contract every key is required, and a value that can be missing is `null`, except the two keys of a [first-published wording](#first-published-wordings), `first_published` and `related`, which only a snapshot or a norm entry of one gives, and `requested_by_id`, which only a snapshot that names the account that asked for it gives.
 - A JSON document carries a top-level `schema` field that names its contract and version, such as `"texts-manifest/1"`. Lines of a `.jsonl` file do not: the version of the manifest part that lists the file says which version its lines follow. Front matter does not either: a snapshot file's place in the repository says what it is.
 - A date is `YYYY-MM-DD`. A time is RFC 3339 in UTC with `Z`, to the second: `2026-12-09T09:00:00Z`.
 - A SHA-256 is 64 lowercase hexadecimal characters, in a field whose name ends in `_sha256`.
@@ -116,8 +116,8 @@ The file name ends in `.md`, so GitHub shows the front matter as a table with th
 
 The front matter is a strict, flat subset of YAML, so that a parser of a few lines reads it exactly:
 
-- Each field is on its own line, as `key: value`, or `key:` with nothing after the colon when the field is empty, which is `null`. The first 23 fields of the table below are always present, in its order, and a snapshot of a [first-published wording](#first-published-wordings) adds the 24th, `first_published`, after them. There are no other lines: no comments, blank lines, indentation, lists or nesting.
-- `authentic` is `true` or `false`, and `first_published` is `true`. `norm` and `extract` are whole numbers, in digits.
+- Each field is on its own line, as `key: value`, or `key:` with nothing after the colon when the field is empty, which is `null`. The first 23 fields of the table below are always present, in its order. The last two come after them, in that order, only in a snapshot that gives them: `first_published`, in a snapshot of a [first-published wording](#first-published-wordings), and `requested_by_id`, in a snapshot that names the account that asked for it. There are no other lines: no comments, blank lines, indentation, lists or nesting.
+- `authentic` is `true` or `false`, and `first_published` is `true`. `norm`, `extract` and `requested_by_id` are whole numbers, in digits.
 - `act`, `requested_by`, `title` and `publisher` are JSON strings in double quotes, written the one way that `json.dumps(value, ensure_ascii=False)` in Python writes them: characters outside ASCII as themselves, and `"` and `\` escaped. An empty string is not allowed; the field is left empty instead.
 - Every other value is written bare, without quotes, with no space at either end.
 - Values are one line of text: no control characters and no line separators.
@@ -133,7 +133,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 | `gazette` | bare, link, or empty | For a text that is not authentic: the gazette issue where the authentic text appeared, and for a marker, the issue of the change in force from its day. Required when `authentic` is `false` and `tier` is `official`; otherwise usually empty. |
 | `act` | quoted, or empty | The norm the provision belongs to, under the identifier its publisher gives it, such as `BOE-A-2015-11430`. Empty when the publisher gives none. |
 | `status` | bare | `in-force`, `repealed`, `annulled` (struck down by a court), `spent` (its effect is exhausted) or `not-yet-in-force`, as the publisher states it on the day the text was retrieved: the scale of a norm entry's `status`. Or `not-held`, for a [marker](#markers). |
-| `requested_by` | quoted, or empty | The GitHub account that asked for the import. Empty for the project's own imports. |
+| `requested_by` | quoted, or empty | The GitHub account that asked for the import, by its login when it asked. Empty for the project's own imports. |
 | `title` | quoted, or empty | The provision's heading, as the publisher gives it, without the label of the provision's kind and number that opens it, such as `Artículo 48.`. Empty when it has none, as when the heading is that label alone, and for a marker. |
 | `publisher` | quoted | The publisher the text was taken from, by name. |
 | `url` | bare, link | The official page the text was taken from. Its domain is one the main repository's registry approves for the jurisdiction. |
@@ -150,6 +150,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 | `capture_url` | bare, link, or empty | The link to the capture. Given exactly when `capture` is `captured`. It gives the time the capture was made, in UTC, as 14 digits before the page's own link: `https://web.archive.org/web/20261209090000/<page>` was made at `2026-12-09T09:00:00Z`. |
 | `sha256` | bare | The SHA-256 of the text. |
 | `first_published` | `true`, or absent | Given only in a snapshot cut from a norm as its official gazette first published it, not from a consolidated text. Its wording is the one the gazette first published, which the mirror holds from the norm's first day until the provision's next version, a marker. [First-published wordings](#first-published-wordings) says what such a wording says, and what it does not. |
+| `requested_by_id` | number, or absent | The numeric id of the account in `requested_by`, which stays that account's when it changes its login, and which GitHub never gives to another account. Given exactly when `requested_by` is. The import takes it from the event that carried the request, when it records the request, and never from a lookup of the login afterwards: a login that an account gives up can be taken by another one. So a reader that names the account, as to credit it, names it by this number. |
 
 ### Rules across fields and files
 
@@ -161,6 +162,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 - An official text that is not authentic, such as a consolidated text, names in `gazette` the gazette issue where the authentic text appeared.
 - `licence` is in `tools/licences.toml`, with the class `open`.
 - A snapshot gives `first_published` exactly when the norm entries that name its raw copy give it.
+- A snapshot gives `requested_by_id` exactly when it gives `requested_by`, and it is a whole number from 1.
 - Dates and times are real ones.
 - Two versions of a provision in one language that follow each other, in the order of their dates, never hold the same text: a new version needs new wording. A wording may come back after another one, as when an amendment is undone. The version that brings it back is a file of its own, whose text and `sha256` are those of the earlier version.
 - A marker, whose `status` is `not-held`, has no `title` and no text, and its `sha256` is the SHA-256 of no bytes. Two markers of a provision in one language never follow each other, and the takedown list never names one.
@@ -215,13 +217,13 @@ manifest/<folder>/notes/<xx>.jsonl         note entries, one per read of a wordi
 | `schema` | `"texts-manifest-jurisdiction/6"`. |
 | `jurisdiction` | The jurisdiction, such as `ZZ`. |
 | `folder` | Its folder, which also names this file, such as `ZZ--harbour` for `ZZ/harbour`. |
-| `snapshot_files` | The files of its snapshot entries, whose lines follow `texts-snapshot-entry/4`, sorted by path. Each has `path`, `file_sha256`, and `entries`, its number of lines. Empty when the jurisdiction has no snapshot. |
+| `snapshot_files` | The files of its snapshot entries, whose lines follow `texts-snapshot-entry/5`, sorted by path. Each has `path`, `file_sha256`, and `entries`, its number of lines. Empty when the jurisdiction has no snapshot. |
 | `norm_files` | The files of its norm entries, whose lines follow `texts-norm-entry/2`, the same way. Empty when it has no norm entry. |
 | `capture_files` | The files of its capture entries, whose lines follow `texts-capture-entry/1`, the same way. Empty when it has no capture entry. |
 | `cut_files` | The files of its cut entries, whose lines follow `texts-cut-entry/2`, the same way. Empty when it has no cut entry. |
 | `note_files` | The files of its note entries, whose lines follow `texts-note-entry/1`, the same way. Empty when it has no note entry. |
 
-### `texts-snapshot-entry/4`: a line of `manifest/<folder>/snapshots/<xx>.jsonl`
+### `texts-snapshot-entry/5`: a line of `manifest/<folder>/snapshots/<xx>.jsonl`
 
 One snapshot file: every field of its front matter, with the same value, three of them under their shared names, and five facts about the file.
 
@@ -235,7 +237,7 @@ One snapshot file: every field of its front matter, with the same value, three o
 | `licence_class` | The class of its licence, from `tools/licences.toml`. |
 | `file_sha256` | The SHA-256 of the whole file, front matter and text. |
 | `taken_down` | The day the file's text was taken down, as `takedowns.json` gives it, or `null`. When given, the file holds its front matter only, and `text_sha256` is the hash of the text it held. |
-| Every other field | The front matter field of the same name: `provision`, `version`, `language`, `authentic`, `gazette`, `status`, `requested_by`, `title`, `publisher`, `url`, `retrieved`, `tier`, `licence`, `verification`, `extract`, `rank`, `raw_sha256`, `fetched_at`, `capture` and `capture_url`; and `first_published`, given only where the front matter gives it. |
+| Every other field | The front matter field of the same name: `provision`, `version`, `language`, `authentic`, `gazette`, `status`, `requested_by`, `title`, `publisher`, `url`, `retrieved`, `tier`, `licence`, `verification`, `extract`, `rank`, `raw_sha256`, `fetched_at`, `capture` and `capture_url`; and `first_published` and `requested_by_id`, each given only where the front matter gives it. |
 
 ### `texts-norm-entry/2`: a line of `manifest/<folder>/norms/<xx>.jsonl`
 
@@ -425,7 +427,7 @@ Clones and forks made before the rewrite keep what they hold. The project can as
 
 ## Examples
 
-The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; the norm entry of its Lighthouses Act, which the mirror holds as its gazette first published it; a capture of the French page of the act, made after its import; a cut entry of its Archives Act; a note entry of the later version of the wage act's section 3; the manifest files that list them; and the takedown list.
+The examples are made up. They describe Zedland, `ZZ`, a jurisdiction the project reserves for invented law: one section of its wage act in English, as front matter and as a manifest entry; the norm entry of its Lighthouses Act, which the mirror holds as its gazette first published it; a capture of the French page of the act, made after its import; a cut entry of its Archives Act; a note entry of the later version of the wage act's section 3; the manifest files that list them; and the takedown list. No file of the example gives `requested_by` or `requested_by_id`: an invented request would name a real account, which a reader could credit with a request it never made.
 
 The `ZZ` and `ZZ--harbour` folders of this repository hold the whole invented example, and the checks run on it like on any other text. Between them, their files show each case this contract describes: a version in two languages, a later version, an informative consolidated text, a repealed provision, a manual import, a child jurisdiction, in Zedland's Archives Act a wording that comes back after an amendment is undone (`archives-act/2`) and a section a court annulled (`archives-act/3`), a section whose effect is exhausted (`archives-act/5`), a capture that failed at import and was made the next day (the French text of `wage-act/3`), a text taken down (`archives-act/4`), a [marker](#markers) where the mirror holds no wording (`archives-act/6`), and in the Lighthouses Act a norm held as its gazette [first published](#first-published-wordings) it: a section held until the first change its record lists (`lighthouses-act/1`), a section a correction of errors corrected, which has a marker from the first day and no wording (`lighthouses-act/2`), and a section held until the act that repealed it by name (`lighthouses-act/3`). The example's cut entry, which `manifest/ZZ/cuts/34.jsonl` holds too, records what the Archives Act's cut left out: the wording that the marker of `archives-act/6` stands for, and section 7, which the cut left out whole. The example's note entry, which `manifest/ZZ/notes/9e.jsonl` holds too, keeps two notes beside the wording of `wage-act/3` from 2027-01-01: one whose class dates the version, and one that names the act that amended the section and went on to quote its earlier wording, which the note entry leaves out.
 
@@ -452,4 +454,5 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 - `texts-cut-entry/2`: `reason` may also be `corrected`, `changed-from-start` or `changed`, for a first-published wording. An entry written under version 1 is valid under version 2.
 - `texts-manifest-jurisdiction/5`: the files it lists hold `texts-snapshot-entry/4`, `texts-norm-entry/2` and `texts-cut-entry/2` lines.
 - `texts-note-entry/1`: new. The publisher's notes beside each wording, with the days their class and their words give, are an entry added beside the snapshot files. A takedown sets to `null` the text of the notes of the provision it takes down.
-- `texts-manifest-jurisdiction/6`: `note_files` lists the files of note entries.
+- `texts-snapshot/5` and `texts-snapshot-entry/5`: a snapshot that names the account that asked for it gives `requested_by_id`, the account's numeric id, after every other field, so that a reader names the account by a number that no other account can take. The import takes it from the event that carried the request. Front matter written under version 4 without a requester is valid under version 5, and no file changes: no snapshot named one.
+- `texts-manifest-jurisdiction/6`: `note_files` lists the files of note entries, and the snapshot files it lists hold `texts-snapshot-entry/5` lines.

@@ -116,11 +116,11 @@ repos:
       - id: check-github-issue-forms
       - id: check-github-issue-config
       - id: check-jsonschema
-        name: Validate the front matter example (contract texts-snapshot/4)
+        name: Validate the front matter example (contract texts-snapshot/5)
         files: ^schemas/examples/texts-snapshot\.json$
         args: [--schemafile, schemas/texts-snapshot.schema.json]
       - id: check-jsonschema
-        name: Validate the snapshot entry example (contract texts-snapshot-entry/4)
+        name: Validate the snapshot entry example (contract texts-snapshot-entry/5)
         files: ^schemas/examples/texts-snapshot-entry\.json$
         args: [--schemafile, schemas/texts-snapshot-entry.schema.json]
       - id: check-jsonschema

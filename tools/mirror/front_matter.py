@@ -59,9 +59,13 @@ FIELDS: tuple[tuple[str, Kind], ...] = (
     ("capture_url", Kind.BARE),
     ("sha256", Kind.BARE),
 )
-OPTIONAL: tuple[tuple[str, Kind], ...] = (("first_published", Kind.BOOLEAN),)
+OPTIONAL: tuple[tuple[str, Kind], ...] = (
+    ("first_published", Kind.BOOLEAN),
+    ("requested_by_id", Kind.INTEGER),
+)
 """Fields that come after every other, in this order, only in a snapshot that gives them:
-first_published, in a snapshot cut from a norm as its gazette first published it."""
+first_published, in a snapshot cut from a norm as its gazette first published it, and
+requested_by_id, in a snapshot that names the account that asked for it."""
 KINDS = dict(FIELDS + OPTIONAL)
 OPTIONAL_NAMES = tuple(name for name, _ in OPTIONAL)
 

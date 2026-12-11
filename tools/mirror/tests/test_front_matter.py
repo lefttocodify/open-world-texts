@@ -77,6 +77,7 @@ class Parse(unittest.TestCase):
         values = fixtures.fields(
             title='Salaire minimum: "taux" d' + chr(0x2019) + "heure",
             requested_by="ada-example",
+            requested_by_id=1234567,
             authentic=False,
             gazette="https://laws.zz.example/gazette/2026/4",
         )
@@ -159,6 +160,29 @@ class Parse(unittest.TestCase):
         self.assertEqual(
             front_matter.parse(wrong.encode())[1],
             ["line 25: 'first_published' must be true or false"],
+        )
+
+    def test_requested_by_id_comes_last_after_first_published_where_each_is_given(self) -> None:
+        values = fixtures.fields(requested_by="ada-example", requested_by_id=1234567)
+        front = front_matter.render(values).decode()
+        self.assertTrue(front.endswith(f"\nsha256: {values['sha256']}\nrequested_by_id: 1234567\n"))
+        both = {**values, "first_published": True}
+        lines = front_matter.render(both).decode().split("\n")[:-1]
+        self.assertEqual(lines[-2:], ["first_published: true", "requested_by_id: 1234567"])
+        for given in (values, both):
+            with self.subTest(given=sorted(given)):
+                fields, problems = front_matter.parse(front_matter.render(given))
+                self.assertEqual(problems, [])
+                self.assertEqual(fields, given)
+        swapped = "\n".join([*lines[:-2], lines[-1], lines[-2]]) + "\n"
+        self.assertEqual(
+            front_matter.parse(swapped.encode())[1],
+            ["line 26: expected no further field here, found 'first_published'"],
+        )
+        wrong = "\n".join([*lines[:-1], "requested_by_id: 12a"]) + "\n"
+        self.assertEqual(
+            front_matter.parse(wrong.encode())[1],
+            ["line 26: 'requested_by_id' must be a whole number written in digits"],
         )
 
     def test_problems_name_their_line(self) -> None:
