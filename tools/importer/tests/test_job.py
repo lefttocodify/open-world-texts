@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -351,18 +352,27 @@ class Collect(Run):
         super().setUp()
         self.site = Site(importer_fixtures.pages(*NORMS))
         self.branches: list[str] = []
+        self.origin = self.folder / "origin.git"
+        gitrepo.run(self.folder, "clone", "-q", "--bare", str(self.mirror), str(self.origin))
+        gitrepo.run(self.mirror, "remote", "add", "origin", str(self.origin))
 
-    def reach(self) -> job.Reach:
+    def reach(self, mirror: Path | None = None) -> job.Reach:
+        checkout = mirror or self.mirror
         return job.Reach(
             self.make_steps,
             lambda jurisdiction: list(importer_fixtures.listing(*NORMS)),
             lambda: self.branches,
+            lambda jurisdiction: importer.moved_norm_files(checkout, "origin", jurisdiction),
             lambda: "2026-12-10T09:00:00Z",
         )
 
-    def collect(self, environ: Mapping[str, str], result: Path | None = None) -> int:
+    def collect(
+        self, environ: Mapping[str, str], result: Path | None = None, mirror: Path | None = None
+    ) -> int:
         with contextlib.redirect_stdout(io.StringIO()):
-            return job.collect(self.mirror, self.laws, result or self.result, environ, self.reach())
+            return job.collect(
+                mirror or self.mirror, self.laws, result or self.result, environ, self.reach(mirror)
+            )
 
     def norm_files(self, *norms: str) -> list[str]:
         return sorted({importer.norm_file("ES", norm) for norm in norms})
@@ -397,6 +407,7 @@ class Collect(Run):
     def test_a_batch_with_nothing_due_opens_nothing(self) -> None:
         self.collect(self.environ(batch()))
         commit(self.mirror)
+        gitrepo.run(self.mirror, "push", "-q", "origin", "HEAD:main")
         again = self.folder / "again"
         self.output.unlink()
         asked = len(self.site.requests)
@@ -413,6 +424,57 @@ class Collect(Run):
         self.assertEqual(self.result_files(), self.norm_files(*left))
         details = json.loads((self.result / job.REQUEST).read_text(encoding="utf-8"))
         self.assertEqual(details["branch"], "collection/ES/79-d8-20261210T090000Z")
+
+    def test_a_batch_merged_after_the_run_started_is_not_recorded_again(self) -> None:
+        # Another run's batch of the first two norm files is merged into main
+        # after this run checked out main, and its branch is gone when this run
+        # plans: the files it changed on main hold its norms.
+        other = self.folder / "other"
+        gitrepo.run(self.folder, "clone", "-q", str(self.origin), str(other))
+        self.collect(self.environ(batch(2)), self.folder / "other-result", other)
+        commit(other)
+        gitrepo.run(other, "push", "-q", "origin", "HEAD:main")
+        merged = [norm for norm in NORMS if layout.shard(norm) in ("47", "64")]
+        self.assertEqual(len(merged), 2)
+        asked = len(self.site.requests)
+        self.collect(self.environ(batch()))
+        later = " ".join(url for _, url, _ in self.site.requests[asked:])
+        self.assertEqual([norm for norm in merged if f"/id/{norm}" in later], [])
+        left = [norm for norm in NORMS if norm not in merged]
+        self.assertEqual(self.result_files(), self.norm_files(*left))
+        details = json.loads((self.result / job.REQUEST).read_text(encoding="utf-8"))
+        self.assertEqual(details["branch"], "collection/ES/79-d8-20261210T090000Z")
+        self.assertIn(
+            "  waiting for open branches or for main: 2; left for later batches: 0",
+            (self.result / job.BODY).read_text(encoding="utf-8"),
+        )
+
+    def test_only_the_jurisdiction_s_norm_files_that_main_changed_count(self) -> None:
+        other = self.folder / "other"
+        gitrepo.run(self.folder, "clone", "-q", str(self.origin), str(other))
+        for name in (
+            "manifest/ES/norms/0a.jsonl",
+            "manifest/ZZ/norms/0b.jsonl",
+            "manifest/ES/cuts/0c.jsonl",
+            "manifest/ES/norms/notes.txt",
+            "ES/boe-a-2000-1/articulo-1@2000-02-01.es.md",
+        ):
+            (other / name).parent.mkdir(parents=True, exist_ok=True)
+            (other / name).write_text("{}\n", encoding="utf-8")
+        commit(other)
+        gitrepo.run(other, "push", "-q", "origin", "HEAD:main")
+        self.assertEqual(importer.moved_norm_files(self.mirror, "origin", "ES"), {"0a"})
+        self.assertEqual(importer.moved_norm_files(self.mirror, "origin", "ZZ"), {"0b"})
+        self.assertEqual(importer.moved_norm_files(other, "origin", "ES"), set())
+        with self.assertRaisesRegex(importer.ImportRefusedError, "not a remote's name"):
+            importer.moved_norm_files(self.mirror, "--upload-pack=x", "ES")
+
+    def test_a_run_that_cannot_fetch_main_is_refused_before_it_fetches_a_norm(self) -> None:
+        shutil.rmtree(self.origin)
+        with self.assertRaisesRegex(gitrepo.GitError, "git fetch"):
+            self.collect(self.environ(batch()))
+        self.assertEqual(self.site.requests, [])
+        self.assertFalse(self.result.exists())
 
     def test_a_batch_is_started_by_hand_with_a_limit(self) -> None:
         refused = (

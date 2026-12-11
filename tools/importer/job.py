@@ -412,6 +412,8 @@ class Reach:
     """Fetches the list of a jurisdiction's collection."""
     branches: Callable[[], list[str]]
     """Lists the branches of this repository on GitHub."""
+    moved: Callable[[str], set[str]]
+    """Fetches main, and returns a jurisdiction's norm files it changed since the checkout."""
     now: Callable[[], str]
     """Tells the time, YYYY-MM-DDTHH:MM:SSZ."""
 
@@ -431,7 +433,11 @@ def live_reach(mirror: Path, laws: Path, environ: Mapping[str, str]) -> Reach:
         return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
     return Reach(
-        live_steps(mirror, environ), listed, lambda: importer.open_branches(mirror, "origin"), now
+        live_steps(mirror, environ),
+        listed,
+        lambda: importer.open_branches(mirror, "origin"),
+        lambda jurisdiction: importer.moved_norm_files(mirror, "origin", jurisdiction),
+        now,
     )
 
 
@@ -513,11 +519,14 @@ def collect(
     """Record a batch of a collection's norms, and leave what changed in the result folder.
 
     Without the evidence store's secrets or the mirror's GitHub App, the run is a dry
-    run, as for an import.
+    run, as for an import. The batch leaves alone the norm files that open
+    branches may change and those main has changed since the run's checkout.
 
     Raises:
         JobError, importer.ImportRefusedError and the errors of the collection:
             the request or the batch is refused.
+        gitrepo.GitError: git cannot list the open branches or fetch main;
+            no norm's page is fetched and nothing is recorded.
     """
     event = json.loads(Path(environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     batch = read_batch(environ.get("GITHUB_EVENT_NAME", ""), event)
@@ -528,7 +537,13 @@ def collect(
     steps = world.make_steps(spec, False, False)
     started_at = world.now()
     listed = tuple(world.listed(batch.jurisdiction))
-    held = frozenset(collection.held_shards(world.branches(), batch.jurisdiction))
+    # The run checked out main as it was when the run was started. The open
+    # branches are listed before main is fetched as it stands now: a batch
+    # merged in between is then held by its branch or by the files it changed
+    # on main, and none is recorded again from the checkout's older entries.
+    branches = world.branches()
+    moved = world.moved(batch.jurisdiction)
+    held = frozenset(collection.held_shards(branches, batch.jurisdiction) | moved)
     order = importer.Order(
         batch.jurisdiction, listed, held, batch.limit, importer.deadline(COLLECTION_MINUTES)
     )

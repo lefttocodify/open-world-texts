@@ -894,7 +894,8 @@ class Order:
     listed: tuple[adapter.Listed, ...]
     """The collection's list, as the publisher gives it."""
     held: frozenset[str]
-    """The norm files that open branches may change, which the run leaves alone."""
+    """The norm files the run leaves alone: those open branches may change, and those main has
+    changed since the checkout."""
     limit: int = BATCH
     """The most norms to fetch, in whole norm files."""
     time_is_up: Callable[[], bool] = field(default=lambda: False)
@@ -939,10 +940,11 @@ def collect(order: Order, mirror: Path, laws: Path, steps: Steps) -> Collected:
     """Record a batch of a collection's norms in a checkout of the mirror, without cutting them.
 
     The batch is the plan of collection.py: whole norm files, in order, that
-    no open branch holds, with norms whose current raw copy may have no norm
-    entry. A norm the run cannot record is listed with the reason, and the run
-    goes on, unless it has refused too many in a row or its time is up. The new
-    entries are written together, and the mirror's checks then judge them.
+    no open branch holds and main has not changed since the checkout, with
+    norms whose current raw copy may have no norm entry. A norm the run cannot
+    record is listed with the reason, and the run goes on, unless it has
+    refused too many in a row or its time is up. The new entries are written
+    together, and the mirror's checks then judge them.
 
     Raises:
         ImportRefusedError: the jurisdiction has no publisher format, its
@@ -1051,7 +1053,7 @@ def collected_summary(done: Collected) -> list[str]:
     lines = [
         f"{done.jurisdiction}: {done.listed} norms on the publisher's list, {plan.due} to fetch",
         f"  this batch: {files}, {len(plan.norms)} norms to fetch",
-        f"  waiting for open branches: {plan.held}; left for later batches: {later}",
+        f"  waiting for open branches or for main: {plan.held}; left for later batches: {later}",
         f"  fetched: {len(done.entries) + len(done.unchanged)} norms, {done.fetched} bytes",
         f"  new norm entries: {len(done.entries)}, in {len(done.shards)} norm files",
         f"  unchanged, the current entry names the same raw copy: {len(done.unchanged)}",
@@ -1088,6 +1090,36 @@ def open_branches(mirror: Path, remote: str) -> list[str]:
         if ref.startswith("refs/heads/"):
             names.append(ref.removeprefix("refs/heads/"))
     return names
+
+
+NORM_FILE_RE = re.compile(r"[0-9a-f]{2}\.jsonl")
+"""The name of a file of norm entries: its two hexadecimal characters."""
+
+
+def moved_norm_files(mirror: Path, remote: str, jurisdiction: str) -> set[str]:
+    """Return the norm files of a jurisdiction that the remote's main changed since the checkout.
+
+    It fetches main as it stands when the batch is planned. A batch merged
+    after the checkout was made has changed the norm files it wrote, and they
+    count as taken, as an open branch's do, so that no norm of them is
+    recorded again from the checkout's older entries.
+
+    Raises:
+        ImportRefusedError: the remote's name starts with a hyphen.
+        gitrepo.GitError: git cannot fetch main or compare it with the checkout.
+    """
+    if remote.startswith("-"):
+        message = f"'{remote}' is not a remote's name"
+        raise ImportRefusedError(message)
+    gitrepo.run(mirror, "fetch", "--quiet", "--no-tags", remote, "main")
+    folder = f"{layout.MANIFEST_FOLDER}/{layout.folder_of(jurisdiction)}/norms/"
+    moved: set[str] = set()
+    for change in gitrepo.changes(mirror, "HEAD", "FETCH_HEAD"):
+        for path in (change.path, change.new_path):
+            name = path.removeprefix(folder)
+            if path.startswith(folder) and NORM_FILE_RE.fullmatch(name):
+                moved.add(name[:2])
+    return moved
 
 
 def recapture(
@@ -1277,11 +1309,14 @@ def _collection(arguments: argparse.Namespace) -> int:
     keep = evidence.open_store(arguments.store, mirror, os.environ)
     entry = registry.load(arguments.laws, arguments.jurisdiction)
     listed = list_norms(entry, chosen, fetch.load_limits(mirror))
+    # The open branches are listed before main is fetched: a batch merged in
+    # between is then held by its branch or by the files it changed on main.
     branches = open_branches(mirror, arguments.remote)
+    moved = moved_norm_files(mirror, arguments.remote, arguments.jurisdiction)
     order = Order(
         arguments.jurisdiction,
         tuple(listed),
-        frozenset(collection.held_shards(branches, arguments.jurisdiction)),
+        frozenset(collection.held_shards(branches, arguments.jurisdiction) | moved),
         arguments.limit,
         deadline(arguments.minutes),
     )
