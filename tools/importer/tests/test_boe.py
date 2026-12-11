@@ -53,10 +53,12 @@ def article(number: str, *versions: str, kind: str = "precepto", titulo: str = "
     return f"{head}{''.join(versions)}</bloque>"
 
 
-def version(day: str, *paragraphs: str, norm: str = "BOE-A-2020-1") -> str:
+def version(
+    day: str, *paragraphs: str, norm: str = "BOE-A-2020-1", published: str = "20200102"
+) -> str:
     """Return a version of a made-up block, its paragraphs given as XML."""
     when = f' fecha_vigencia="{day}"' if day else ""
-    head = f'<version id_norma="{norm}" fecha_publicacion="20200102"{when}>'
+    head = f'<version id_norma="{norm}" fecha_publicacion="{published}"{when}>'
     return f"{head}{''.join(paragraphs)}</version>"
 
 
@@ -312,26 +314,44 @@ class Rules(unittest.TestCase):
                 "the page's last wording, of 2024-08-06, is kept from 2024-08-22; 1 other "
                 "wording is not cut",
             ),
-            # A decree-law's wording, repealed before its day came, then the wording before it
-            # and the one that took its place, as the Social Security Act's article 274: the
-            # decree-law's wording is not cut.
-            "a repealed decree-law": (
+            # A decree-law's wording for a later day, then a wording from before that day that
+            # is not the one listed before the decree-law's, as the Social Security Act's
+            # article 275: the page does not say that the decree-law was undone.
+            "a decree-law's wording, then another one from before its day": (
                 (
                     version("20200103", heading("1"), p("Uno.")),
                     version("20210101", heading("1"), p("Dos."), norm="BOE-A-2020-2"),
-                    version("20240601", heading("1"), p("Tres."), norm="BOE-A-2023-3"),
-                    version("20240112", heading("1"), p("Dos."), norm="BOE-A-2024-4"),
-                    version("20240523", heading("1"), p("Cuatro."), norm="BOE-A-2024-5"),
+                    version(
+                        "20240601",
+                        heading("1"),
+                        p("Tres."),
+                        norm="BOE-A-2023-3",
+                        published="20231220",
+                    ),
+                    version(
+                        "20240112",
+                        heading("1"),
+                        p("Dos bis."),
+                        norm="BOE-A-2024-4",
+                        published="20240112",
+                    ),
+                    version(
+                        "20240523",
+                        heading("1"),
+                        p("Cuatro."),
+                        norm="BOE-A-2024-5",
+                        published="20240522",
+                    ),
                 ),
                 [
                     ("2020-01-03", "Uno.", "BOE-A-2020-1"),
                     ("2021-01-01", "Dos.", "BOE-A-2020-2"),
-                    ("2024-05-23", None, "BOE-A-2024-5"),
+                    ("2024-01-12", None, "BOE-A-2024-4"),
                     ("2024-06-01", "Cuatro.", "BOE-A-2024-5"),
                 ],
-                "a marker from 2024-05-23 says that the mirror holds no wording from then, and "
-                "the page's last wording, of 2024-05-23, is kept from 2024-06-01; 1 other "
-                "wording is not cut",
+                "a marker from 2024-01-12 says that the mirror holds no wording from then, and "
+                "the page's last wording, of 2024-05-23, is kept from 2024-06-01; 2 other "
+                "wordings are not cut",
             ),
             "two wordings listed the wrong way round": (
                 (
@@ -382,6 +402,111 @@ class Rules(unittest.TestCase):
                 [marker] = [v for v in cut.versions if v.status == "not-held"]
                 self.assertEqual((marker.title, marker.text), (None, ""))
                 self.assertEqual({v.status for v in cut.versions if v is not marker}, {"in-force"})
+
+    def test_a_version_that_a_later_norm_undid_is_not_cut(self) -> None:
+        # Each case: the versions in page order, each with its day, text, norm and the day the
+        # norm was published, then the versions cut, then the days of the versions undone.
+        uno = ("20200103", "Uno.", "BOE-A-2020-1", "20200102")
+        cases = {
+            # A decree-law's wording for 1 June 2024, repealed on 12 January before its day came,
+            # then the wording of another decree-law, as the Social Security Act's article 274.
+            "a decree-law repealed before its day came": (
+                [
+                    uno,
+                    ("20210101", "Dos.", "BOE-A-2020-2", "20201231"),
+                    ("20240601", "Tres.", "BOE-A-2023-3", "20231220"),
+                    ("20240112", "Dos.", "BOE-A-2024-4", "20240112"),
+                    ("20240523", "Cuatro.", "BOE-A-2024-5", "20240522"),
+                ],
+                [
+                    ("2020-01-03", "Uno.", "BOE-A-2020-1"),
+                    ("2021-01-01", "Dos.", "BOE-A-2020-2"),
+                    ("2024-05-23", "Cuatro.", "BOE-A-2024-5"),
+                ],
+                [("2024-06-01", "2024-01-12")],
+            ),
+            # The same, where the repeal that took the place of the decree-law's has its words,
+            # as the Social Security Act's twenty-seventh additional provision: folded with the
+            # decree-law's, the repeal would be kept from the decree-law's day.
+            "a repeal repealed before its day came, then made again for a later day": (
+                [
+                    uno,
+                    ("20240601", "(Derogado)", "BOE-A-2023-3", "20231220"),
+                    ("20240112", "Uno.", "BOE-A-2024-4", "20240112"),
+                    ("20241101", "(Derogado)", "BOE-A-2024-5", "20240522"),
+                ],
+                [
+                    ("2020-01-03", "Uno.", "BOE-A-2020-1"),
+                    ("2024-11-01", "(Derogado)", "BOE-A-2024-5"),
+                ],
+                [("2024-06-01", "2024-01-12")],
+            ),
+            # A decree-law's wording, its repeal, then a later decree-law that gives the wording
+            # again from the first one's day, as the Social Security Act's thirty-fifth
+            # transitional provision: the wording the repeal gave back is not cut.
+            "a wording made again from before its repeal": (
+                [
+                    uno,
+                    ("20251229", "Dos.", "BOE-A-2025-2", "20251224"),
+                    ("20260128", "Uno.", "BOE-A-2026-3", "20260128"),
+                    ("20251229", "Dos.", "BOE-A-2026-4", "20260204"),
+                ],
+                [("2020-01-03", "Uno.", "BOE-A-2020-1"), ("2025-12-29", "Dos.", "BOE-A-2026-4")],
+                [("2026-01-28", "2025-12-29")],
+            ),
+            # The version listed after the decree-law's was published first: the page does not
+            # say that it undid the decree-law, and the wordings are cut as ever.
+            "a version published before the one listed before it": (
+                [
+                    uno,
+                    ("20240601", "Dos.", "BOE-A-2024-2", "20240501"),
+                    ("20240112", "Uno.", "BOE-A-2023-3", "20231201"),
+                ],
+                [("2020-01-03", "Uno.", "BOE-A-2020-1"), ("2024-06-01", "Dos.", "BOE-A-2024-2")],
+                [],
+            ),
+            # The version listed after it gives a wording other than the one before it: the
+            # page does not say which wording was in force when.
+            "a version that gives back another wording": (
+                [
+                    uno,
+                    ("20240601", "Dos.", "BOE-A-2023-2", "20231220"),
+                    ("20240112", "Uno bis.", "BOE-A-2024-3", "20240112"),
+                ],
+                [
+                    ("2020-01-03", "Uno.", "BOE-A-2020-1"),
+                    ("2024-01-12", None, "BOE-A-2024-3"),
+                    ("2024-06-01", "Uno bis.", "BOE-A-2024-3"),
+                ],
+                [],
+            ),
+        }
+        for name, (listed, expected, undone) in cases.items():
+            with self.subTest(name):
+                versions = [
+                    version(day, heading("1"), p(text), norm=norm, published=published)
+                    for day, text, norm, published in listed
+                ]
+                cut = boe.cut(page(article("1", *versions)), RETRIEVED)
+                self.assertEqual(
+                    [
+                        (
+                            v.version,
+                            None if v.status == "not-held" else v.text.split("\n\n")[1].strip(),
+                            v.gazette.rsplit("=", 1)[1] if v.gazette else None,
+                        )
+                        for v in cut.versions
+                    ],
+                    expected,
+                )
+                self.assertEqual(
+                    [problem for problem in cut.problems if "undone" in problem],
+                    [
+                        f"a1 (Artículo 1): version {day} is undone by the version of {later}, "
+                        "published later, which gives back the wording before it; not cut"
+                        for day, later in undone
+                    ],
+                )
 
     def test_no_wording_follows_the_marker_when_the_page_s_last_wording_is_left_out(self) -> None:
         # The page's last wording holds an image: the wording listed before it lacks its
