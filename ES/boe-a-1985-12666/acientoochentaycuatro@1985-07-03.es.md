@@ -1,0 +1,30 @@
+---
+provision: boe-a-1985-12666/acientoochentaycuatro
+version: 1985-07-03
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-1985-12666
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: 9a4227150c63f472f3f532f63ea63429f2b06f8ee4158c7efd8062d9e4f62e59
+---
+Artículo ciento ochenta y cuatro
+
+1. Sin perjuicio de lo dispuesto en los artículos anteriores, todos los días del año y todas las horas serán hábiles para la instrucción de las causas criminales, sin necesidad de habilitación especial.
+
+2. Los días y horas inhábiles podrán habilitarse por el Juez o Tribunal, con sujeción a lo dispuesto en las leyes procesales.

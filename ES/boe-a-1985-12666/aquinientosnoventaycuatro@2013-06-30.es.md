@@ -1,0 +1,36 @@
+---
+provision: boe-a-1985-12666/aquinientosnoventaycuatro
+version: 2013-06-30
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2013-7061
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: 1d5c74659ce3521ed7a19ed025bb6be0f3dffb2453327eb42101b1969f52982f
+---
+Artículo 594.
+
+1. El Presidente del Tribunal Supremo y del Consejo General del Poder Judicial estará asistido por un Director de Gabinete de la Presidencia, nombrado y cesado libremente por él.
+
+2. Sólo podrán desempeñar el cargo de Director de Gabinete de la Presidencia un Magistrado del Tribunal Supremo o aquellos miembros de la carrera judicial o juristas de reconocida competencia que reúnan los requisitos legalmente exigidos para poder acceder a la categoría de Magistrado del Tribunal Supremo.
+
+3. El Director del Gabinete de la Presidencia auxiliará al Presidente en sus funciones, ejercerá aquellas otras que le encomiende el Presidente y dirigirá los Servicios de Secretaría de Presidencia, tanto del Tribunal Supremo como del Consejo General del Poder Judicial.
+
+4. Mientras desempeñe el cargo, el Director del Gabinete de la Presidencia tendrá, a efectos representativos, la consideración de Magistrado del Tribunal Supremo.
+
+5. El Reglamento de Organización y Funcionamiento del Consejo General del Poder Judicial determinará la estructura y funcionamiento del Gabinete de la Presidencia.

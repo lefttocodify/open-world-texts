@@ -1,0 +1,30 @@
+---
+provision: boe-a-1985-12666/acientoochentaydos
+version: 1985-07-03
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-1985-12666
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: e9def2729b0d74540f3e2c1494569066032789b4e07c72899f72a80c5b37b97f
+---
+Artículo ciento ochenta y dos
+
+1. Son inhábiles los domingos, los días de fiesta nacional y los festivos a efectos laborales en la respectiva Comunidad Autónoma o localidad.
+
+2. Son horas hábiles desde las ocho de la mañana a las ocho de la tarde, salvo que la ley disponga lo contrario.

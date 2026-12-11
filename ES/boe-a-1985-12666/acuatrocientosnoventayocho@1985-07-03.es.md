@@ -1,0 +1,32 @@
+---
+provision: boe-a-1985-12666/acuatrocientosnoventayocho
+version: 1985-07-03
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-1985-12666
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: 394657db1a327ab95d4fc19a0ad2b123f4b5d941ab5e8f0bc3d18ce566a9db5c
+---
+Artículo cuatrocientos noventa y ocho
+
+1. Los Médicos Forenses desempeñarán funciones de asistencia técnica a los Juzgados, Tribunales y Fiscalías en las materias de su disciplina profesional, con sujeción, en su caso, a lo establecido en las leyes procesales.
+
+2. Les corresponderá, también con arreglo a lo que disponen dichas leyes, la asistencia o vigilancia facultativa de los detenidos lesionados o enfermos que se hallaren bajo la jurisdicción de aquéllos, en los supuestos y en la forma que determinen las leyes.
+
+3. Los Médicos Forenses se abstendrán de intervenir como particulares en los casos que pudieren tener relación con sus funciones.

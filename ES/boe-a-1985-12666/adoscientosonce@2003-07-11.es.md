@@ -1,0 +1,34 @@
+---
+provision: boe-a-1985-12666/adoscientosonce
+version: 2003-07-11
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2003-13812
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: e909015c39944611702a0d37df5387e5a1e9c6718f15743f0607a90f8442d060
+---
+Artículo doscientos once
+
+1. Cuando en una población no hubiere otro Juez de la misma clase la sustitución corresponderá a Juez de clase distinta.
+
+2. También sustituirán los de distinto orden jurisdiccional, aun existiendo varios Jueces pertenecientes al mismo, cuando se agotaren las posibilidades de sustitución entre ellos.
+
+3. Corresponderá a los Jueces de Primera Instancia e Instrucción la sustitución de los Jueces de los demás órdenes jurisdiccionales y de los Jueces de Menores, cuando no haya posibilidad de que la sustitución se efectúe entre los del mismo orden.
+
+La sustitución de los Jueces de lo Penal corresponderá, en el caso del artículo 89, a los de Primera Instancia. En los demás casos, los Jueces de lo Penal e, igualmente, los de Primera Instancia e Instrucción serán sustituidos por los Jueces de lo Mercantil, de Menores, de lo Contencioso-administrativo y de lo Social, según el orden que establezca la Sala de Gobierno del Tribunal Superior de Justicia.

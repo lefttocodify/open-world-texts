@@ -1,0 +1,34 @@
+---
+provision: boe-a-1985-12666/atrescientostreintayocho
+version: 2019-01-18
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2018-17987
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: 489fdafa417ee636443f7bada5f9874c59e2a4c6ac6e6ef050e3831ba8587611
+---
+Artículo 338.
+
+Los Presidentes de la Audiencia Nacional, de los Tribunales Superiores de Justicia, de las Audiencias, de Sala de la Audiencia Nacional y de Sala de los Tribunales Superiores de Justicia, cesarán por alguna de las causas siguientes:
+
+1.º Por expiración de su mandato, salvo que sean confirmados por un único mandato de otros cinco años.
+
+2.º Por dimisión, aceptada por el Consejo General.
+
+3.º Por resolución acordada en expediente disciplinario.

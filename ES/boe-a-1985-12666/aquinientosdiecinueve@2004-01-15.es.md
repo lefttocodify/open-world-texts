@@ -1,0 +1,44 @@
+---
+provision: boe-a-1985-12666/aquinientosdiecinueve
+version: 2004-01-15
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2003-23644
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: 1c7bb7fd3fd0683fa45f695bdfc490d035225128954058d68f7c846e879d663c
+---
+Artículo 519.
+
+1. La cuantía de las retribuciones básicas será igual para cada uno de los cuerpos, con independencia del lugar de prestación de los servicios o del puesto que se desempeñe, y vendrán determinadas en la Ley de Presupuestos Generales del Estado para cada año, en función de la especialidad de los Cuerpos al servicio de la Administración de Justicia.
+
+La cuantía por antigüedad consistirá en un cinco por ciento del sueldo por cada tres años de servicio.
+
+Cuando un funcionario preste sus servicios sucesivamente en diferentes cuerpos, percibirá los trienios devengados en los mismos, con el valor correspondiente al cuerpo en el que se perfeccionaron.
+
+Cuando un funcionario cambie de cuerpo antes de completar un trienio, la fracción de tiempo transcurrida se considerará como tiempo de servicios prestados en el nuevo.
+
+Los funcionarios tendrán derecho a percibir dos pagas extraordinarias al año por importe, cada una de ellas, de una mensualidad de sueldo y antigüedad y, en su caso, una cantidad proporcional del complemento general del puesto en los términos que se fijen por ley para la Administración de Justicia, que se harán efectivas en los meses de junio y diciembre, siempre que los perceptores estuvieran en servicio activo o con derecho a devengo del sueldo el día primero de los meses indicados.
+
+2. A efectos de complemento general de puesto, mediante real decreto se determinarán los puestos tipo de las distintas unidades que integran las Oficinas judiciales, así como otros servicios no jurisdiccionales, estableciéndose las valoraciones de cada uno de ellos. La cuantía se fijará en la Ley de Presupuestos Generales del Estado.
+
+3. La cuantía individualizada del complemento específico se fijará por el Ministerio de Justicia o el órgano competente de la comunidad autónoma, previa negociación con las organizaciones sindicales en sus respectivos ámbitos, al elaborar las relaciones de puestos de trabajo en función de la valoración de las condiciones particulares de los mismos. Todos los puestos de trabajo tendrán asignado un complemento específico. En ningún caso podrá asignarse más de un complemento específico a un puesto de trabajo.
+
+4. Corresponde al Ministerio de Justicia o al órgano competente de la comunidad autónoma, en sus respectivos ámbitos, la concreción individual de las cuantías del complemento de productividad y la determinación de los funcionarios con derecho a su percepción, de acuerdo con los criterios de distribución que se establezcan para los diferentes programas y objetivos. Por las citadas autoridades se establecerán fórmulas de participación de los representantes sindicales en su determinación concreta y el control formal de la asignación.
+
+5. El Ministerio de Justicia y el órgano competente de las comunidades autónomas, en sus respectivos ámbitos, procederán a la asignación individual de las cuantías de las gratificaciones y a la determinación de los criterios para su percepción.

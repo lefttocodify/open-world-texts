@@ -1,0 +1,42 @@
+---
+provision: boe-a-1985-12666/acuatrocientoscincuenta
+version: 2004-01-15
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2003-23644
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: 7c7db5f00dadb2aa1aee4f1c231f1de9af21381b1c3080f3927928a4510200da
+---
+Artículo 450.
+
+1. La provisión de puestos de trabajo se llevará a cabo por el procedimiento de concurso, que será el sistema ordinario de provisión.
+
+Cuando se trate de puestos de carácter directivo o de especial responsabilidad, podrán cubrirse por el procedimiento de libre designación.
+
+El nombramiento de secretarios judiciales para puestos de trabajo radicados en el ámbito territorial de una comunidad autónoma con competencias asumidas, que hayan de cubrirse por este procedimiento, requerirá el informe previo del órgano competente de dicha comunidad.
+
+En todo caso, el sistema de provisión deberá estar determinado en las correspondientes relaciones de puestos de trabajo.
+
+2. Excepcionalmente y cuando las necesidades del servicio lo requieran, los puestos de trabajo también podrán cubrirse de forma temporal mediante adscripción provisional o en comisión de servicios.
+
+3. Reglamentariamente se establecerán las normas y requisitos a los que habrán de ajustarse los procedimientos de provisión de puestos de trabajo.
+
+En todo caso, para poder concursar deberá haber transcurrido un período mínimo de dos años, a contar desde la fecha de la resolución por la que se convocó el concurso de traslados en el que el funcionario obtuvo su último destino definitivo, desde el que participa, o desde la fecha de la resolución en la que se le adjudicó destino definitivo, si se trata de funcionarios de nuevo ingreso. Los secretarios judiciales que no tenga destino definitivo, obligados a participar en los concursos de acuerdo con la normativa vigente, están excluidos de esta limitación temporal.
+
+4. En aquellas comunidades autónomas que gocen de derecho civil, foral o especial, y de idioma oficial propios, el conocimiento de los mismos se valorará como mérito.

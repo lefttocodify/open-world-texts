@@ -1,0 +1,32 @@
+---
+provision: boe-a-1985-12666/adoscientosonce
+version: 1985-07-03
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-1985-12666
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: 75af46d07b10ece53865b19fe1004bf2eea470b84122daf50ba14f50ca86ff11
+---
+Artículo doscientos once
+
+1. Cuando en una población sólo existiere un Juez de un determinado orden jurisdiccional, será sustituido por el titular de cualquiera de los restantes.
+
+2. También sustituirán los de distinto orden jurisdiccional, aun existiendo varios Jueces pertenecientes al mismo, cuando se agotaren las posibilidades de sustitución entre ellos.
+
+3. Corresponderá a los Jueces de Primera Instancia e Instrucción la sustitución de los demás ordenes jurisdiccionales. La de aquéllos corresponderá a los Jueces de lo Contencioso-administrativo y de lo Social, según el orden que establezca la Sala de Gobierno del Tribunal Superior de Justicia.

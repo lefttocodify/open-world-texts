@@ -1,0 +1,28 @@
+---
+provision: boe-a-1985-12666/acuatrocientossesenta
+version: 2004-01-15
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2003-23644
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T08:45:13Z
+capture: failed
+capture_url:
+sha256: 3fdf9bb4fc003c9dfeb129d41bf45ec9f740c4f761ca7ac3c17ed121327b1980
+---
+Artículo 460.
+
+Los secretarios judiciales colaborarán con la Administración tributaria en la gestión de los tributos que les sea encomendada en la normativa específica.
