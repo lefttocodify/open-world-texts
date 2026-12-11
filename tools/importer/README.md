@@ -180,6 +180,8 @@ A format for first publications, `FirstPublished` in the same file, gives the li
 
 An adapter writes nothing and reaches nothing: the import fetches, and the adapter reads what was fetched. It is written from the publisher's own documentation, and tested on real raw copies kept as fixtures with the credit the publisher asks for.
 
+[SKILL.md](SKILL.md) gives the steps of writing one, for a person or an agent, from what has to be there first to what a maintainer does after it merges.
+
 ## Spain: the Boletín Oficial del Estado
 
 [`boe.py`](boe.py) reads the consolidated legislation of the Agencia Estatal Boletín Oficial del Estado, following the agency's documentation of its open data interface, *API para el acceso a la colección de Legislación Consolidada* (version of 2 September 2025). Its conditions of reuse, and the credit they ask for, are in [`NOTICE`](../../NOTICE).

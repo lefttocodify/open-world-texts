@@ -18,7 +18,7 @@ Most text comes from the import workflow, so to get a text into the mirror, [ask
 
 ## Maintenance
 
-Changes to contract 1, the tools, CI or the documents. A change to the contract updates its schema, its example, `schemas/README.md` and the tools that read it, in one pull request. Open an issue first for anything larger than a fix.
+Changes to contract 1, the tools, CI or the documents. A change to the contract updates its schema, its example, `schemas/README.md` and the tools that read it, in one pull request. Open an issue first for anything larger than a fix. To bring in the texts of a publisher whose pages the import cannot read yet, follow [tools/importer/SKILL.md](tools/importer/SKILL.md).
 
 Security problems and takedown requests go privately to the maintainers, as [SECURITY.md](SECURITY.md) says, not in an issue here.
 
