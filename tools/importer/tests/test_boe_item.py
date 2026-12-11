@@ -47,15 +47,19 @@ def item(
     *later: str,
     first: str = "20000201",
     ended: str = "",
-    articles: int = 3,
     earlier: str = "",
     norm: str = NORM,
+    body: str | None = None,
 ) -> bytes:
-    """Return an item of the gazette with a record of later references and some articles."""
-    body = "".join(
-        f'<p class="articulo">Artículo {number}.</p><p class="parrafo">Texto {number}.</p>'
-        for number in range(1, articles + 1)
-    )
+    """Return an item of the gazette with a record of later references and three articles.
+
+    The body, when given, is the text between the preamble and the closing formula instead.
+    """
+    if body is None:
+        body = "".join(
+            f'<p class="articulo">Artículo {number}.</p><p class="parrafo">Texto {number}.</p>'
+            for number in range(1, 4)
+        )
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<documento fecha_actualizacion="20241015100000"><metadatos>'
@@ -91,6 +95,30 @@ def earlier(norm: str, word: str, words: str) -> str:
 
 def article(number: int) -> str:
     return f"{NORM.lower()}/articulo-{number}"
+
+
+ORDINALS = ("Primera", "Segunda", "Tercera", "Cuarta", "Quinta")
+
+
+def dispositions(*groups: tuple[str, int]) -> str:
+    """Return a norm's text: one article, then under each heading that many dispositions."""
+    body = '<p class="articulo">Artículo 1.</p><p class="parrafo">Texto 1.</p>'
+    for heading, count in groups:
+        body += f'<p class="capitulo">{heading}</p>'
+        body += "".join(
+            f'<p class="articulo">{ordinal}.</p><p class="parrafo">Texto.</p>'
+            for ordinal in ORDINALS[:count]
+        )
+    return body
+
+
+def texts(cut: adapter.Cut) -> dict[str, str]:
+    """Return each provision's first wording, by its last level."""
+    return {
+        version.provision.rsplit("/", 1)[-1]: version.text
+        for version in cut.versions
+        if version.status != layout.NOT_HELD
+    }
 
 
 class Links(unittest.TestCase):
@@ -303,7 +331,7 @@ class Rule(unittest.TestCase):
         correction = item(
             first="",
             norm="BOE-A-2000-7",
-            articles=0,
+            body="",
             earlier=earlier(NORM, "CORRECCIÓN de errores", "la Ley 1/2000, de 3 de enero"),
         ).replace(
             b'<p class="parrafo">Pre\xc3\xa1mbulo.</p>',
@@ -364,6 +392,206 @@ class Rule(unittest.TestCase):
     def test_a_norm_not_yet_in_force_says_so(self) -> None:
         cut = self.cut(item(first="20270101"))
         self.assertEqual({v.status for v in cut.versions}, {"not-yet-in-force"})
+
+    def marked(self, words: str, word: str = "SE MODIFICA") -> set[str]:
+        """Return the provisions that one change with these words marks, by their last level."""
+        body = dispositions(
+            ("DISPOSICIONES ADICIONALES", 3),
+            ("DISPOSICIONES TRANSITORIAS", 3),
+            ("DISPOSICIONES FINALES", 5),
+        )
+        cut = self.cut(item(reference("BOE-A-2005-9", word, words), body=body))
+        return {
+            version.provision.rsplit("/", 1)[-1]
+            for version in cut.versions
+            if version.status == layout.NOT_HELD
+        }
+
+    def test_a_disposition_the_record_names_by_number_is_the_one_of_that_ordinal(self) -> None:
+        for words, marked in (
+            ("la disposición transitoria 2", {"disposicion-transitoria-segunda"}),
+            ("la disposición adicional 3.2.c)", {"disposicion-adicional-tercera"}),
+            (
+                "las disposiciones adicionales 1 y 3",
+                {"disposicion-adicional-primera", "disposicion-adicional-tercera"},
+            ),
+            ("la disposición final tercera", {"disposicion-final-tercera"}),
+        ):
+            with self.subTest(words):
+                self.assertEqual(self.marked(f"{words}, por Ley 9/2005, de 7 de junio"), marked)
+
+    def test_a_list_of_dispositions_may_change_kind_span_some_and_go_on_after_la(self) -> None:
+        for words, marked in (
+            (
+                "las disposiciones adicional 2, transitoria 3",
+                {"disposicion-adicional-segunda", "disposicion-transitoria-tercera"},
+            ),
+            (
+                "las disposiciones finales 2 a 4",
+                {
+                    "disposicion-final-segunda",
+                    "disposicion-final-tercera",
+                    "disposicion-final-cuarta",
+                },
+            ),
+            (
+                "las disposiciones finales 1 y 2, y con los efectos indicados, la 5",
+                {
+                    "disposicion-final-primera",
+                    "disposicion-final-segunda",
+                    "disposicion-final-quinta",
+                },
+            ),
+            (
+                "las disposiciones transitorias y finales",
+                {
+                    *(f"disposicion-transitoria-{n}" for n in ("primera", "segunda", "tercera")),
+                    *(f"disposicion-final-{n}" for n in ("primera", "segunda", "tercera")),
+                    "disposicion-final-cuarta",
+                    "disposicion-final-quinta",
+                },
+            ),
+        ):
+            with self.subTest(words):
+                self.assertEqual(self.marked(f"{words}, por Ley 9/2005, de 7 de junio"), marked)
+
+    def test_the_grounds_of_a_judgment_name_no_provision(self) -> None:
+        words = (
+            "en el recurso 10/2003, en relación con la disposición adicional 2, que el párrafo 2 "
+            "es inconstitucional y nulo en sentido del F.J.9, y el párrafo 3 es constitucional en "
+            "el sentido del F.J.8, por Sentencia 190/2005, de 7 de junio"
+        )
+        self.assertEqual(self.marked(words, "SE DECLARA"), {"disposicion-adicional-segunda"})
+
+
+class Text(unittest.TestCase):
+    """How the text of an item is read into provisions: quoted text and the agency's tags."""
+
+    def cut(self, body: str) -> adapter.Cut:
+        return boe_item.cut(item(body=body), RETRIEVED)
+
+    def test_the_wording_an_amendment_gives_is_the_provision_s_text(self) -> None:
+        cut = self.cut(
+            '<p class="articulo">Artículo 1. Modificación de la Ley 2/1990.</p>'
+            '<p class="parrafo">Se modifica la Ley 2/1990 en los siguientes términos:</p>'
+            '<p class="sangrado_articulo">«Artículo 4. Plazos.</p>'
+            '<p class="sangrado_2">1. El plazo será de un mes.</p>'
+            '<p class="sangrado">2. El plazo podrá ampliarse.»</p>'
+            '<p class="centro_negrita">Cuadro</p>'
+            '<p class="cita">(*) Una nota del cuadro.</p>'
+            '<blockquote class="sangrado"><p class="articulo">«Artículo 5. Prórroga.</p>'
+            '<p class="parrafo">La prórroga será de un mes.»</p></blockquote>'
+            '<p class="articulo">Artículo 2.</p><p class="parrafo">Texto 2.</p>'
+        )
+        self.assertEqual(cut.left_out, ())
+        wordings = texts(cut)
+        self.assertEqual(set(wordings), {"articulo-1", "articulo-2"})
+        for words in ("«Artículo 4. Plazos.", "(*) Una nota del cuadro.", "«Artículo 5. Prórroga."):
+            with self.subTest(words):
+                self.assertIn(words, wordings["articulo-1"])
+        self.assertIn("La prórroga será de un mes.»", wordings["articulo-1"])
+        self.assertEqual(wordings["articulo-2"], "Artículo 2.\n\nTexto 2.\n")
+
+    def test_the_agency_s_tags_are_read_and_left_out_of_the_text(self) -> None:
+        cut = self.cut(
+            '<p class="articulo">Artículo 1.</p><p class="parrafo">Texto 1.</p>'
+            '<p class="capitulo">[encabezado]DISPOSICIONES ADICIONALES</p>'
+            '<p class="articulo">[precepto]Primera. Seguimiento de objetivos.</p>'
+            '<p class="parrafo">Se modifica el anexo de la Ley 2/1990:</p>'
+            '<p class="anexo_num">[ignorar]ANEXO</p>'
+            '<p class="parrafo_2">[ignorar]Artículo 7. Plazos.</p>'
+            '<p class="articulo">[precepto]Segunda.</p><p class="parrafo">Texto.</p>'
+        )
+        self.assertEqual(cut.left_out, ())
+        wordings = texts(cut)
+        self.assertEqual(
+            set(wordings),
+            {"articulo-1", "disposicion-adicional-primera", "disposicion-adicional-segunda"},
+        )
+        first = wordings["disposicion-adicional-primera"]
+        self.assertTrue(first.startswith("Primera. Seguimiento de objetivos."), first[:40])
+        self.assertIn("\n\nANEXO\n\nArtículo 7. Plazos.\n", first)
+        self.assertNotIn("[", "".join(wordings.values()))
+        title = next(v.title for v in cut.versions if v.provision.endswith("adicional-primera"))
+        self.assertEqual(title, "Seguimiento de objetivos")
+
+    def test_a_tag_the_adapter_does_not_read_leaves_the_provision_out(self) -> None:
+        for paragraph, remark in (
+            ('<p class="parrafo">[otro]Texto.</p>', "holds the tag [otro], which"),
+            (
+                '<p class="parrafo">[precepto]Texto.</p>',
+                "holds a paragraph tagged [precepto] that is not a heading, which",
+            ),
+        ):
+            with self.subTest(paragraph):
+                cut = self.cut(f'<p class="articulo">Artículo 1.</p>{paragraph}')
+                [left] = cut.left_out
+                self.assertEqual((left.provision, left.reason), (article(1), "cannot-cut"))
+                self.assertIn(remark, left.remark)
+
+    def test_a_paragraph_that_opens_a_quotation_is_text_whatever_its_class(self) -> None:
+        cut = self.cut(
+            '<p class="articulo">Artículo 1.</p>'
+            '<p class="parrafo_2">Nueve. Se introduce una sección 4.ª con este contenido:</p>'
+            '<p class="seccion">«Sección 4.ª Incompatibilidad de las prestaciones</p>'
+            '<p class="sangrado_articulo">[ignorar]Artículo 25 bis. Régimen.</p>'
+            '<p class="sangrado">1. Las prestaciones serán incompatibles.»</p>'
+            '<p class="articulo">Artículo 2.</p><p class="parrafo">Texto 2.</p>'
+        )
+        self.assertEqual(cut.left_out, ())
+        wordings = texts(cut)
+        self.assertIn("«Sección 4.ª Incompatibilidad de las prestaciones", wordings["articulo-1"])
+        self.assertIn("Artículo 25 bis. Régimen.", wordings["articulo-1"])
+        self.assertNotIn("encabezado", dict(cut.not_provisions))
+
+    def test_the_name_of_a_part_after_quoted_text_is_quoted_text(self) -> None:
+        cut = self.cut(
+            '<p class="articulo">Artículo único.</p>'
+            '<p class="parrafo_2">Uno. Se modifica la rúbrica del capítulo II:</p>'
+            '<p class="capitulo_num">«CAPÍTULO II</p>'
+            '<p class="capitulo_tit">Equidad y compensación de las desigualdades</p>'
+            '<p class="sangrado_articulo">Artículo 80. Principios.</p>'
+            '<p class="sangrado">1. Texto.»</p>'
+            '<p class="parrafo_2">Dos. Se modifica el artículo 81.</p>'
+        )
+        self.assertEqual(cut.left_out, ())
+        wording = texts(cut)["articulo-unico"]
+        self.assertIn("«CAPÍTULO II\n\nEquidad y compensación de las desigualdades\n", wording)
+        self.assertTrue(wording.endswith("Dos. Se modifica el artículo 81.\n"), wording[-40:])
+        self.assertNotIn("encabezado", dict(cut.not_provisions))
+
+    def test_within_an_open_quotation_a_class_that_is_no_heading_is_text(self) -> None:
+        cut = self.cut(
+            '<p class="articulo">Artículo 1.</p>'
+            '<p class="parrafo_2">Dos. Los anexos quedan redactados así:</p>'
+            '<p class="anexo_num">«ANEXO IV</p>'
+            '<p class="anexo_tit">Módulos económicos</p>'
+            '<p class="sangrado_2">Texto del anexo.</p>'
+            '<p class="articulo">Artículo 2.</p>'
+            '<p class="anexo_tit">Un nombre fuera de comillas</p>'
+        )
+        self.assertIn("«ANEXO IV\n\nMódulos económicos\n", texts(cut)["articulo-1"])
+        [left] = cut.left_out
+        self.assertEqual((left.provision, left.reason), (article(2), "cannot-cut"))
+        self.assertIn("holds a p of class 'anexo_tit', which the adapter", left.remark)
+
+    def test_a_heading_of_the_norm_ends_a_provision_that_leaves_a_quotation_open(self) -> None:
+        cut = self.cut(
+            '<p class="articulo">Artículo 1.</p>'
+            '<p class="parrafo">Uno. Se modifica la nota común:</p>'
+            '<p class="sangrado_2">«Nota común a las agrupaciones:</p>'
+            '<p class="sangrado_2">Un texto que no se cierra.</p>'
+            '<p class="capitulo_num">CAPÍTULO II</p>'
+            '<p class="capitulo_tit">Impuestos indirectos</p>'
+            '<p class="articulo">Artículo 2.</p><p class="parrafo">Texto 2.</p>'
+            '<p class="articulo">Artículo 3.</p><p class="parrafo">«Uno. Sin cierre.</p>'
+        )
+        self.assertEqual(cut.left_out, ())
+        wordings = texts(cut)
+        self.assertEqual(set(wordings), {"articulo-1", "articulo-2", "articulo-3"})
+        self.assertTrue(wordings["articulo-1"].endswith("no se cierra.\n"), wordings["articulo-1"])
+        self.assertEqual(wordings["articulo-3"], "Artículo 3.\n\n«Uno. Sin cierre.\n")
+        self.assertEqual(dict(cut.not_provisions)["encabezado"], 2)
 
 
 if __name__ == "__main__":
