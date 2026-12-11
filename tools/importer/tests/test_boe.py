@@ -240,10 +240,27 @@ class Rules(unittest.TestCase):
             ("a1 (Artículo 1): two versions from 2021-01-01; the later one in the page is kept",),
         )
 
-    def test_a_version_without_a_day_takes_the_day_it_was_retrieved(self) -> None:
-        cut = boe.cut(page(article("1", version("", heading("1"), p("Uno.")))), RETRIEVED)
-        self.assertEqual(cut.versions[0].version, RETRIEVED)
-        self.assertIn("gives no day it came into force", cut.problems[0])
+    def test_a_version_without_a_day_is_left_out(self) -> None:
+        # As the Civil Code's article 56 lists a wording of 2015 that never came into force,
+        # and the standing orders of the Congress one that comes into force in a later term.
+        data = page(
+            article(
+                "1",
+                version("20200103", heading("1"), p("Uno.")),
+                version("", heading("1"), p("Dos.")),
+                version("20210101", heading("1"), p("Tres.")),
+                version("", heading("1"), p("Cuatro.")),
+            )
+        )
+        cut = boe.cut(data, RETRIEVED)
+        self.assertEqual(
+            [(v.version, v.text.split("\n\n")[1].strip()) for v in cut.versions],
+            [("2020-01-03", "Uno."), ("2021-01-01", "Tres.")],
+        )
+        self.assertEqual(
+            cut.problems,
+            ("a1 (Artículo 1): a version gives no day it came into force; left out",) * 2,
+        )
 
     def test_the_status_of_a_provision(self) -> None:
         derogado = version("20240101", heading("1"), p("(Derogado)"))

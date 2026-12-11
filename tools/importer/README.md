@@ -216,7 +216,7 @@ It writes nothing and reaches nothing: the import fetches, and the adapter reads
 
 ### Versions
 
-- Each `<version>` of a block is a version of the provision, dated by `fecha_vigencia`, the day that wording came into force. A version with no such day is dated by the day of the fetch, with a remark.
+- Each `<version>` of a block is a version of the provision, dated by `fecha_vigencia`, the day that wording came into force. A version with no such day is left out, with a remark: the agency gives no day for a wording that is not in force, such as one that comes into force on a later event (`Esta modificación entra en vigor en la XVI legislatura`), one that never came into force, or an older wording that it lists again under a court's ruling. Dated by the day of the fetch, it would read as the wording in force from that day.
 - Its gazette link is `https://www.boe.es/buscar/doc.php?id=<id_norma>`, the item of the gazette that published the wording. A wording published in a regional gazette is listed by the agency as `BOE-A-<year>-<n>`, with *n* from 90000; for a regional norm, its item is under the norm's own prefix, such as `DOGC-f-<year>-<n>`.
 - When two versions of a block have the same day, the later one in the page is kept, with a remark. When a version has the same text as the one before it, as when the agency republishes a block only to change its notes, it is not a new version.
 - Every version is `authentic: false`: the agency's consolidated texts are for information only, and only the texts published in the electronic edition of the Boletín Oficial del Estado are official and authentic.
