@@ -397,6 +397,24 @@ class Rules(unittest.TestCase):
                 {},
                 ["repealed", "repealed"],
             ),
+            "repealed by a mark after headings, however many": (
+                [
+                    first,
+                    version(
+                        "20240101",
+                        p("TÍTULO XIX bis", "titulo_num"),
+                        p("De los delitos de corrupción", "titulo_tit"),
+                        p("(Suprimido)", "centro_negrita"),
+                    ),
+                ],
+                {},
+                ["repealed", "repealed"],
+            ),
+            "a mark after a paragraph that is not a heading is not a mark of the whole": (
+                [first, version("20240101", heading("1"), p("Uno."), p("(Derogado)"))],
+                {},
+                ["in-force", "in-force"],
+            ),
             "a mark after a heading is not a mark of the whole": (
                 [first, version("20240101", p("Artículo 1. Objeto. (Derogado)", "articulo"))],
                 {},
