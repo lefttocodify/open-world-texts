@@ -14,6 +14,21 @@ from typing import Protocol
 STATUSES = ("in-force", "repealed", "annulled", "spent", "not-yet-in-force")
 """A provision's or a norm's status, on the one scale of contract 1."""
 
+REASONS = (
+    "no-day",
+    "before-made",
+    "cannot-cut",
+    "replaced-by-left-out",
+    "same-day",
+    "undone",
+    "out-of-order",
+    "unknown-kind",
+    "no-provision-id",
+    "shared-id",
+    "repeats-taken-down",
+)
+"""Why a block or a version is left out, as contract 1's cut entries say it."""
+
 
 @dataclass(frozen=True)
 class Norm:
@@ -59,6 +74,24 @@ class Version:
 
 
 @dataclass(frozen=True)
+class LeftOut:
+    """A block of a provision, or a version of one, that a cut leaves out, and why."""
+
+    block: str | None
+    """The block's id in the page, or None when the page gives none."""
+    title: str | None
+    """The block's title in the page, or None when it has none."""
+    provision: str | None
+    """The provision id the block's snapshots have or would have, or None when it gives none."""
+    version: str | None
+    """The day of the version left out; None for the whole block, or a version with no day."""
+    reason: str
+    """One of REASONS."""
+    remark: str
+    """The remark on it, in words, as the cut's problems give it."""
+
+
+@dataclass(frozen=True)
 class Cut:
     """A page cut into provisions and versions, with what could not be cut cleanly."""
 
@@ -68,8 +101,12 @@ class Cut:
     versions: tuple[Version, ...]
     problems: tuple[str, ...]
     """Remarks: each thing the adapter left out or had to decide, in words, for the summary."""
-    left_out: tuple[tuple[str, int], ...] = ()
+    not_provisions: tuple[tuple[str, int], ...] = ()
     """Parts of the page that are not provisions, such as a preamble, and how many of each."""
+    left_out: tuple[LeftOut, ...] = ()
+    """Each block of a provision, or version of one, that the cut leaves out, in page order."""
+    blocks: tuple[tuple[str, str | None, str | None], ...] = ()
+    """Each provision cut, with the id and the title of its block in the page."""
 
     @property
     def provisions(self) -> int:
