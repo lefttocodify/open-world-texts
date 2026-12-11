@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lefttocodify.com/schemas/texts-snapshot-entry/3.schema.json",
-  "title": "texts-snapshot-entry/3",
+  "$id": "https://lefttocodify.com/schemas/texts-snapshot-entry/4.schema.json",
+  "title": "texts-snapshot-entry/4",
   "description": "One line of a snapshot file of the manifest, manifest/<folder>/snapshots/<xx>.jsonl: one snapshot file, with everything its front matter says, its jurisdiction, its path, the hash of the whole file and the class of its licence.",
   "type": "object",
   "additionalProperties": false,
@@ -217,6 +217,10 @@
         "null"
       ],
       "$ref": "#/$defs/date"
+    },
+    "first_published": {
+      "description": "The front matter's first_published, given only where the front matter gives it: true for a snapshot cut from a norm as its official gazette first published it, not from a consolidated text. schemas/README.md says what such a wording and its marker mean.",
+      "const": true
     }
   },
   "allOf": [

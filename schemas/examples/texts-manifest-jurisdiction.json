@@ -1,5 +1,5 @@
 {
-  "schema": "texts-manifest-jurisdiction/4",
+  "schema": "texts-manifest-jurisdiction/5",
   "jurisdiction": "ZZ",
   "folder": "ZZ",
   "snapshot_files": [
@@ -314,6 +314,11 @@
       "entries": 1
     },
     {
+      "path": "manifest/ZZ/snapshots/d3.jsonl",
+      "file_sha256": "c87fcd1878bfe74f450d45c968645873318f3e195a3da02a8003bd2d6524d65a",
+      "entries": 2
+    },
+    {
       "path": "manifest/ZZ/snapshots/d4.jsonl",
       "file_sha256": "57973e80b4326c4121381cfab9eaa17dad8e402bb7ed6340dd6bb6c27364ebf4",
       "entries": 3
@@ -335,13 +340,18 @@
     },
     {
       "path": "manifest/ZZ/snapshots/df.jsonl",
-      "file_sha256": "b5d34931cedd70586b9480393c1ffe75c5e0e507de53ad298fe7637216b28415",
-      "entries": 1
+      "file_sha256": "506ef70f4e6d66ea02b5c905bbf60175354c18f08990a2096d1a80a178f5ab50",
+      "entries": 2
     },
     {
       "path": "manifest/ZZ/snapshots/e1.jsonl",
       "file_sha256": "63d9258daaada9d3eaac561717256808e8f104b2bb243f8c4cd3f397915f5638",
       "entries": 1
+    },
+    {
+      "path": "manifest/ZZ/snapshots/e2.jsonl",
+      "file_sha256": "4201e557b57cb3e4edce9c0393e64c28481ae89d38fd14ebea6349bb9c24420c",
+      "entries": 2
     },
     {
       "path": "manifest/ZZ/snapshots/e4.jsonl",
@@ -466,6 +476,11 @@
       "entries": 1
     },
     {
+      "path": "manifest/ZZ/norms/79.jsonl",
+      "file_sha256": "778f790791dac73e5dd9c0b8772031cb4dfddedd81791c9136e360dd994e079c",
+      "entries": 1
+    },
+    {
       "path": "manifest/ZZ/norms/7d.jsonl",
       "file_sha256": "c233043592f18d0a964815fa536ec5f86974992d4354b5595b93aaca62586da6",
       "entries": 2
@@ -522,6 +537,11 @@
     {
       "path": "manifest/ZZ/cuts/34.jsonl",
       "file_sha256": "537528322f6ea40a9f6f4a29a3066a729c2e6a646c0f0cf6806955ffdde5cd7e",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ZZ/cuts/79.jsonl",
+      "file_sha256": "fda8f65770dde7b74d4cfc793c93bb14511457b8f9128ab3a656e047fbd4f9f3",
       "entries": 1
     }
   ]

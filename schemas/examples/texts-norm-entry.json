@@ -1,18 +1,27 @@
 {
   "jurisdiction": "ZZ",
-  "norm": "ZZ-A-2025-7",
-  "title": "Wage Act 2025",
+  "norm": "ZZ-A-1976-5",
+  "title": "Lighthouses Act 1976",
   "rank": "statute",
-  "dated": "2025-10-20",
-  "published": "2025-11-03",
-  "in_force_from": "2026-01-01",
+  "dated": "1976-02-02",
+  "published": "1976-02-16",
+  "in_force_from": "1976-03-01",
   "ended": null,
-  "updated": "2026-06-15",
+  "updated": "2019-05-06",
   "status": "in-force",
   "publisher": "Zedland Office of Legislation",
-  "url": "https://laws.zz.example/consolidated/wage-act",
-  "raw_sha256": "257af86d2fbdfe6530ae99d364b14b71b66c2011df81e844ce9d6bdb6715f3db",
-  "fetched_at": "2026-12-09T09:00:00Z",
+  "url": "https://laws.zz.example/gazette/1976/5.xml",
+  "raw_sha256": "adb9e5448ce04b5f26ce2b4c6d234fffc083d1cf93fde33402ba4379bd3faf8d",
+  "fetched_at": "2026-12-10T10:00:00Z",
   "licence": "cc-by-4.0",
-  "licence_class": "open"
+  "licence_class": "open",
+  "first_published": true,
+  "related": [
+    {
+      "norm": "ZZ-A-1976-9",
+      "url": "https://laws.zz.example/gazette/1976/9.xml",
+      "raw_sha256": "68c2bfb36d23cce23cadbf586fe4c683bd31130692235f349b47b26a6ac36da3",
+      "fetched_at": "2026-12-10T10:00:01Z"
+    }
+  ]
 }

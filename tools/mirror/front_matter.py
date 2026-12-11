@@ -2,9 +2,10 @@
 
 A snapshot file is the line "---", the front matter, the line "---", and the
 text. The front matter is a strict, flat subset of YAML: one "key: value" line
-per field, every field present, in a fixed order. Free-text fields are written
-as JSON strings; every other value is written bare; an empty value is nothing
-after the colon. The rules are in schemas/README.md.
+per field, every field present, in a fixed order, then the optional fields
+that a snapshot gives, in their order. Free-text fields are written as JSON
+strings; every other value is written bare; an empty value is nothing after
+the colon. The rules are in schemas/README.md.
 """
 
 from __future__ import annotations
@@ -58,7 +59,11 @@ FIELDS: tuple[tuple[str, Kind], ...] = (
     ("capture_url", Kind.BARE),
     ("sha256", Kind.BARE),
 )
-KINDS = dict(FIELDS)
+OPTIONAL: tuple[tuple[str, Kind], ...] = (("first_published", Kind.BOOLEAN),)
+"""Fields that come after every other, in this order, only in a snapshot that gives them:
+first_published, in a snapshot cut from a norm as its gazette first published it."""
+KINDS = dict(FIELDS + OPTIONAL)
+OPTIONAL_NAMES = tuple(name for name, _ in OPTIONAL)
 
 
 class FrontMatterError(ValueError):
@@ -158,7 +163,7 @@ def parse(front: bytes) -> tuple[dict[str, Value], list[str]]:
             problems.append(f"line {number}: not a line of the form 'key: value' or 'key:'")
             continue
         key = match["key"]
-        expected = FIELDS[index][0] if index < len(FIELDS) else None
+        expected = FIELDS[index][0] if index < len(FIELDS) else _optional(key, lines[index - 1])
         if key not in KINDS:
             problems.append(f"line {number}: '{key}' is not a front matter field")
             continue
@@ -167,7 +172,8 @@ def parse(front: bytes) -> tuple[dict[str, Value], list[str]]:
             continue
         seen.add(key)
         if key != expected:
-            problems.append(f"line {number}: expected '{expected}' here, found '{key}'")
+            wanted = f"'{expected}'" if expected is not None else "no further field"
+            problems.append(f"line {number}: expected {wanted} here, found '{key}'")
         raw = match["value"]
         if raw is None:
             fields[key] = None
@@ -186,17 +192,37 @@ def parse(front: bytes) -> tuple[dict[str, Value], list[str]]:
     return fields, problems
 
 
+def _optional(key: str, before: str) -> str | None:
+    """Return the field expected on a line after the 23 fields: the next optional one, or None.
+
+    Args:
+        key: the line's key, when it is one of the optional fields still to come.
+        before: the line before it.
+    """
+    previous = before.split(":", 1)[0]
+    later = (
+        OPTIONAL_NAMES[OPTIONAL_NAMES.index(previous) + 1 :]
+        if previous in OPTIONAL_NAMES
+        else OPTIONAL_NAMES
+    )
+    if key in later:
+        return key
+    return later[0] if later else None
+
+
 def render(fields: dict[str, Value]) -> bytes:
     """Write fields as front matter, the inverse of parse.
 
     Args:
-        fields: a value, or None for empty, for every front matter field.
+        fields: a value, or None for empty, for every front matter field; an
+            optional field is written only when it is given and not None.
 
     Raises:
         KeyError: a field is missing.
     """
     lines: list[str] = []
-    for name, kind in FIELDS:
+    given = FIELDS + tuple((name, kind) for name, kind in OPTIONAL if fields.get(name) is not None)
+    for name, kind in given:
         value = fields[name]
         if value is None:
             lines.append(f"{name}:")

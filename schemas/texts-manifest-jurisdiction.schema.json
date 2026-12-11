@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lefttocodify.com/schemas/texts-manifest-jurisdiction/4.schema.json",
-  "title": "texts-manifest-jurisdiction/4",
+  "$id": "https://lefttocodify.com/schemas/texts-manifest-jurisdiction/5.schema.json",
+  "title": "texts-manifest-jurisdiction/5",
   "description": "The manifest's part for one jurisdiction, manifest/<folder>.json: the files that hold its snapshot entries, its norm entries, its capture entries and its cut entries, each with its hash. Lines of those files name no version of their own: this part's version says which they follow.",
   "type": "object",
   "additionalProperties": false,
@@ -16,8 +16,8 @@
   ],
   "properties": {
     "schema": {
-      "description": "The contract and its version: always texts-manifest-jurisdiction/4.",
-      "const": "texts-manifest-jurisdiction/4"
+      "description": "The contract and its version: always texts-manifest-jurisdiction/5.",
+      "const": "texts-manifest-jurisdiction/5"
     },
     "jurisdiction": {
       "description": "The jurisdiction, such as ZZ.",
@@ -30,7 +30,7 @@
       "$ref": "#/$defs/folder"
     },
     "snapshot_files": {
-      "description": "The files of snapshot entries, whose lines follow texts-snapshot-entry/3, sorted by path. Empty when the jurisdiction has no snapshot.",
+      "description": "The files of snapshot entries, whose lines follow texts-snapshot-entry/4, sorted by path. Empty when the jurisdiction has no snapshot.",
       "type": "array",
       "items": {
         "description": "One snapshot file of the manifest.",
@@ -61,7 +61,7 @@
       }
     },
     "norm_files": {
-      "description": "The files of norm entries, whose lines follow texts-norm-entry/1, sorted by path. Empty when the jurisdiction has no norm entry.",
+      "description": "The files of norm entries, whose lines follow texts-norm-entry/2, sorted by path. Empty when the jurisdiction has no norm entry.",
       "type": "array",
       "items": {
         "description": "One norm file of the manifest.",
@@ -123,7 +123,7 @@
       }
     },
     "cut_files": {
-      "description": "The files of cut entries, whose lines follow texts-cut-entry/1, sorted by path. Empty when the jurisdiction has no cut entry.",
+      "description": "The files of cut entries, whose lines follow texts-cut-entry/2, sorted by path. Empty when the jurisdiction has no cut entry.",
       "type": "array",
       "items": {
         "description": "One cut file of the manifest.",

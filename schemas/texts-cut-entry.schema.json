@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lefttocodify.com/schemas/texts-cut-entry/1.schema.json",
-  "title": "texts-cut-entry/1",
+  "$id": "https://lefttocodify.com/schemas/texts-cut-entry/2.schema.json",
+  "title": "texts-cut-entry/2",
   "description": "One line of a cut file of the manifest, manifest/<folder>/cuts/<xx>.jsonl: what one cut of a norm's raw copy left out. The import adds one each time it cuts a raw copy, unless the latest entry for that raw copy lists the same. A norm's record is the latest entry for the raw copy of its current norm entry.",
   "type": "object",
   "additionalProperties": false,
@@ -82,7 +82,7 @@
             "$ref": "#/$defs/date"
           },
           "reason": {
-            "description": "Why, as one code: no-day, before-made, cannot-cut, replaced-by-left-out, same-day, undone, out-of-order, unknown-kind, no-provision-id, shared-id or repeats-taken-down. schemas/README.md says what each means.",
+            "description": "Why, as one code: no-day, before-made, cannot-cut, replaced-by-left-out, same-day, undone, out-of-order, unknown-kind, no-provision-id, shared-id or repeats-taken-down; or, for a norm cut as its gazette first published it, corrected, changed-from-start or changed. schemas/README.md says what each means.",
             "type": "string",
             "enum": [
               "no-day",
@@ -95,7 +95,10 @@
               "unknown-kind",
               "no-provision-id",
               "shared-id",
-              "repeats-taken-down"
+              "repeats-taken-down",
+              "corrected",
+              "changed-from-start",
+              "changed"
             ]
           },
           "remark": {

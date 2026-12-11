@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lefttocodify.com/schemas/texts-snapshot/3.schema.json",
-  "title": "texts-snapshot/3",
-  "description": "The front matter of one snapshot file in the text mirror, once parsed by the rules in schemas/README.md: one version of one provision in one language. Every key is always present, in the order listed here, and a key with nothing after its colon is null. Dates and times stay strings.",
+  "$id": "https://lefttocodify.com/schemas/texts-snapshot/4.schema.json",
+  "title": "texts-snapshot/4",
+  "description": "The front matter of one snapshot file in the text mirror, once parsed by the rules in schemas/README.md: one version of one provision in one language. Every key but first_published is always present, in the order listed here, and a key with nothing after its colon is null; first_published comes last, and only in a snapshot cut from a norm as its gazette first published it. Dates and times stay strings.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -182,6 +182,10 @@
       "description": "The SHA-256 of the text: every byte of the file after the line that closes the front matter. The manifest calls it text_sha256. A marker has no text, so this is the SHA-256 of no bytes.",
       "type": "string",
       "$ref": "#/$defs/sha256"
+    },
+    "first_published": {
+      "description": "True when the snapshot was cut from the norm as its official gazette first published it, not from a consolidated text. A wording is then the one the gazette first published, and the mirror holds it from the norm's first day until the provision's next version, a marker: from the first day until the marker, the publisher's record of the norm lists no later change that names the provision; a change by a norm that does not name it, such as a repeal of «cuantas disposiciones se opongan», is not shown. Written true, or left out, as it is from every other snapshot, which holds the wording its publisher gives as in force from its day. schemas/README.md gives the rule.",
+      "const": true
     }
   },
   "allOf": [
