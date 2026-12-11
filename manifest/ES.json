@@ -35,8 +35,8 @@
     },
     {
       "path": "manifest/ES/snapshots/06.jsonl",
-      "file_sha256": "0318c67964df82bea285cf3d28cad5bd5f9c316761fe3ec9df3541f606adf9e8",
-      "entries": 42
+      "file_sha256": "1ae48da4327565067b6fbfd45d7c967cd7a15198544c2c57c43ea6a74898df53",
+      "entries": 43
     },
     {
       "path": "manifest/ES/snapshots/07.jsonl",
@@ -65,8 +65,8 @@
     },
     {
       "path": "manifest/ES/snapshots/0c.jsonl",
-      "file_sha256": "dc5ba1384d07493d8f22d404341389dc4080c0e9246064b749f25b89d6c8a0e7",
-      "entries": 31
+      "file_sha256": "e6acdbd56eb31a29c899dc7f8151bd529df9e48dc2311dea05e6d582523fc296",
+      "entries": 32
     },
     {
       "path": "manifest/ES/snapshots/0d.jsonl",
@@ -110,13 +110,13 @@
     },
     {
       "path": "manifest/ES/snapshots/15.jsonl",
-      "file_sha256": "48f278af0d8884438c6815db9bd263acd8797ef537f3542110fdef5902b37b29",
-      "entries": 40
+      "file_sha256": "1a8f71b8fc24667b2a40580bbe541dcb3e42c0ce4b80370222873e78afd9e158",
+      "entries": 41
     },
     {
       "path": "manifest/ES/snapshots/16.jsonl",
-      "file_sha256": "67f767ab7b8f676e8670d39e3b63dbf3cfe0cb3aa7ae559d2ec5a082c8f4103e",
-      "entries": 35
+      "file_sha256": "563e05ad8c0f633ca9f3a16c614b99b40b91a7330a2579d476b766551436dce4",
+      "entries": 36
     },
     {
       "path": "manifest/ES/snapshots/17.jsonl",
@@ -290,8 +290,8 @@
     },
     {
       "path": "manifest/ES/snapshots/39.jsonl",
-      "file_sha256": "82f1dc55a611e00fb008edb45f66c67d6b4c941fce761bd19557398dcda16221",
-      "entries": 55
+      "file_sha256": "ff4cf74d8b4c24f48cfec114e91ef5468ddb29fb593d446e24a338dbc9026709",
+      "entries": 56
     },
     {
       "path": "manifest/ES/snapshots/3a.jsonl",
@@ -320,13 +320,13 @@
     },
     {
       "path": "manifest/ES/snapshots/3f.jsonl",
-      "file_sha256": "b3ab476199fbb030a003effa1858ec4c18f8755c5de798e129e82d2808f3f335",
-      "entries": 41
+      "file_sha256": "d1c168369bca6dbe6b2348d9564735c519b2f1078bd6f38759bde96715cfde62",
+      "entries": 42
     },
     {
       "path": "manifest/ES/snapshots/40.jsonl",
-      "file_sha256": "fc26c7d5dfad479472e1c03266fdcb903784153410f8e73b3832c13988ccf52b",
-      "entries": 38
+      "file_sha256": "bbd2b4f12f608b994bb8ce5d62c1e98106fd85ad6db1ae4cf50a6fc3cc49f66c",
+      "entries": 41
     },
     {
       "path": "manifest/ES/snapshots/41.jsonl",
@@ -380,13 +380,13 @@
     },
     {
       "path": "manifest/ES/snapshots/4b.jsonl",
-      "file_sha256": "0e22e15594ecd7ebfed7e31513fa250255d58193d2dfea99ba170fc8fe5d2d05",
-      "entries": 35
+      "file_sha256": "32eb033d3aa8bf0bacf6af5b9d46bc861586f09b74630c2eda9841948305197d",
+      "entries": 36
     },
     {
       "path": "manifest/ES/snapshots/4c.jsonl",
-      "file_sha256": "0497cfccda14115bb63539188f7cde43f47e4362b7c541b1450520947b572f93",
-      "entries": 36
+      "file_sha256": "a71d1b7e75c37a62b37a2656c1be74bdee3a16d0e39f4bdb6f241ba76688af56",
+      "entries": 37
     },
     {
       "path": "manifest/ES/snapshots/4d.jsonl",
@@ -405,8 +405,8 @@
     },
     {
       "path": "manifest/ES/snapshots/50.jsonl",
-      "file_sha256": "9c983817ff7101357152af3ebfd6ec65bacd7e745f34b25ed501fcff67ba4a56",
-      "entries": 51
+      "file_sha256": "063f74099f97cc50cb89a5f62a9eac8cfad03dda84edef2bbbe405a2e61298b8",
+      "entries": 52
     },
     {
       "path": "manifest/ES/snapshots/51.jsonl",
@@ -585,8 +585,8 @@
     },
     {
       "path": "manifest/ES/snapshots/74.jsonl",
-      "file_sha256": "6990a8caf4163324039fae9f701205ae758b63d5dad952a4de094d77a032a345",
-      "entries": 67
+      "file_sha256": "cef8f276815fd63353e46a5f6aaed40bddfa75a2c3cd23e7ea62142ec549b2d8",
+      "entries": 68
     },
     {
       "path": "manifest/ES/snapshots/75.jsonl",
@@ -705,8 +705,8 @@
     },
     {
       "path": "manifest/ES/snapshots/8c.jsonl",
-      "file_sha256": "090e637326148940c46332faea50d51aabc9870f3b948b880e123e048f114e6b",
-      "entries": 33
+      "file_sha256": "74c056a1a0c7219e7f61ddeac2913fd341c00a193439b7bd1496c0b031bbd578",
+      "entries": 34
     },
     {
       "path": "manifest/ES/snapshots/8d.jsonl",
@@ -715,8 +715,8 @@
     },
     {
       "path": "manifest/ES/snapshots/8e.jsonl",
-      "file_sha256": "e3a8046d50fba1b12a893bced9e0b7f9603aeca2459aa1594897e4c902c7c07a",
-      "entries": 41
+      "file_sha256": "c5f5107ee5e1b34e35bbd9fc6a15f6aacfbbeb6d48527bb023583fab8267fec6",
+      "entries": 42
     },
     {
       "path": "manifest/ES/snapshots/8f.jsonl",
@@ -745,8 +745,8 @@
     },
     {
       "path": "manifest/ES/snapshots/94.jsonl",
-      "file_sha256": "8c3c9d72a81f68b9dd73292d5a467e1766ec6df70091d8ba357e81f8b3ae866f",
-      "entries": 42
+      "file_sha256": "c6a69707753f09fd2e46c38db2e9a8f783ac66efec8948e40cd899d14c80d27c",
+      "entries": 43
     },
     {
       "path": "manifest/ES/snapshots/95.jsonl",
@@ -880,18 +880,18 @@
     },
     {
       "path": "manifest/ES/snapshots/af.jsonl",
-      "file_sha256": "4149a1564bd05d7d9fd3b6e252d951f2657524b44384fcc2e130d64f49c59256",
-      "entries": 48
+      "file_sha256": "156984a97a8e2624ee25ee9f1e79bcaa3afd5e464933aa198f9c055657a8a660",
+      "entries": 49
     },
     {
       "path": "manifest/ES/snapshots/b0.jsonl",
-      "file_sha256": "14fae33997e921349d6700a21b97b930904eb92cdfda59bef336b70ac3149c23",
-      "entries": 51
+      "file_sha256": "0c9aa748dde8400908ab8eccc8327361f63e1273948257051946f5a7f935f59a",
+      "entries": 52
     },
     {
       "path": "manifest/ES/snapshots/b1.jsonl",
-      "file_sha256": "db020bc9847e2672cf46c9d68c9f3fad87db484bf1c85efeaec8227ca5af3b16",
-      "entries": 28
+      "file_sha256": "be35a86ca5379db7f25a20c0557f54e49e702f63e4abbe68d495a099bb4f380a",
+      "entries": 29
     },
     {
       "path": "manifest/ES/snapshots/b2.jsonl",
@@ -985,8 +985,8 @@
     },
     {
       "path": "manifest/ES/snapshots/c4.jsonl",
-      "file_sha256": "d9caf10f2a755506f61ec341dd3bfc8e5c7de7fa952915ebcefcae0ce100d627",
-      "entries": 49
+      "file_sha256": "5a1b043f75590567973cabe78d7de3763ab588228b26c47f896adfabaccbbd98",
+      "entries": 50
     },
     {
       "path": "manifest/ES/snapshots/c5.jsonl",
@@ -1035,8 +1035,8 @@
     },
     {
       "path": "manifest/ES/snapshots/ce.jsonl",
-      "file_sha256": "6c97691b22874cc1558f0b0071ad7a01d12b9f755a5bfd5854301e9309d42c31",
-      "entries": 50
+      "file_sha256": "6bf0a565a6a42dd8149f5c2237e573b10b8e292cf066a4894178174e6ec67be9",
+      "entries": 51
     },
     {
       "path": "manifest/ES/snapshots/cf.jsonl",
@@ -1100,8 +1100,8 @@
     },
     {
       "path": "manifest/ES/snapshots/db.jsonl",
-      "file_sha256": "de26cc8ae48a43770f3a271e16f46e3506127409a942dc41007a831fa719dd26",
-      "entries": 49
+      "file_sha256": "17b713bd4b1c170a0df40673548d8043671e3c38291bb74b1bcb21efb01d940a",
+      "entries": 50
     },
     {
       "path": "manifest/ES/snapshots/dc.jsonl",
@@ -1205,8 +1205,8 @@
     },
     {
       "path": "manifest/ES/snapshots/f0.jsonl",
-      "file_sha256": "4e7783f03589f5b00abb4346d847cf66fb28d0d6d9bfb89d50337ebb678cffbd",
-      "entries": 51
+      "file_sha256": "db84c7c66a7bfaf2b879cebd404d7faeb95f8b26d1a95d6d409d38c24c9c6c45",
+      "entries": 52
     },
     {
       "path": "manifest/ES/snapshots/f1.jsonl",
@@ -1230,8 +1230,8 @@
     },
     {
       "path": "manifest/ES/snapshots/f5.jsonl",
-      "file_sha256": "63974f43199ee0ec37db493cfc48029bd6b90849769f1e823cb95021350b9fd1",
-      "entries": 49
+      "file_sha256": "bdbecbf27f995bdc75dd7c6e4eb5f609ced62051e7c06d20b4e349cd7b9d5432",
+      "entries": 51
     },
     {
       "path": "manifest/ES/snapshots/f6.jsonl",
@@ -1245,13 +1245,13 @@
     },
     {
       "path": "manifest/ES/snapshots/f8.jsonl",
-      "file_sha256": "419830cd583a41abe5380ec571514dce9cbac34b0d56e5e6a41ace93adf474bb",
-      "entries": 48
+      "file_sha256": "6e2e40d2cfb79bdd54c11d056136c7de95dfe7adff6cc1b80c07b220a75174ac",
+      "entries": 49
     },
     {
       "path": "manifest/ES/snapshots/f9.jsonl",
-      "file_sha256": "317d0f7326bca97078d98a487243b601ebad91eecfe0693e090d3d69e3586bc9",
-      "entries": 49
+      "file_sha256": "978e6d2051a9f88a01b895e249504d596e8e813039aa2d633fa9208d31f09b53",
+      "entries": 53
     },
     {
       "path": "manifest/ES/snapshots/fa.jsonl",
@@ -1280,8 +1280,8 @@
     },
     {
       "path": "manifest/ES/snapshots/ff.jsonl",
-      "file_sha256": "858bc440d47137c24b9cff929894dd4fa9020cf6b8cacab4e42622b9560d59e4",
-      "entries": 46
+      "file_sha256": "dd60664667a43ca7ce6a46aa7679d0ae77b066fe7d411b1219deab77be691046",
+      "entries": 47
     }
   ],
   "norm_files": [
@@ -1373,6 +1373,11 @@
     {
       "path": "manifest/ES/norms/8a.jsonl",
       "file_sha256": "cf809b4525b1bff7e6da748844dde8d4506685818aeee4cb30fd219f029d31fc",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ES/norms/8d.jsonl",
+      "file_sha256": "3b6d2cecf59a3e6ec4df1ef0160829e2ebd54a8de6e8c5ca0292ea54dc1be290",
       "entries": 1
     },
     {
@@ -1516,6 +1521,11 @@
     {
       "path": "manifest/ES/cuts/8a.jsonl",
       "file_sha256": "aefa8a14ddfc7168500c04894b62ac022af4bb92e45df050de30e132f79fa673",
+      "entries": 1
+    },
+    {
+      "path": "manifest/ES/cuts/8d.jsonl",
+      "file_sha256": "9f7769313b36890d2a143c4f275e16c3dee75e458a88ca0ec2e50fa0246d6ba8",
       "entries": 1
     },
     {
