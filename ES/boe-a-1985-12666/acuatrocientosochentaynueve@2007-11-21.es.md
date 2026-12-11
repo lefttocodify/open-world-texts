@@ -1,0 +1,34 @@
+---
+provision: boe-a-1985-12666/acuatrocientosochentaynueve
+version: 2007-11-21
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2007-19879
+act: "BOE-A-1985-12666"
+status: in-force
+requested_by:
+title: "Artículo 489"
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: faaa5782a9ba97c730c5646313e597bb3d16ab5a334fbeebf247fc3acc210027
+fetched_at: 2026-12-11T07:26:36Z
+capture: captured
+capture_url: https://web.archive.org/web/20261211072638/https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-12666
+sha256: 1156dcc7c7745122b46e30afbd0119953c9883aed2ab4a7101df36306272e243
+---
+Artículo 489.
+
+1. El Ministerio de Justicia o, en su caso, los órganos competentes de las comunidades autónomas que hayan recibido los traspasos de medios personales para el funcionamiento de la Administración de Justicia, podrán nombrar funcionarios interinos, por necesidades del servicio, cuando no sea posible, con la urgencia exigida por las circunstancias, la prestación por funcionario de carrera, de acuerdo con los criterios objetivos que se fijen en la orden ministerial o, en su caso, la disposición de la comunidad autónoma que haya recibido los traspasos de medios personales para el funcionamiento de la Administración de Justicia.
+
+2. Los nombrados deberán reunir los requisitos y titulación necesarios para el ingreso en el Cuerpo; tomarán posesión en el plazo que reglamentariamente se establezca y tendrán los mismos derechos y deberes que los funcionarios, salvo la fijeza en el puesto de trabajo y las mismas retribuciones básicas y complementarias.
+
+Se reconocerán los trienios correspondientes a los servicios prestados que tendrán efectos retributivos conforme a lo establecido en la normativa vigente para los funcionarios de la Administración General del Estado. Este reconocimiento se efectuará previa solicitud del interesado.
+
+3. Serán cesados según los términos que establezca la orden ministerial o, en su caso, la disposición de la comunidad autónoma y, en todo caso, cuando se provea la vacante, se incorpore su titular o desaparezcan las razones de urgencia.
