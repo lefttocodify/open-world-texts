@@ -284,6 +284,17 @@ class _Wording:
     marker: bool = False
 
 
+@dataclass(frozen=True)
+class _Listed:
+    """A version as the page lists it, for the rule on versions that a later norm undid."""
+
+    day: str | None
+    published: str | None
+    """The day the norm that made the wording was published."""
+    text: str | None = None
+    """The wording, or None when the version is not cut."""
+
+
 def _without_references(element: extract.Element) -> extract.Element:
     """Return a copy of an element without the agency's reference links to other norms."""
     children: list[extract.Element | str] = []
@@ -391,6 +402,53 @@ def _mark(law: extract.Element) -> str | None:
     return None
 
 
+def _undone(
+    label: str,
+    listed: list[_Listed],
+    by_day: dict[str, tuple[int, _Wording]],
+    problems: list[str],
+) -> dict[str, tuple[int, _Wording]]:
+    """Leave out every version that a later norm undid, with a remark.
+
+    A version is undone when the version the page lists right after it was
+    published after it, comes into force before it, and gives back the
+    wording the page lists right before it: from that earlier day on, the
+    later norm's wording is in force, so the version undone never is. So a
+    decree-law's wording for a day to come is undone by the decree-law's
+    repeal before that day, and the wording that a repeal gives back is
+    undone by a later norm that gives the repealed wording again from before
+    the repeal. Left in, an undone version would make the page look out of
+    order, or, folded with an equal wording after it, date that wording from
+    its own day.
+
+    Args:
+        label: the block, for the remark.
+        listed: every version, in the order of the page.
+        by_day: the wordings cut, by day, each with where the page lists it.
+        problems: the remarks, which this extends.
+    """
+    kept = dict(by_day)
+    for place in range(1, len(listed) - 1):
+        before, undone, after = listed[place - 1 : place + 2]
+        if undone.day is None or undone.published is None or undone.text is None:
+            continue
+        if before.text is None or after.text != before.text:
+            continue
+        if after.day is None or after.published is None:
+            continue
+        if after.day >= undone.day or after.published <= undone.published:
+            continue
+        held = kept.get(undone.day)
+        if held is None or held[0] != place:
+            continue
+        del kept[undone.day]
+        problems.append(
+            f"{label}: version {undone.day} is undone by the version of {after.day}, published "
+            "later, which gives back the wording before it; not cut"
+        )
+    return kept
+
+
 def _after_left_out(
     label: str,
     by_day: dict[str, tuple[int, _Wording]],
@@ -479,16 +537,24 @@ def _wordings(
     read as in force after the day it was replaced.
 
     No version may come into force before the day the norm was made:
-    otherwise the block is not cut, an empty list. The wordings should come in
-    the page in the order of their days; where they do not, _out_of_order
-    keeps what the page still says, with a marker for what it does not.
+    otherwise the block is not cut, an empty list. A version that a later
+    norm undid is not cut, as _undone says. The wordings should come in the
+    page in the order of their days; where they do not, _out_of_order keeps
+    what the page still says, with a marker for what it does not.
     """
     label = f"{block.attributes.get('id', '?')} ({block.attributes.get('titulo', '')})"
     by_day: dict[str, tuple[int, _Wording]] = {}
     left_out: list[str] = []
     last_dated = -1
+    listed = [
+        _Listed(
+            _day(each.attributes.get("fecha_vigencia")),
+            _day(each.attributes.get("fecha_publicacion")),
+        )
+        for each in block.elements("version")
+    ]
     for place, version in enumerate(block.elements("version")):
-        day = _day(version.attributes.get("fecha_vigencia"))
+        day = listed[place].day
         if day is None:
             problems.append(f"{label}: a version gives no day it came into force; left out")
             continue
@@ -524,6 +590,8 @@ def _wordings(
         title = _title(version, block.attributes.get("titulo", ""))
         wording = _Wording(day, text, title, _mark(law), gazette_link(id_norma, norm))
         by_day[day] = (place, wording)
+        listed[place] = replace(listed[place], text=text)
+    by_day = _undone(label, listed, by_day, problems)
     by_day = _after_left_out(label, by_day, left_out, problems)
     wordings: list[_Wording] = []
     places: list[int] = []
