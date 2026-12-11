@@ -319,6 +319,24 @@ def _mark(text: str) -> str | None:
     return None
 
 
+def _after_left_out(
+    label: str,
+    by_day: dict[str, tuple[int, _Wording]],
+    left_out: list[str],
+    problems: list[str],
+) -> dict[str, tuple[int, _Wording]]:
+    """Leave out every wording up to the day of the last version left out, with a remark."""
+    if not left_out:
+        return by_day
+    last = max(left_out)
+    if all(day > last for day in by_day):
+        return by_day
+    problems.append(
+        f"{label}: the wordings up to {last} are not cut, since the version of {last} is left out"
+    )
+    return {day: item for day, item in by_day.items() if day > last}
+
+
 def _wordings(
     block: extract.Element, norm: str, made: str | None, problems: list[str]
 ) -> list[_Wording]:
@@ -329,6 +347,10 @@ def _wordings(
     force on a later event, one that never came into force, or an older
     wording that it lists again under a court's ruling.
 
+    A version that cannot be cut cleanly, such as one that holds an image, is
+    left out, and so is every wording up to its day: the last of them would
+    read as in force after the day it was replaced.
+
     The wordings kept must come in the page in the order of their days, and
     none may come into force before the day the norm was made. Otherwise the
     page does not say which wording was in force when, and the block is not
@@ -336,6 +358,7 @@ def _wordings(
     """
     label = f"{block.attributes.get('id', '?')} ({block.attributes.get('titulo', '')})"
     by_day: dict[str, tuple[int, _Wording]] = {}
+    left_out: list[str] = []
     for place, version in enumerate(block.elements("version")):
         day = _day(version.attributes.get("fecha_vigencia"))
         if day is None:
@@ -347,6 +370,7 @@ def _wordings(
         law, reason = _law_text(version)
         if law is None:
             problems.append(f"{label}: version {day} holds {reason}; left out")
+            left_out.append(day)
             continue
         extraction = extract.extract(law)
         if extraction.losses:
@@ -354,11 +378,13 @@ def _wordings(
             problems.append(
                 f"{label}: version {day} holds what text cannot show ({lost}); left out"
             )
+            left_out.append(day)
             continue
         try:
             text = normalise.normalise(extraction.text)
         except normalise.NormalisationError as error:
             problems.append(f"{label}: version {day}: {error}; left out")
+            left_out.append(day)
             continue
         id_norma = version.attributes.get("id_norma", "")
         if ID_RE.fullmatch(id_norma) is None:
@@ -369,6 +395,7 @@ def _wordings(
         title = _title(version, block.attributes.get("titulo", ""))
         wording = _Wording(day, text, title, _mark(text), gazette_link(id_norma, norm))
         by_day[day] = (place, wording)
+    by_day = _after_left_out(label, by_day, left_out, problems)
     wordings: list[_Wording] = []
     places: list[int] = []
     for place, wording in sorted(by_day.values(), key=lambda item: item[1].day):

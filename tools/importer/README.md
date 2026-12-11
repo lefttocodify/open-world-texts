@@ -226,7 +226,7 @@ It writes nothing and reaches nothing: the import fetches, and the adapter reads
 
 - The text is extracted from the version's paragraphs, lists, tables and quoted passages, then normalised.
 - The agency's notes are not the law's text and are left out: a `<blockquote>` with no class or with the class `soloTexto`, `siempreSeVe`, `docrel`, `codigos` or `nota_pie_2`, or one starting `noDesde`, and a paragraph with the class `nota_pie`, `siempreSeVe` or `cita_con_pleca`. A `codigos` passage holds the agency's references, such as `Véase el artículo 161.1 de la Constitución Española.`, and a `cita_con_pleca` paragraph its note that starts `(*)`, such as `(*) Entiéndase que se refiere al art. 83.` So are its links to other norms (`<a class="refPost">`). A `<blockquote class="sangrado">` is an indented passage of the law, and stays.
-- A version that holds a passage of a class the adapter does not know, or anything text cannot show, such as an image, is left out, with a remark.
+- A version that holds a passage of a class the adapter does not know, or anything text cannot show, such as an image, is left out, with a remark, and so is every wording of its block up to its day, with another: the last of them would read as in force after the day it was replaced. Article 210 of `BOE-A-2015-11724` would show its wording of 2016 as the one in force, since its wordings of 2022 and 2025 hold images.
 - The title is the version's own heading, its first paragraph of class `articulo` or `anexo`, without the block's title in front: `Artículo 48. Suspensión con reserva de puesto de trabajo.` gives `Suspensión con reserva de puesto de trabajo`. A heading that is only the block's title, or no heading, gives no title.
 
 ### Status of a version
