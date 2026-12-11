@@ -154,6 +154,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 - `raw_sha256` and `fetched_at` are both given or both empty, and a fetched text has them. `retrieved` is the date of `fetched_at`.
 - `capture_url` is given exactly when `capture` is `captured`.
 - The time in `capture_url` is not before `fetched_at`: a capture is made after the fetch, as a capture entry is.
+- `status` is the provision's on the day in `retrieved`, not the version's own in its own period, except that a version that comes into force after that day is `not-yet-in-force`. So a version whose text is only a mark, such as `(Derogado)`, was repealed or annulled while it was the wording in force, even where its `status` says `in-force` because a later wording is in force on that day; a reader learns when from that version's text and its date. Article 202 of Spain's Civil Code, `boe-a-1889-4763/articulo-202`, reads `Artículo 202. (Derogado)` in its version of 2001-01-08 and has a new wording from 2021-09-03, so that version says `in-force`.
 - An official text that is not authentic, such as a consolidated text, names in `gazette` the gazette issue where the authentic text appeared.
 - `licence` is in `tools/licences.toml`, with the class `open`.
 - Dates and times are real ones.
@@ -319,6 +320,7 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 - `texts-manifest-jurisdiction/2`: the snapshot files it lists hold `texts-snapshot-entry/2` lines, and `capture_files` lists the files of capture entries.
 - `texts-capture-entry/1`: new. A capture made after an import is an entry added beside the snapshot files, not a change to them.
 - `texts-snapshot/2` now says, and the checks apply, that the time in `capture_url` is not before `fetched_at`, as a capture entry's `captured_at` is not. It changes no part: every file the mirror held complied.
+- `texts-snapshot/2` now says that `status` is the provision's on the day the text was retrieved, not the version's own, so that a version whose text is only a mark can say `in-force`. It changes no part: the import has always written `status` so.
 - `texts-takedowns/1`: new. The list of takedowns, which the append-only check reads.
 - [Provision ids from Spain's gazette](#provision-ids-from-spains-gazette): new, with its test vectors. It changes no part: it says how the import forms ids that the parts already hold.
 - `texts-norm-entry/1` now says that a norm entry can stand without snapshot files, for a norm recorded without its texts, and how a reader tells which texts the mirror holds. It changes no part: no norm entry promised texts, and the snapshot entries already say which texts the mirror holds and from which raw copy.
