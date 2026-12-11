@@ -374,6 +374,34 @@ class Rules(unittest.TestCase):
         cases = {
             "in force": ([first], {}, ["in-force"]),
             "repealed by a mark": ([first, derogado], {}, ["repealed", "repealed"]),
+            "repealed by a mark after the label": (
+                [first, version("20240101", p("Artículo 1. (Derogado)", "articulo"))],
+                {},
+                ["repealed", "repealed"],
+            ),
+            "repealed by a mark after the label and a no-break space": (
+                [
+                    first,
+                    version("20240101", p("Artículo 1.\N{NO-BREAK SPACE}(Derogado)", "articulo")),
+                ],
+                {},
+                ["repealed", "repealed"],
+            ),
+            "repealed by a mark before a paragraph of white space": (
+                [
+                    first,
+                    version(
+                        "20240101", heading("1"), p("(Sin contenido)"), p("\N{NO-BREAK SPACE}")
+                    ),
+                ],
+                {},
+                ["repealed", "repealed"],
+            ),
+            "a mark after a heading is not a mark of the whole": (
+                [first, version("20240101", p("Artículo 1. Objeto. (Derogado)", "articulo"))],
+                {},
+                ["in-force", "in-force"],
+            ),
             "annulled by a mark": ([first, anulado], {}, ["annulled", "annulled"]),
             "a wording not yet in force": ([first, future], {}, ["in-force", "not-yet-in-force"]),
             "repealed with its norm": (

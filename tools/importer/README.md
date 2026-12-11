@@ -231,7 +231,7 @@ It writes nothing and reaches nothing: the import fetches, and the adapter reads
 
 ### Status of a version
 
-A version that comes into force after the day of the fetch is `not-yet-in-force`. Every other version of a provision takes the provision's status, which its latest version in force gives: `repealed` when that text is a mark such as `(Derogado)`, `(Suprimido)`, `(Sin efecto)` or `(Sin contenido)`, alone or after its heading; `annulled` when the mark is `(Anulado)`; otherwise the norm's status.
+A version that comes into force after the day of the fetch is `not-yet-in-force`. Every other version of a provision takes the provision's status, which its latest version in force gives: `repealed` when that text is a mark such as `(Derogado)`, `(Suprimido)`, `(Sin efecto)` or `(Sin contenido)`, alone, after its heading, or after its label in the heading itself, as in `Artículo 1231. (Derogado)`; `annulled` when the mark is `(Anulado)`; otherwise the norm's status. Paragraphs of white space alone, which the agency leaves after some marks, do not count.
 
 ## Tests
 
