@@ -1,0 +1,30 @@
+---
+provision: boe-a-1985-11672/acientotres
+version: 1985-06-21
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-1985-11672
+act: "BOE-A-1985-11672"
+status: in-force
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1985-11672
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: 70d7db0bcbc4fbd94bac0b27cefc699292c476576c064807fc943cb5c9fca8dc
+fetched_at: 2026-12-11T08:45:01Z
+capture: failed
+capture_url:
+sha256: 91bfa5e1cbc1a91af3699060b94d74c0be27e336a68a68c17f16cb720d295ae3
+---
+Artículo ciento tres
+
+1. El escrutinio general se realiza el quinto día siguiente al de la votación, por la Junta Electoral que corresponda, según lo establecido en las disposiciones especiales de esta Ley.
+
+2. El escrutinio general es un acto único y tiene carácter público.
