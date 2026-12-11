@@ -208,16 +208,61 @@ class Rules(unittest.TestCase):
             data = page(
                 article(
                     "1",
-                    version("20200103", heading("1"), p("Uno.")),
-                    version("20210101", heading("1"), extra),
+                    version("20200103", heading("1"), extra),
+                    version("20210101", heading("1"), p("Dos.")),
                 )
             )
             with self.subTest(name):
                 cut = boe.cut(data, RETRIEVED)
-                self.assertEqual([v.version for v in cut.versions], ["2020-01-03"])
+                self.assertEqual([v.version for v in cut.versions], ["2021-01-01"])
                 self.assertEqual(len(cut.problems), 1)
-                self.assertIn("version 2021-01-01", cut.problems[0])
+                self.assertIn("version 2020-01-03", cut.problems[0])
                 self.assertIn("left out", cut.problems[0])
+
+    def test_the_wordings_up_to_a_version_left_out_are_not_cut(self) -> None:
+        # Kept, the wording before a version left out would read as in force after the day it
+        # was replaced, as the Social Security Act's article 210 of 2016 would, whose wordings
+        # of 2022 and 2025 hold images.
+        image = '<p class="imagen"><img src="data:image/png;base64,AAAA"/></p>'
+        cases = {
+            "the latest version": (
+                (
+                    version("20200103", heading("1"), p("Uno.")),
+                    version("20210101", heading("1"), image),
+                ),
+                [],
+            ),
+            "a version between two": (
+                (
+                    version("20200103", heading("1"), p("Uno.")),
+                    version("20210101", heading("1"), image),
+                    version("20220101", heading("1"), p("Tres.")),
+                ),
+                [("boe-a-2020-1/articulo-1", "2022-01-01")],
+            ),
+            "a version of the same day": (
+                (
+                    version("20210101", heading("1"), p("Uno.")),
+                    version("20210101", heading("1"), image),
+                ),
+                [],
+            ),
+        }
+        kept = article("2", version("20200103", heading("2"), p("Uno.")))
+        for name, (versions, cut_from_1) in cases.items():
+            with self.subTest(name):
+                cut = boe.cut(page(article("1", *versions) + kept), RETRIEVED)
+                self.assertEqual(
+                    [(v.provision, v.version) for v in cut.versions],
+                    [*cut_from_1, ("boe-a-2020-1/articulo-2", "2020-01-03")],
+                )
+                self.assertEqual(len(cut.problems), 2)
+                self.assertIn("version 2021-01-01 holds what text cannot show", cut.problems[0])
+                self.assertEqual(
+                    cut.problems[1],
+                    "a1 (Artículo 1): the wordings up to 2021-01-01 are not cut, since the "
+                    "version of 2021-01-01 is left out",
+                )
 
     def test_versions_are_one_per_day_and_unchanged_texts_folded(self) -> None:
         # The last version repeats, out of its place, the wording in force on its day, as the
