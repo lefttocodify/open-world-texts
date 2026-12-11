@@ -125,6 +125,21 @@ class SnapshotCheck(unittest.TestCase):
             with self.subTest(name):
                 self.assert_problem(data, message)
 
+    def test_a_capture_is_not_made_before_the_fetch(self) -> None:
+        archive = "https://web.archive.org/web/"
+        page = "https://laws.zz.example/acts/2026/1/en"
+        later = fixtures.snapshot(capture="captured", capture_url=f"{archive}20261209090001/{page}")
+        self.assertEqual(self.problems(later), [])
+        self.assert_problem(
+            fixtures.snapshot(capture="captured", capture_url=f"{archive}20261209085959/{page}"),
+            "the capture in capture_url was made at 2026-12-09T08:59:59Z, "
+            "before the raw copy was fetched, 2026-12-09T09:00:00Z",
+        )
+        self.assert_problem(
+            fixtures.snapshot(capture="captured", capture_url=f"{archive}{page}"),
+            "gives no time the capture was made",
+        )
+
     def test_dates_must_be_real_and_agree(self) -> None:
         self.assert_problem(
             fixtures.snapshot(retrieved="2026-12-08"),

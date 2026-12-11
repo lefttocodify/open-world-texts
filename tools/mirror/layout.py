@@ -39,6 +39,10 @@ MANIFEST_FOLDER = "manifest"
 NORM_FILE_RE = re.compile(r"manifest/(?P<folder>[^/]+)/norms/[^/]+\.jsonl")
 # A file of capture entries for the jurisdiction whose folder is <folder>.
 CAPTURE_FILE_RE = re.compile(r"manifest/(?P<folder>[^/]+)/captures/[^/]+\.jsonl")
+# The time in a capture's link: 14 digits between slashes, before the page's own link.
+CAPTURE_TIME_RE = re.compile(
+    r"/([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})/https?://"
+)
 
 
 class LayoutError(ValueError):
@@ -104,6 +108,21 @@ def is_time(text: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def capture_time(link: str) -> str | None:
+    """Return when a web archive made a capture, from the 14-digit time in its link.
+
+    The time is in UTC, before the page's own link: the capture
+    https://web.archive.org/web/20261210084420/<page> was made at
+    2026-12-10T08:44:20Z. Returns None when the link has no such time.
+    """
+    match = CAPTURE_TIME_RE.search(link)
+    if match is None:
+        return None
+    year, month, day, hour, minute, second = match.groups()
+    time = f"{year}-{month}-{day}T{hour}:{minute}:{second}Z"
+    return time if is_time(time) else None
 
 
 def snapshot_path(key: SnapshotKey) -> str:

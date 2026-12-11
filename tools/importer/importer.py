@@ -332,6 +332,17 @@ def _write(
     return undo
 
 
+def made_after(link: str, fetched_at: str) -> bool:
+    """Say whether a capture's link shows it was made when a page was fetched, or later.
+
+    An archive can answer with a capture it made before, which is not a
+    capture of the page as fetched, and neither is one whose link gives no
+    time: the import takes either for no capture.
+    """
+    made = layout.capture_time(link)
+    return made is not None and made >= fetched_at
+
+
 def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Report:
     """Import one norm into a checkout of the mirror.
 
@@ -362,6 +373,8 @@ def import_norm(request: Request, mirror: Path, laws: Path, steps: Steps) -> Rep
     page = steps.fetch_page(source, chosen)
     raw_sha256 = steps.keep.put(page.data)
     capture_url = steps.capture_page(page.url) if steps.capture_page is not None else None
+    if capture_url is not None and not made_after(capture_url, page.fetched_at):
+        capture_url = None
     state = "none" if steps.capture_page is None else "captured" if capture_url else "failed"
     try:
         cut = chosen.cut(page.data, page.fetched_at[:10])
@@ -742,27 +755,32 @@ def recapture(
 
     Raises:
         ImportRefusedError: no norm entry of the jurisdiction names the raw
-            copy, the archive made no capture, or the checks refuse the entry.
+            copy, the archive made no capture after the raw copy was fetched,
+            or the checks refuse the entry.
     """
     if SHA256_RE.fullmatch(raw_sha256) is None:
         message = f"'{raw_sha256}' is not a SHA-256 of 64 lowercase hexadecimal characters"
         raise ImportRefusedError(message)
     folder = mirror / layout.MANIFEST_FOLDER / layout.folder_of(jurisdiction) / "norms"
-    pages = [
-        entry.get("url")
+    entries = [
+        entry
         for path in sorted(folder.glob("*.jsonl"))
         for entry in map(json.loads, path.read_text(encoding="utf-8").splitlines())
         if entry.get("raw_sha256") == raw_sha256
     ]
-    if not pages or not isinstance(pages[0], str):
+    if not entries or not isinstance(entries[0].get("url"), str):
         message = f"no norm entry of {jurisdiction} names the raw copy {raw_sha256}"
         raise ImportRefusedError(message)
-    url = pages[0]
+    url = entries[0]["url"]
+    fetched_at = min(str(entry.get("fetched_at")) for entry in entries)
     link = ask(url)
-    captured_at = capture.time_of(link) if link is not None else None
-    if link is None or captured_at is None:
-        message = f"the archive made no capture of {url}; nothing was written"
+    if link is None or not made_after(link, fetched_at):
+        message = (
+            f"the archive made no capture of {url} after the raw copy was fetched, "
+            f"{fetched_at}; nothing was written"
+        )
         raise ImportRefusedError(message)
+    captured_at = layout.capture_time(link)
     entry: dict[str, object] = {
         "jurisdiction": jurisdiction,
         "raw_sha256": raw_sha256,

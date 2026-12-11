@@ -162,7 +162,7 @@
       "$ref": "#/$defs/time"
     },
     "capture": {
-      "description": "The public web-archive capture requested at import, as a second copy of the page. captured: it was made, and capture_url links it. failed: the request failed. none: no capture was requested.",
+      "description": "The public web-archive capture requested at import, as a second copy of the page. captured: it was made, when the page was fetched or later, and capture_url links it. failed: the request failed, or the archive gave only a capture made before the fetch. none: no capture was requested.",
       "enum": [
         "captured",
         "failed",
@@ -170,7 +170,7 @@
       ]
     },
     "capture_url": {
-      "description": "The link to the web-archive capture. Given exactly when capture is captured.",
+      "description": "The link to the web-archive capture, whose 14-digit time, when it was made, is not before fetched_at. Given exactly when capture is captured.",
       "type": [
         "string",
         "null"

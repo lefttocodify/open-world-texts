@@ -285,6 +285,25 @@ class Import(unittest.TestCase):
         self.assertEqual((fields["capture"], fields["capture_url"]), ("failed", None))
         self.assertEqual(importer_fixtures.check(self.mirror), [])
 
+    def test_a_capture_made_before_the_fetch_is_recorded_as_failed(self) -> None:
+        early = f"https://web.archive.org/web/20261210084419/{URL}"
+        report = self.run_import(steps=self.steps(capture=answer(early)))
+        fields = self.fields(ARTICLE)
+        self.assertEqual((fields["capture"], fields["capture_url"]), ("failed", None))
+        self.assertIn("  capture: failed", importer.summary(report))
+        self.assertEqual(importer_fixtures.check(self.mirror), [])
+
+    def test_a_capture_counts_when_its_link_shows_it_made_at_the_fetch_or_later(self) -> None:
+        for link, counts in (
+            (f"https://web.archive.org/web/20261210084420/{URL}", True),
+            (f"https://web.archive.org/web/20261211000000/{URL}", True),
+            (f"https://web.archive.org/web/20261210084419/{URL}", False),
+            (f"https://web.archive.org/web/20261310084420/{URL}", False),
+            (f"https://web.archive.org/web/{URL}", False),
+        ):
+            with self.subTest(link):
+                self.assertEqual(importer.made_after(link, FETCHED_AT), counts)
+
     def test_a_capture_made_later_is_recorded_as_a_capture_entry(self) -> None:
         raw = self.run_import(steps=self.steps(capture=lambda url: None)).copy.raw_sha256
         link = f"https://web.archive.org/web/20261211093000/{URL}"
@@ -326,6 +345,17 @@ class Import(unittest.TestCase):
         ):
             with self.subTest(copy[:10], made=made), self.assertRaises(importer.ImportRefusedError):
                 importer.recapture(self.mirror, "ES", copy, answer(made), importer_fixtures.check)
+        self.assertEqual(importer_fixtures.files(self.mirror), before)
+
+    def test_a_capture_made_before_the_raw_copy_was_fetched_is_not_recorded(self) -> None:
+        raw = self.run_import().copy.raw_sha256
+        before = importer_fixtures.files(self.mirror)
+        early = f"https://web.archive.org/web/20261210084419/{URL}"
+        with self.assertRaisesRegex(
+            importer.ImportRefusedError,
+            "made no capture of .* after the raw copy was fetched, 2026-12-10T08:44:20Z",
+        ):
+            importer.recapture(self.mirror, "ES", raw, answer(early), lambda root: [])
         self.assertEqual(importer_fixtures.files(self.mirror), before)
 
     def test_what_the_mirror_s_checks_refuse_is_undone(self) -> None:

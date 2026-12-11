@@ -144,8 +144,8 @@ A general YAML parser reads most of this the same way, but turns some values int
 | `rank` | bare | The kind of norm: `constitution`, `treaty`, `statute`, `regulation`, `decree`, `notice`, `agreement` or `other`. |
 | `raw_sha256` | bare, or empty | The SHA-256 of the page's bytes as fetched, which is also their key in the evidence store. Required when `verification` is `fetched`. Empty when no raw copy was kept. |
 | `fetched_at` | bare, time, or empty | When the raw copy was fetched. Given exactly when `raw_sha256` is. |
-| `capture` | bare | The public web-archive capture asked for at import, as a second copy of the page. `captured`: it was made. `failed`: the request failed. `none`: none was asked for. A capture made later is a capture entry, and this field stays as it was. |
-| `capture_url` | bare, link, or empty | The link to the capture. Given exactly when `capture` is `captured`. |
+| `capture` | bare | The public web-archive capture asked for at import, as a second copy of the page. `captured`: it was made, when the page was fetched or later. `failed`: the request failed, or the archive gave only a capture it had made before the fetch. `none`: none was asked for. A capture made later is a capture entry, and this field stays as it was. |
+| `capture_url` | bare, link, or empty | The link to the capture. Given exactly when `capture` is `captured`. It gives the time the capture was made, in UTC, as 14 digits before the page's own link: `https://web.archive.org/web/20261209090000/<page>` was made at `2026-12-09T09:00:00Z`. |
 | `sha256` | bare | The SHA-256 of the text. |
 
 ### Rules across fields and files
@@ -153,6 +153,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 - `provision`, `version` and `language` are the ones the file's path gives.
 - `raw_sha256` and `fetched_at` are both given or both empty, and a fetched text has them. `retrieved` is the date of `fetched_at`.
 - `capture_url` is given exactly when `capture` is `captured`.
+- The time in `capture_url` is not before `fetched_at`: a capture is made after the fetch, as a capture entry is.
 - An official text that is not authentic, such as a consolidated text, names in `gazette` the gazette issue where the authentic text appeared.
 - `licence` is in `tools/licences.toml`, with the class `open`.
 - Dates and times are real ones.
@@ -317,6 +318,7 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 - `texts-snapshot/2` and `texts-snapshot-entry/2` also accept `spent` in `status`, for a provision whose effect is exhausted, so that a provision's status has the same scale as its norm's.
 - `texts-manifest-jurisdiction/2`: the snapshot files it lists hold `texts-snapshot-entry/2` lines, and `capture_files` lists the files of capture entries.
 - `texts-capture-entry/1`: new. A capture made after an import is an entry added beside the snapshot files, not a change to them.
+- `texts-snapshot/2` now says, and the checks apply, that the time in `capture_url` is not before `fetched_at`, as a capture entry's `captured_at` is not. It changes no part: every file the mirror held complied.
 - `texts-takedowns/1`: new. The list of takedowns, which the append-only check reads.
 - [Provision ids from Spain's gazette](#provision-ids-from-spains-gazette): new, with its test vectors. It changes no part: it says how the import forms ids that the parts already hold.
 - `texts-norm-entry/1` now says that a norm entry can stand without snapshot files, for a norm recorded without its texts, and how a reader tells which texts the mirror holds. It changes no part: no norm entry promised texts, and the snapshot entries already say which texts the mirror holds and from which raw copy.
