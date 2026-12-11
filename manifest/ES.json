@@ -270,8 +270,8 @@
     },
     {
       "path": "manifest/ES/snapshots/35.jsonl",
-      "file_sha256": "9ccc73b2a9c6ae5066688e1a81176065d5eca1018f0435d71ce2c1e8ab702ad8",
-      "entries": 49
+      "file_sha256": "e81a37265bd411889508cdc0e85e4aaf49018d166523e7a9acca0f10e5625160",
+      "entries": 54
     },
     {
       "path": "manifest/ES/snapshots/36.jsonl",
@@ -720,8 +720,8 @@
     },
     {
       "path": "manifest/ES/snapshots/8f.jsonl",
-      "file_sha256": "53f84488a8580ad4f6808b444578ac417f15bd1afc86286ad66e4509d49bdeb3",
-      "entries": 46
+      "file_sha256": "d3f20de519b272a379a1131a7923b6087f0057312418cae8b045dc13ae9b0cd7",
+      "entries": 51
     },
     {
       "path": "manifest/ES/snapshots/90.jsonl",
@@ -1412,5 +1412,11 @@
     }
   ],
   "capture_files": [],
-  "cut_files": []
+  "cut_files": [
+    {
+      "path": "manifest/ES/cuts/e5.jsonl",
+      "file_sha256": "0a838e9e2c6c2e0054e66a072d33fdabda182cfc51a4beec830727e3a885a2d1",
+      "entries": 1
+    }
+  ]
 }
