@@ -116,15 +116,15 @@ repos:
       - id: check-github-issue-forms
       - id: check-github-issue-config
       - id: check-jsonschema
-        name: Validate the front matter example (contract texts-snapshot/3)
+        name: Validate the front matter example (contract texts-snapshot/4)
         files: ^schemas/examples/texts-snapshot\.json$
         args: [--schemafile, schemas/texts-snapshot.schema.json]
       - id: check-jsonschema
-        name: Validate the snapshot entry example (contract texts-snapshot-entry/3)
+        name: Validate the snapshot entry example (contract texts-snapshot-entry/4)
         files: ^schemas/examples/texts-snapshot-entry\.json$
         args: [--schemafile, schemas/texts-snapshot-entry.schema.json]
       - id: check-jsonschema
-        name: Validate the norm entry example (contract texts-norm-entry/1)
+        name: Validate the norm entry example (contract texts-norm-entry/2)
         files: ^schemas/examples/texts-norm-entry\.json$
         args: [--schemafile, schemas/texts-norm-entry.schema.json]
       - id: check-jsonschema
@@ -132,7 +132,7 @@ repos:
         files: ^schemas/examples/texts-capture-entry\.json$
         args: [--schemafile, schemas/texts-capture-entry.schema.json]
       - id: check-jsonschema
-        name: Validate the cut entry example (contract texts-cut-entry/1)
+        name: Validate the cut entry example (contract texts-cut-entry/2)
         files: ^schemas/examples/texts-cut-entry\.json$
         args: [--schemafile, schemas/texts-cut-entry.schema.json]
       - id: check-jsonschema
@@ -144,6 +144,6 @@ repos:
         files: ^(manifest|schemas/examples/texts-manifest)\.json$
         args: [--schemafile, schemas/texts-manifest.schema.json]
       - id: check-jsonschema
-        name: Validate the manifest's parts (contract texts-manifest-jurisdiction/4)
+        name: Validate the manifest's parts (contract texts-manifest-jurisdiction/5)
         files: ^(manifest/[^/]+|schemas/examples/texts-manifest-jurisdiction)\.json$
         args: [--schemafile, schemas/texts-manifest-jurisdiction.schema.json]

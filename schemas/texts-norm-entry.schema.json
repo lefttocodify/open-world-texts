@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://lefttocodify.com/schemas/texts-norm-entry/1.schema.json",
-  "title": "texts-norm-entry/1",
+  "$id": "https://lefttocodify.com/schemas/texts-norm-entry/2.schema.json",
+  "title": "texts-norm-entry/2",
   "description": "One line of a norm file of the manifest, manifest/<folder>/norms/<xx>.jsonl: what the publisher said about one whole norm when one raw copy of it was fetched. The raw copy itself is in the evidence store, under raw_sha256. A norm gains a new entry when its raw copy changes; the entry with the latest fetched_at is the current one.",
   "type": "object",
   "additionalProperties": false,
@@ -124,8 +124,74 @@
         "open",
         "restricted"
       ]
+    },
+    "first_published": {
+      "description": "True when the raw copy is the norm as its official gazette first published it, such as an item of the gazette, not a consolidated text; the snapshots cut from it carry first_published too. Absent otherwise.",
+      "const": true
+    },
+    "related": {
+      "description": "With first_published only: the records of other norms that the cut of this raw copy read, each fetched with it and kept in the evidence store: a correction of errors that the norm's record lists, and a changing norm whose own record gave a change's reach. Empty when it read none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "norm",
+          "url",
+          "raw_sha256",
+          "fetched_at"
+        ],
+        "properties": {
+          "norm": {
+            "description": "The other norm, under the identifier its publisher gives it.",
+            "type": "string",
+            "$ref": "#/$defs/text"
+          },
+          "url": {
+            "description": "The page its record was fetched from.",
+            "type": "string",
+            "$ref": "#/$defs/url"
+          },
+          "raw_sha256": {
+            "description": "The SHA-256 of that page as fetched, its key in the evidence store.",
+            "type": "string",
+            "$ref": "#/$defs/sha256"
+          },
+          "fetched_at": {
+            "description": "When it was fetched.",
+            "type": "string",
+            "$ref": "#/$defs/time"
+          }
+        }
+      }
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "first_published"
+        ]
+      },
+      "then": {
+        "required": [
+          "related"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "related"
+        ]
+      },
+      "then": {
+        "required": [
+          "first_published"
+        ]
+      }
+    }
+  ],
   "$defs": {
     "jurisdiction": {
       "description": "A jurisdiction id: an ISO 3166-1 code such as ES or ZZ; an ISO 3166-2 code such as ES-CT; either of those, a slash and a lowercase slug, such as ZZ/harbour; or INT- and a slug.",

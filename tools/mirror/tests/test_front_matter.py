@@ -123,6 +123,44 @@ class Parse(unittest.TestCase):
                 problems = problems_with(line, replacing)
                 self.assertTrue(any(message in problem for problem in problems), problems)
 
+    def test_first_published_comes_last_and_only_where_it_is_given(self) -> None:
+        plain = front_matter.render(fixtures.fields()).decode()
+        self.assertNotIn("first_published", plain)
+        self.assertEqual(front_matter.render(fixtures.fields(first_published=None)).decode(), plain)
+        values = fixtures.fields(first_published=True)
+        front = front_matter.render(values)
+        self.assertTrue(
+            front.decode().endswith(
+                "\nsha256: " + str(values["sha256"]) + "\nfirst_published: true\n"
+            )
+        )
+        fields, problems = front_matter.parse(front)
+        self.assertEqual(problems, [])
+        self.assertEqual(fields, values)
+
+    def test_first_published_out_of_its_place(self) -> None:
+        front = front_matter.render(fixtures.fields(first_published=True)).decode()
+        lines = front.split("\n")[:-1]
+        before = [*lines[:-2], lines[-1], lines[-2]]
+        cases = {
+            "before sha256": (before, "line 24: expected 'sha256' here, found 'first_published'"),
+            "twice": ([*lines, lines[-1]], "'first_published' appears twice"),
+            "a field after it": ([*lines, "colour: blue"], "'colour' is not a front matter field"),
+            "a field again after it": (
+                [*lines, "rank: statute"],
+                "line 26: 'rank' appears twice",
+            ),
+        }
+        for name, (found, message) in cases.items():
+            with self.subTest(name):
+                problems = front_matter.parse(("\n".join(found) + "\n").encode())[1]
+                self.assertTrue(any(message in problem for problem in problems), problems)
+        wrong = "\n".join([*lines[:-1], "first_published: yes"]) + "\n"
+        self.assertEqual(
+            front_matter.parse(wrong.encode())[1],
+            ["line 25: 'first_published' must be true or false"],
+        )
+
     def test_problems_name_their_line(self) -> None:
         self.assertEqual(
             problems_with("authentic: yes", "authentic"),

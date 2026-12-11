@@ -117,6 +117,15 @@ class Example(unittest.TestCase):
         left_out = [item for items in lists if isinstance(items, list) for item in items]
         self.assertTrue([i for i in left_out if i["version"]], "a version left out")
         self.assertTrue([i for i in left_out if i["version"] is None], "a block left out")
+        first = [f for f in fields if f.get("first_published") is True]
+        self.assertIn(layout.NOT_HELD, [f["status"] for f in first], "a first-published marker")
+        self.assertTrue([f for f in first if f["status"] != layout.NOT_HELD], "a first wording")
+        self.assertTrue(
+            [e for e in norm_entries() if e.get("first_published") and e["related"]],
+            "a first publication whose cut read another norm's record",
+        )
+        reasons = {i["reason"] for i in left_out}
+        self.assertLessEqual({"corrected", "changed"}, reasons)
 
     def _a_wording_returns(self) -> bool:
         texts: defaultdict[tuple[str, str], list[tuple[str, object]]] = defaultdict(list)

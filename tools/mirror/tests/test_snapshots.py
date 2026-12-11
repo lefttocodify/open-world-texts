@@ -66,6 +66,11 @@ class SnapshotCheck(unittest.TestCase):
                 capture_url="https://web.archive.org/web/20261209090000/https://laws.zz.example/",
             ),
             "a requested import": fixtures.snapshot(requested_by="ada-example"),
+            "a first-published wording": fixtures.snapshot(
+                authentic=False,
+                gazette="https://laws.zz.example/gazette/2026/4",
+                first_published=True,
+            ),
             "no act": fixtures.snapshot(act=None),
         }
         for name, data in variants.items():
@@ -120,6 +125,10 @@ class SnapshotCheck(unittest.TestCase):
             "unknown normalisation": (fixtures.snapshot(norm=2), "norm:"),
             "bad login": (fixtures.snapshot(requested_by="-ada"), "requested_by:"),
             "bad url": (fixtures.snapshot(url="ftp://laws.zz.example/"), "url:"),
+            "first_published false": (
+                fixtures.snapshot(first_published=False),
+                "first_published:",
+            ),
         }
         for name, (data, message) in cases.items():
             with self.subTest(name):

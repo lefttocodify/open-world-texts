@@ -21,14 +21,16 @@ SCHEMAS = fixtures.ROOT / "schemas"
 NAMES = sorted(path.name.removesuffix(".schema.json") for path in SCHEMAS.glob("*.schema.json"))
 VERSIONS = {
     "texts-capture-entry": 1,
-    "texts-cut-entry": 1,
+    "texts-cut-entry": 2,
     "texts-manifest": 1,
-    "texts-manifest-jurisdiction": 4,
-    "texts-norm-entry": 1,
-    "texts-snapshot": 3,
-    "texts-snapshot-entry": 3,
+    "texts-manifest-jurisdiction": 5,
+    "texts-norm-entry": 2,
+    "texts-snapshot": 4,
+    "texts-snapshot-entry": 4,
     "texts-takedowns": 1,
 }
+OPTIONAL = ("first_published", "related")
+"""The only fields an object may leave out: those of a norm cut as first published."""
 DOCUMENTS = ("texts-manifest", "texts-manifest-jurisdiction", "texts-takedowns")
 RENAMED = {"act": "norm", "norm": "normalisation", "sha256": "text_sha256"}
 FILE_FACTS = ("path", "jurisdiction", "licence_class", "file_sha256", "taken_down")
@@ -87,7 +89,9 @@ class Schemas(unittest.TestCase):
                 fields = properties(node)
                 with self.subTest(name, fields=list(fields)):
                     self.assertIs(node.get("additionalProperties"), False)
-                    self.assertEqual(node.get("required"), list(fields))
+                    self.assertEqual(
+                        node.get("required"), [field for field in fields if field not in OPTIONAL]
+                    )
                     for field, rules in fields.items():
                         self.assertTrue(rules.get("description"), field)
 
@@ -129,11 +133,16 @@ class Schemas(unittest.TestCase):
 
 class FrontMatter(unittest.TestCase):
     def test_the_fields_and_their_order_are_the_schema_fields(self) -> None:
-        names = [name for name, _ in front_matter.FIELDS]
+        names = [name for name, _ in front_matter.FIELDS + front_matter.OPTIONAL]
         self.assertEqual(list(properties(schema("texts-snapshot"))), names)
 
+    def test_the_optional_fields_are_those_the_contract_lets_a_snapshot_leave_out(self) -> None:
+        optional = [name for name, _ in front_matter.OPTIONAL]
+        self.assertEqual(optional, [name for name in OPTIONAL if name != "related"])
+
     def test_a_snapshot_entry_is_the_front_matter_renamed_with_the_file_facts(self) -> None:
-        expected = {RENAMED.get(name, name) for name, _ in front_matter.FIELDS} | set(FILE_FACTS)
+        every = front_matter.FIELDS + front_matter.OPTIONAL
+        expected = {RENAMED.get(name, name) for name, _ in every} | set(FILE_FACTS)
         self.assertEqual(set(properties(schema("texts-snapshot-entry"))), expected)
 
     def test_quoted_fields_are_free_text(self) -> None:

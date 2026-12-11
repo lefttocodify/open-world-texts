@@ -106,7 +106,7 @@ class Files(ManifestTest):
             },
         )
         part = json.loads(built["manifest/ZZ.json"])
-        self.assertEqual(part["schema"], "texts-manifest-jurisdiction/4")
+        self.assertEqual(part["schema"], "texts-manifest-jurisdiction/5")
         self.assertEqual(
             part["snapshot_files"],
             [
@@ -235,6 +235,67 @@ class NormEntries(ManifestTest):
             with self.subTest(name):
                 problems = self.norm_problems(path, data)
                 self.assertTrue(any(message in problem for problem in problems), problems)
+
+    def test_a_first_publication_lists_the_records_its_cut_read(self) -> None:
+        path = "manifest/ZZ/norms/aa.jsonl"
+        record = {
+            "norm": "ZZ-A-2026-2",
+            "url": "https://laws.zz.example/gazette/2026/2.xml",
+            "raw_sha256": "1" * 64,
+            "fetched_at": "2026-12-09T09:00:01Z",
+        }
+        good = fixtures.norm_line(first_published=True, related=[record])
+        self.assertEqual(self.norm_problems(path, good), [])
+        self.assertEqual(
+            self.norm_problems(path, fixtures.norm_line(first_published=True, related=[])), []
+        )
+        cases: dict[str, tuple[str, str]] = {
+            "no records": (fixtures.norm_line(first_published=True), "related: is missing"),
+            "records alone": (fixtures.norm_line(related=[]), "first_published: is missing"),
+            "false": (fixtures.norm_line(first_published=False, related=[]), "first_published:"),
+            "a record's time": (
+                fixtures.norm_line(
+                    first_published=True,
+                    related=[{**record, "fetched_at": "2026-02-30T09:00:00Z"}],
+                ),
+                "related: fetched_at '2026-02-30T09:00:00Z' is not a real time",
+            ),
+            "a record's field": (
+                fixtures.norm_line(first_published=True, related=[{**record, "colour": "blue"}]),
+                "colour: is not a known field",
+            ),
+        }
+        for name, (data, message) in cases.items():
+            with self.subTest(name):
+                problems = self.norm_problems(path, data)
+                self.assertTrue(any(message in problem for problem in problems), problems)
+
+    def test_a_snapshot_and_the_entries_of_its_raw_copy_agree_on_first_published(self) -> None:
+        fixtures.write(self.root, fixtures.PATH, fixtures.snapshot(first_published=True))
+        fixtures.write(self.root, NORM_SHARD, fixtures.norm_line())
+        paths = gitrepo.files(self.root)
+        found = snapshots.check_all(self.root, paths)[0]
+        norms = manifest_files.read_norm_entries(self.root, paths, self.accepted)[0]
+        self.assertEqual(
+            manifest_files.first_published_problems(found, norms),
+            [
+                f"{fixtures.PATH}: gives first_published, but a norm entry of its raw copy "
+                f"{fixtures.RAW} does not"
+            ],
+        )
+        fixtures.write(self.root, NORM_SHARD, fixtures.norm_line(first_published=True, related=[]))
+        norms = manifest_files.read_norm_entries(self.root, paths, self.accepted)[0]
+        self.assertEqual(manifest_files.first_published_problems(found, norms), [])
+        fixtures.write(self.root, fixtures.PATH, fixtures.snapshot())
+        found = snapshots.check_all(self.root, paths)[0]
+        self.assertEqual(
+            manifest_files.first_published_problems(found, norms),
+            [
+                f"{fixtures.PATH}: does not give first_published, but a norm entry of its raw "
+                f"copy {fixtures.RAW} does"
+            ],
+        )
+        self.assertEqual(manifest_files.first_published_problems(found, []), [])
 
     def test_problems_name_the_file_and_line(self) -> None:
         data = fixtures.norm_line() + fixtures.norm_line(status="valid")

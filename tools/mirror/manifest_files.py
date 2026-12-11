@@ -29,7 +29,7 @@ SNAPSHOT_ENTRY_SCHEMA = "schemas/texts-snapshot-entry.schema.json"
 NORM_ENTRY_SCHEMA = "schemas/texts-norm-entry.schema.json"
 CAPTURE_ENTRY_SCHEMA = "schemas/texts-capture-entry.schema.json"
 CUT_ENTRY_SCHEMA = "schemas/texts-cut-entry.schema.json"
-PART = "texts-manifest-jurisdiction/4"
+PART = "texts-manifest-jurisdiction/5"
 GENERATED_RE = re.compile(
     r"manifest/[^/]+\.json|manifest/[^/]+/(?:snapshots|norms|captures|cuts)/[^/]+\.jsonl"
 )
@@ -88,6 +88,11 @@ def _norm_problems(entry: Entry, folder: str, accepted: dict[str, licences.Licen
             problems.append(f"{name} '{value}' is not a real date")
     if not layout.is_time(str(entry["fetched_at"])):
         problems.append(f"fetched_at '{entry['fetched_at']}' is not a real time")
+    related = entry.get("related")
+    for other in related if isinstance(related, list) else []:
+        fetched_at = other.get("fetched_at") if isinstance(other, dict) else None
+        if isinstance(fetched_at, str) and not layout.is_time(fetched_at):
+            problems.append(f"related: fetched_at '{fetched_at}' is not a real time")
     licence = accepted.get(str(entry["licence"]))
     if licence is None:
         problems.append(f"licence '{entry['licence']}' is not in {licences.LICENCES_FILE}")
@@ -201,6 +206,34 @@ def raw_copies(snapshots: Iterable[Snapshot], norms: Iterable[Entry]) -> RawCopi
             key = (str(jurisdiction), raw_sha256)
             fetched[key] = min(fetched.get(key, fetched_at), fetched_at)
     return fetched
+
+
+def first_published_problems(snapshots: Iterable[Snapshot], norms: Iterable[Entry]) -> list[str]:
+    """Return a problem for each snapshot that gives first_published where its norm entry does not.
+
+    A snapshot cut from a norm as its gazette first published it gives
+    first_published, and so does each norm entry that names its raw copy; a
+    snapshot cut from any other page gives it nowhere. A snapshot whose raw
+    copy no norm entry names is not judged here.
+    """
+    said: defaultdict[tuple[str, str], set[bool]] = defaultdict(set)
+    for entry in norms:
+        key = (str(entry["jurisdiction"]), str(entry["raw_sha256"]))
+        said[key].add(entry.get("first_published") is True)
+    problems: list[str] = []
+    for snapshot in snapshots:
+        raw_sha256 = snapshot.fields.get("raw_sha256")
+        flags = said.get((snapshot.key.jurisdiction, str(raw_sha256)))
+        if raw_sha256 is None or not flags:
+            continue
+        given = snapshot.fields.get("first_published") is True
+        if flags != {given}:
+            gives = "gives first_published" if given else "does not give first_published"
+            problems.append(
+                f"{snapshot.path}: {gives}, but a norm entry of its raw copy {raw_sha256} "
+                f"{'does not' if given else 'does'}"
+            )
+    return problems
 
 
 def read_capture_entries(

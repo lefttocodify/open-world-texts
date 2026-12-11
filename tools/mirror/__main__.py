@@ -37,6 +37,7 @@ def _gather(root: Path) -> tuple[dict[str, bytes], list[str]]:
         return {}, [*problems, str(error)]
     norms, found = manifest_files.read_norm_entries(root, paths, accepted)
     problems += found
+    problems += manifest_files.first_published_problems(checked, norms)
     fetched = manifest_files.raw_copies(checked, norms)
     captures, found = manifest_files.read_capture_entries(root, paths, fetched)
     problems += found
