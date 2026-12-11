@@ -1,0 +1,28 @@
+---
+provision: boe-a-1982-837/disposicion-transitoria-sexta
+version: 2007-10-11
+language: es
+authentic: false
+gazette: https://www.boe.es/buscar/doc.php?id=BOE-A-2007-17769
+act: "BOE-A-1982-837"
+status: repealed
+requested_by:
+title:
+publisher: "Agencia Estatal Boletín Oficial del Estado"
+url: https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-1982-837
+retrieved: 2026-12-11
+tier: official
+licence: es-boe-2024
+verification: fetched
+norm: 1
+extract: 1
+rank: statute
+raw_sha256: f2767ec0ccf5572bd04b4fc768ca7caf1a494527bfee3eef56c9e64bab7c5cf4
+fetched_at: 2026-12-11T08:44:45Z
+capture: failed
+capture_url:
+sha256: de20293ca59e9731a74e232f03818f062fcb2971e80eceba134d4cc262064c57
+---
+Disposición transitoria sexta.
+
+(Derogada)
