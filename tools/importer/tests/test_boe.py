@@ -128,6 +128,9 @@ class Fixtures(unittest.TestCase):
         repealed = self.versions(cut, "boe-a-2015-11430/disposicion-adicional-vigesimoprimera")
         self.assertTrue(repealed[-1].text.endswith("\n\n(Derogada)\n"))
         self.assertEqual({v.status for v in repealed}, {"repealed"})
+        seventh = self.versions(cut, "boe-a-2015-11430/disposicion-transitoria-septima")
+        self.assertTrue(seventh[0].text.startswith("Disposición transitoria séptima."))
+        self.assertNotIn("(*) Téngase en cuenta", seventh[0].text, "the agency's starred note")
 
     def test_a_short_law(self) -> None:
         cut = self.cut("BOE-A-2018-16672")
@@ -181,6 +184,13 @@ class Rules(unittest.TestCase):
                     "</blockquote>",
                     '<blockquote class="noDesde20210101"><p>Téngase en cuenta.</p></blockquote>',
                     p("Norma derogada.", "siempreSeVe"),
+                    '<blockquote class="codigos"><p class="parrafo">Véase el artículo 161.1 de la '
+                    'Constitución Española. <a class="refPost">Ref. BOE-A-1978-31229#a161</a>.'
+                    "</p></blockquote>",
+                    p("(*) Entiéndase que se refiere al art. 83.", "cita_con_pleca"),
+                    '<blockquote class="nota_pie_2"><p class="nota_pie">Se modifica y se renumera.'
+                    '</p><p class="nota_pie_2">Su anterior numeración era art. 50.</p>'
+                    "</blockquote>",
                 ),
             )
         )
