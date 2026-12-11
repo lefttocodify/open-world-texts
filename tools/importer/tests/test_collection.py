@@ -277,7 +277,7 @@ class Collect(unittest.TestCase):
             self.collect(listing(*NORMS))
         self.assertEqual(self.site.requests, [])
 
-    def test_the_command_line_leaves_the_norm_files_of_open_branches_alone(self) -> None:
+    def test_the_command_line_leaves_the_norm_files_of_open_branches_and_main_alone(self) -> None:
         fetched = fetch.fetch
         site = self.site
 
@@ -307,14 +307,22 @@ class Collect(unittest.TestCase):
             mock.patch.object(
                 importer, "open_branches", return_value=[f"import/ES/{NORM}-a0273bfbd469"]
             ),
+            mock.patch.object(
+                importer, "moved_norm_files", return_value={layout.shard(NORMS[0])}
+            ) as moved,
             mock.patch.object(fetch, "fetch", through_site),
         ):
             status = importer.main(arguments)
             refused = importer.main([*arguments, "--limit", "0"])
         self.assertEqual(status, 0)
         self.assertIn(f"ES: {len(NORMS)} norms on the publisher's list", out.getvalue())
-        self.assertIn("  waiting for open branches: 1; left for later batches: 0", out.getvalue())
-        self.assertNotIn(f"/id/{NORM}", " ".join(url for _, url, _ in site.requests))
+        self.assertIn(
+            "  waiting for open branches or for main: 2; left for later batches: 0", out.getvalue()
+        )
+        asked = " ".join(url for _, url, _ in site.requests)
+        self.assertNotIn(f"/id/{NORM}", asked)
+        self.assertNotIn(f"/id/{NORMS[0]}", asked)
+        self.assertEqual(moved.call_args.args, (self.mirror.resolve(), "origin", "ES"))
         self.assertEqual(refused, 1)
         self.assertIn("refused: --limit 0", err.getvalue())
 

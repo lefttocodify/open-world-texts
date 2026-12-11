@@ -47,7 +47,7 @@ class Plan:
     due: int
     """How many norms of the list are to be fetched, in this batch or a later one."""
     held: int
-    """Of those, how many are in norm files that open branches may change, which wait."""
+    """Of those, how many are in norm files that are held, which wait."""
 
 
 def current_entries(mirror: Path, jurisdiction: str) -> dict[str, Entry]:
@@ -110,10 +110,11 @@ def held_shards(branches: Iterable[str], jurisdiction: str) -> set[str]:
 def plan(
     listed: Iterable[adapter.Listed], current: Mapping[str, Entry], held: set[str], limit: int
 ) -> Plan:
-    """Choose the batch: the first norm files in order, that no branch holds, with norms to fetch.
+    """Choose the batch: the first norm files in order, that are not held, with norms to fetch.
 
-    It takes whole files while the norms to fetch stay within the limit, and
-    at least one file.
+    The held files are those open branches may change, as held_shards gives
+    them, and those main has changed since the run's checkout. It takes whole
+    files while the norms to fetch stay within the limit, and at least one file.
     """
     due: defaultdict[str, list[str]] = defaultdict(list)
     for item in listed:
