@@ -13,6 +13,17 @@ name = "Creative Commons Attribution 4.0 International"
 url = "https://creativecommons.org/licenses/by/4.0/"
 licence_class = "open"
 
+# An exclusion, not a licence: Cuba's copyright act does not protect these
+# texts. The entry covers the official wording alone, and neither the content
+# of the gazette's site nor what its editors add to a text, such as the notes
+# in a concorded edition. The link opens the National Assembly's copy of the
+# issue that published the act, at article 9.
+[[licences]]
+licence = "cu-ley-154-2022-art-9"
+name = "Texto oficial y su traducción oficial, excluidos de protección por el artículo 9, inciso d), de la Ley 154/2022 «De los Derechos del Autor y del Artista Intérprete» (GOC-2022-1103-O122)"
+url = "https://www.parlamentocubano.gob.cu/sites/default/files/documento/2023-03/goc-2022-o122.pdf#page=4"
+licence_class = "open"
+
 [[licences]]
 licence = "es-boe-2024"
 name = "Condiciones de reutilización de la Agencia Estatal Boletín Oficial del Estado (licencia tipo de 27 de junio de 2024)"
