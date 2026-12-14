@@ -10,6 +10,7 @@ The one way text comes into the mirror from a publisher. Given a jurisdiction an
 - [`capture.py`](capture.py) asks a public web archive for a capture of a page.
 - [`adapter.py`](adapter.py) says what a publisher format gives the import, and [`boe.py`](boe.py) is the first one: Spain's official gazette.
 - [`boe_item.py`](boe_item.py) reads a norm as Spain's gazette first published it, for a norm of which the agency holds no consolidated text.
+- [`goc_ids.py`](goc_ids.py) names the provisions of a norm of Cuba's gazette, which a person imports by hand, since no adapter reads its PDF files.
 
 They use the Python standard library only, with the mirror's tools in [`../mirror`](../mirror), extraction and normalisation in [`../text`](../text/README.md), and the evidence store in [`../store`](../store/README.md).
 
@@ -377,7 +378,7 @@ The agency holds these norms, which texts cells have gaps for, only in ways the 
 
 `python -m unittest discover -s tools/importer/tests`, or `tools/ci/checks.py tests` with the rest. They need no network and no secret: a fake site stands in for the web, and a local folder for the evidence store.
 
-- The provision ids are tested against contract 1's vectors, [`schemas/vectors/es-provision-ids.json`](../../schemas/vectors/es-provision-ids.json), which the corpus audit checks too.
+- The provision ids are tested against contract 1's vectors, [`schemas/vectors/es-provision-ids.json`](../../schemas/vectors/es-provision-ids.json), which the corpus audit checks too, and [`schemas/vectors/cu-provision-ids.json`](../../schemas/vectors/cu-provision-ids.json).
 - [`tests/fixtures/boe_item/`](tests/fixtures/boe_item/README.md) holds six items of the gazette, compressed: three norms with the cases of the rule for first publications, the two records that one of them reads, and a norm whose record gives no first day.
 - [`tests/fixtures/boe/`](tests/fixtures/boe/README.md) holds five raw copies from the gazette, compressed: the Constitution, the workers' statute (a long code with many versions), a short law, a repealed law and a regional law, with the credit the agency asks for.
 - The adapter's tests show the notes kept beside article 90 of `BOE-A-1992-28740`, as its page gives them: none beside its first wording, the change note that alone dates its wording of 1995, and the `Atención` and the change note beside its wording of 2012, each keeping only the notes that name its own norm. They show the days a note's class and its words give, a quote of an earlier wording cut, and a marker keeping no notes.
