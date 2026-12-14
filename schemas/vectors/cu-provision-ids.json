@@ -1,0 +1,2198 @@
+{
+  "schema": "cu-provision-ids-vectors/1",
+  "about": "Test vectors for the ids of provisions in Cuba's official gazette, by the rule that schemas/README.md states under Provision ids from Cuba's gazette. Each case is one norm: its registration number, and its blocks in the order the gazette prints them. A block's kind is heading, provision, unlabelled (a provision that the gazette prints with no label) or annex (the heading of an annex that has words of its own). title is a heading's words, or the words that open a provision, its label first. provision is the id a block is given, null for one that gets none; a heading has none. The norms of the year 9999 are made up. The others are real, with every provision they have, each by its label alone; of their headings, they list those of dispositions and annexes, the only ones the rule reads.",
+  "cases": [
+    {
+      "name": "an article's label, in each way the gazette prints it",
+      "norm": "GOC-9999-1-O1",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "Artículo 1. La presente Ley regula",
+          "provision": "goc-9999-1-o1/articulo-1"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 2.- Para los fines de la presente Ley",
+          "provision": "goc-9999-1-o1/articulo-2"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 3.1. A los efectos de esta norma",
+          "provision": "goc-9999-1-o1/articulo-3"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 4.1.- El Estado",
+          "provision": "goc-9999-1-o1/articulo-4"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 5.1 La creación",
+          "provision": "goc-9999-1-o1/articulo-5"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 6.1.La Licencia",
+          "provision": "goc-9999-1-o1/articulo-6"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo7.1. El traslado",
+          "provision": "goc-9999-1-o1/articulo-7"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTICULO 8. (Modificado)",
+          "provision": "goc-9999-1-o1/articulo-8"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 9: El pensionado",
+          "provision": "goc-9999-1-o1/articulo-9"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 10.1- Aplicar",
+          "provision": "goc-9999-1-o1/articulo-10"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 10 bis.1. El derecho",
+          "provision": "goc-9999-1-o1/articulo-10-bis"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 11 BIS.",
+          "provision": "goc-9999-1-o1/articulo-11-bis"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 12BIS.",
+          "provision": "goc-9999-1-o1/articulo-12-bis"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo Único: Modificar",
+          "provision": "goc-9999-1-o1/articulo-unico"
+        }
+      ]
+    },
+    {
+      "name": "an article's number in words or in Roman numerals is written in digits",
+      "norm": "GOC-9999-2-EX1",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO PRIMERO. Se aprueba",
+          "provision": "goc-9999-2-ex1/articulo-1"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO II. Las partes",
+          "provision": "goc-9999-2-ex1/articulo-2"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo tercero.",
+          "provision": "goc-9999-2-ex1/articulo-3"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO XIV.",
+          "provision": "goc-9999-2-ex1/articulo-14"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO DÉCIMO SEXTO.",
+          "provision": "goc-9999-2-ex1/articulo-16"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO XLIX.",
+          "provision": "goc-9999-2-ex1/articulo-49"
+        }
+      ]
+    },
+    {
+      "name": "an ordinal has one spelling, however the gazette writes it",
+      "norm": "GOC-9999-3-O2",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "PRIMERO: Otorgar",
+          "provision": "goc-9999-3-o2/primero"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDO:",
+          "provision": "goc-9999-3-o2/segundo"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDO BIS:",
+          "provision": "goc-9999-3-o2/segundo-bis"
+        },
+        {
+          "kind": "provision",
+          "title": "SÉPTIMO:",
+          "provision": "goc-9999-3-o2/septimo"
+        },
+        {
+          "kind": "provision",
+          "title": "DÉCIMO:",
+          "provision": "goc-9999-3-o2/decimo"
+        },
+        {
+          "kind": "provision",
+          "title": "UNDÉCIMO:",
+          "provision": "goc-9999-3-o2/decimoprimero"
+        },
+        {
+          "kind": "provision",
+          "title": "DUODÉCIMO:",
+          "provision": "goc-9999-3-o2/decimosegundo"
+        },
+        {
+          "kind": "provision",
+          "title": "DÉCIMO TERCERO:",
+          "provision": "goc-9999-3-o2/decimotercero"
+        },
+        {
+          "kind": "provision",
+          "title": "DECIMOCUARTO:",
+          "provision": "goc-9999-3-o2/decimocuarto"
+        },
+        {
+          "kind": "provision",
+          "title": "DECIMO QUINTO:",
+          "provision": "goc-9999-3-o2/decimoquinto"
+        },
+        {
+          "kind": "provision",
+          "title": "DÉCIMO OCTAVO:",
+          "provision": "goc-9999-3-o2/decimoctavo"
+        },
+        {
+          "kind": "provision",
+          "title": "VIGÉSIMO:",
+          "provision": "goc-9999-3-o2/vigesimo"
+        },
+        {
+          "kind": "provision",
+          "title": "VIGÉSIMO PRIMERO:",
+          "provision": "goc-9999-3-o2/vigesimoprimero"
+        },
+        {
+          "kind": "provision",
+          "title": "VIGESIMOCTAVO:",
+          "provision": "goc-9999-3-o2/vigesimoctavo"
+        },
+        {
+          "kind": "provision",
+          "title": "TRIGESIMONOVENO:",
+          "provision": "goc-9999-3-o2/trigesimonoveno"
+        },
+        {
+          "kind": "provision",
+          "title": "CUADRAGÉSIMO:",
+          "provision": "goc-9999-3-o2/cuadragesimo"
+        },
+        {
+          "kind": "provision",
+          "title": "QUINCUAGÉSIMO NOVENO:",
+          "provision": "goc-9999-3-o2/quincuagesimonoveno"
+        }
+      ]
+    },
+    {
+      "name": "a disposition takes its kind from the heading before it, and an article takes none",
+      "norm": "GOC-9999-4-O3",
+      "blocks": [
+        {
+          "kind": "heading",
+          "title": "DISPOSICIÓN GENERAL"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 1.-",
+          "provision": "goc-9999-4-o3/articulo-1"
+        },
+        {
+          "kind": "heading",
+          "title": "CAPÍTULO I"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 2.-",
+          "provision": "goc-9999-4-o3/articulo-2"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES GENERALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-9999-4-o3/disposicion-general-primera"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDA:",
+          "provision": "goc-9999-4-o3/disposicion-general-segunda"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIÓN ESPECIAL"
+        },
+        {
+          "kind": "provision",
+          "title": "ÙNICA:",
+          "provision": "goc-9999-4-o3/disposicion-especial-unica"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES TRANSITORIAS"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-9999-4-o3/disposicion-transitoria-primera"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA BIS:",
+          "provision": "goc-9999-4-o3/disposicion-transitoria-primera-bis"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES ADICIONALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-9999-4-o3/disposicion-adicional-primera"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES COMPLEMENTARIAS"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-9999-4-o3/disposicion-complementaria-primera"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES DEROGATORIAS"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-9999-4-o3/disposicion-derogatoria-primera"
+        },
+        {
+          "kind": "heading",
+          "title": "Disposiciones finales:"
+        },
+        {
+          "kind": "provision",
+          "title": "Primera:",
+          "provision": "goc-9999-4-o3/disposicion-final-primera"
+        },
+        {
+          "kind": "provision",
+          "title": "UNDÉCIMA:",
+          "provision": "goc-9999-4-o3/disposicion-final-decimoprimera"
+        },
+        {
+          "kind": "provision",
+          "title": "DÉCIMO SEGUNDA:",
+          "provision": "goc-9999-4-o3/disposicion-final-decimosegunda"
+        },
+        {
+          "kind": "provision",
+          "title": "DECIMOTERCERA:",
+          "provision": "goc-9999-4-o3/disposicion-final-decimotercera"
+        }
+      ]
+    },
+    {
+      "name": "a disposition whose heading is its label",
+      "norm": "GOC-9999-5-ES1",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 1.",
+          "provision": "goc-9999-5-es1/articulo-1"
+        },
+        {
+          "kind": "provision",
+          "title": "DISPOSICIÓN TRANSITORIA ÚNICA: En el plazo",
+          "provision": "goc-9999-5-es1/disposicion-transitoria-unica"
+        },
+        {
+          "kind": "provision",
+          "title": "DISPOSICIÓN FINAL",
+          "provision": "goc-9999-5-es1/disposicion-final"
+        }
+      ]
+    },
+    {
+      "name": "an ordinal in o is an item's, also after the dispositions of a text that an item approves",
+      "norm": "GOC-9999-6-O4",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "PRIMERO: Aprobar el siguiente:",
+          "provision": "goc-9999-6-o4/primero"
+        },
+        {
+          "kind": "heading",
+          "title": "REGLAMENTO"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 1.",
+          "provision": "goc-9999-6-o4/articulo-1"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 2.1.",
+          "provision": "goc-9999-6-o4/articulo-2"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES FINALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-9999-6-o4/disposicion-final-primera"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDA:",
+          "provision": "goc-9999-6-o4/disposicion-final-segunda"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDO:",
+          "provision": "goc-9999-6-o4/segundo"
+        },
+        {
+          "kind": "provision",
+          "title": "TERCERO:",
+          "provision": "goc-9999-6-o4/tercero"
+        }
+      ]
+    },
+    {
+      "name": "annexes, in each way the gazette numbers them, and the provisions in them",
+      "norm": "GOC-9999-7-EXE1",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "Artículo 1.",
+          "provision": "goc-9999-7-exe1/articulo-1"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIÓN FINAL"
+        },
+        {
+          "kind": "provision",
+          "title": "ÚNICA:",
+          "provision": "goc-9999-7-exe1/disposicion-final-unica"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO I",
+          "provision": "goc-9999-7-exe1/anexo-1"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO 2",
+          "provision": "goc-9999-7-exe1/anexo-2"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO No. 3",
+          "provision": "goc-9999-7-exe1/anexo-3"
+        },
+        {
+          "kind": "annex",
+          "title": "Anexo No.4",
+          "provision": "goc-9999-7-exe1/anexo-4"
+        },
+        {
+          "kind": "heading",
+          "title": "ANEXO V"
+        },
+        {
+          "kind": "heading",
+          "title": "REGLAMENTO"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 1.",
+          "provision": "goc-9999-7-exe1/anexo-5.articulo-1"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 2.1.",
+          "provision": "goc-9999-7-exe1/anexo-5.articulo-2"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES FINALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-9999-7-exe1/anexo-5.disposicion-final-primera"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDA:",
+          "provision": "goc-9999-7-exe1/anexo-5.disposicion-final-segunda"
+        },
+        {
+          "kind": "heading",
+          "title": "ANEXO VI"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERO:",
+          "provision": "goc-9999-7-exe1/anexo-6.primero"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-9999-7-exe1/anexo-6.primera"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO NÚMERO XLI",
+          "provision": "goc-9999-7-exe1/anexo-41"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO ÚNICO",
+          "provision": "goc-9999-7-exe1/anexo-unico"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO 2 BIS",
+          "provision": "goc-9999-7-exe1/anexo-2-bis"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO A",
+          "provision": "goc-9999-7-exe1/anexo-a"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO C.",
+          "provision": "goc-9999-7-exe1/anexo-c"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO AL ACUERDO NÚMERO 5829 DEL CONSEJO DE ESTADO",
+          "provision": "goc-9999-7-exe1/anexo"
+        }
+      ]
+    },
+    {
+      "name": "a provision that the gazette prints with no label",
+      "norm": "GOC-9999-8-O5",
+      "blocks": [
+        {
+          "kind": "unlabelled",
+          "title": "Aprobar denominar el año 9999",
+          "provision": "goc-9999-8-o5/precepto"
+        }
+      ]
+    },
+    {
+      "name": "a label that the rule cannot read gives no id",
+      "norm": "GOC-9999-9-O6",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "Artículo 1.",
+          "provision": "goc-9999-9-o6/articulo-1"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 2-A.",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 3B.",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 4ro.",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 5 bis-a.",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO C.",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "Artículos 6 y 7.",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "SEXAGÉSIMO:",
+          "provision": null
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES MODIFICATIVAS"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "DISPOSICIÓN MODIFICATIVA",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "DISPOSICIÓN FINAL 1.",
+          "provision": null
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES TRANSITORIAS Y FINALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": null
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES FINALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-9999-9-o6/disposicion-final-primera"
+        }
+      ]
+    },
+    {
+      "name": "no provision gets an id that two would share",
+      "norm": "GOC-9999-10-O7",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "Artículo 1.",
+          "provision": "goc-9999-10-o7/articulo-1"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 2.",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 2.1.",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "UNDÉCIMO:",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "DECIMOPRIMERO:",
+          "provision": null
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 1.",
+          "provision": "goc-9999-10-o7/anexo.articulo-1"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 2.",
+          "provision": "goc-9999-10-o7/anexo.articulo-2"
+        }
+      ]
+    },
+    {
+      "name": "the Constitution of 10 April 2019",
+      "norm": "GOC-2019-406-EX5",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 1.",
+          "provision": "goc-2019-406-ex5/articulo-1"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 2.",
+          "provision": "goc-2019-406-ex5/articulo-2"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 3.",
+          "provision": "goc-2019-406-ex5/articulo-3"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 4.",
+          "provision": "goc-2019-406-ex5/articulo-4"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 5.",
+          "provision": "goc-2019-406-ex5/articulo-5"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 6.",
+          "provision": "goc-2019-406-ex5/articulo-6"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 7.",
+          "provision": "goc-2019-406-ex5/articulo-7"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 8.",
+          "provision": "goc-2019-406-ex5/articulo-8"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 9.",
+          "provision": "goc-2019-406-ex5/articulo-9"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 10.",
+          "provision": "goc-2019-406-ex5/articulo-10"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 11.",
+          "provision": "goc-2019-406-ex5/articulo-11"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 12.",
+          "provision": "goc-2019-406-ex5/articulo-12"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 13.",
+          "provision": "goc-2019-406-ex5/articulo-13"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 14.",
+          "provision": "goc-2019-406-ex5/articulo-14"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 15.",
+          "provision": "goc-2019-406-ex5/articulo-15"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 16.",
+          "provision": "goc-2019-406-ex5/articulo-16"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 17.",
+          "provision": "goc-2019-406-ex5/articulo-17"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 18.",
+          "provision": "goc-2019-406-ex5/articulo-18"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 19.",
+          "provision": "goc-2019-406-ex5/articulo-19"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 20.",
+          "provision": "goc-2019-406-ex5/articulo-20"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 21.",
+          "provision": "goc-2019-406-ex5/articulo-21"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 22.",
+          "provision": "goc-2019-406-ex5/articulo-22"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 23.",
+          "provision": "goc-2019-406-ex5/articulo-23"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 24.",
+          "provision": "goc-2019-406-ex5/articulo-24"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 25.",
+          "provision": "goc-2019-406-ex5/articulo-25"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 26.",
+          "provision": "goc-2019-406-ex5/articulo-26"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 27.",
+          "provision": "goc-2019-406-ex5/articulo-27"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 28.",
+          "provision": "goc-2019-406-ex5/articulo-28"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 29.",
+          "provision": "goc-2019-406-ex5/articulo-29"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 30.",
+          "provision": "goc-2019-406-ex5/articulo-30"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 31.",
+          "provision": "goc-2019-406-ex5/articulo-31"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 32.",
+          "provision": "goc-2019-406-ex5/articulo-32"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 33.",
+          "provision": "goc-2019-406-ex5/articulo-33"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 34.",
+          "provision": "goc-2019-406-ex5/articulo-34"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 35.",
+          "provision": "goc-2019-406-ex5/articulo-35"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 36.",
+          "provision": "goc-2019-406-ex5/articulo-36"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 37.",
+          "provision": "goc-2019-406-ex5/articulo-37"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 38.",
+          "provision": "goc-2019-406-ex5/articulo-38"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 39.",
+          "provision": "goc-2019-406-ex5/articulo-39"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES GENERALES"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 40.",
+          "provision": "goc-2019-406-ex5/articulo-40"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 41.",
+          "provision": "goc-2019-406-ex5/articulo-41"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 42.",
+          "provision": "goc-2019-406-ex5/articulo-42"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 43.",
+          "provision": "goc-2019-406-ex5/articulo-43"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 44.",
+          "provision": "goc-2019-406-ex5/articulo-44"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 45.",
+          "provision": "goc-2019-406-ex5/articulo-45"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 46.",
+          "provision": "goc-2019-406-ex5/articulo-46"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 47.",
+          "provision": "goc-2019-406-ex5/articulo-47"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 48.",
+          "provision": "goc-2019-406-ex5/articulo-48"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 49.",
+          "provision": "goc-2019-406-ex5/articulo-49"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 50.",
+          "provision": "goc-2019-406-ex5/articulo-50"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 51.",
+          "provision": "goc-2019-406-ex5/articulo-51"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 52.",
+          "provision": "goc-2019-406-ex5/articulo-52"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 53.",
+          "provision": "goc-2019-406-ex5/articulo-53"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 54.",
+          "provision": "goc-2019-406-ex5/articulo-54"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 55.",
+          "provision": "goc-2019-406-ex5/articulo-55"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 56.",
+          "provision": "goc-2019-406-ex5/articulo-56"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 57.",
+          "provision": "goc-2019-406-ex5/articulo-57"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 58.",
+          "provision": "goc-2019-406-ex5/articulo-58"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 59.",
+          "provision": "goc-2019-406-ex5/articulo-59"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 60.",
+          "provision": "goc-2019-406-ex5/articulo-60"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 61.",
+          "provision": "goc-2019-406-ex5/articulo-61"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 62.",
+          "provision": "goc-2019-406-ex5/articulo-62"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 63.",
+          "provision": "goc-2019-406-ex5/articulo-63"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 64.",
+          "provision": "goc-2019-406-ex5/articulo-64"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 65.",
+          "provision": "goc-2019-406-ex5/articulo-65"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 66.",
+          "provision": "goc-2019-406-ex5/articulo-66"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 67.",
+          "provision": "goc-2019-406-ex5/articulo-67"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 68.",
+          "provision": "goc-2019-406-ex5/articulo-68"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 69.",
+          "provision": "goc-2019-406-ex5/articulo-69"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 70.",
+          "provision": "goc-2019-406-ex5/articulo-70"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 71.",
+          "provision": "goc-2019-406-ex5/articulo-71"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 72.",
+          "provision": "goc-2019-406-ex5/articulo-72"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 73.",
+          "provision": "goc-2019-406-ex5/articulo-73"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 74.",
+          "provision": "goc-2019-406-ex5/articulo-74"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 75.",
+          "provision": "goc-2019-406-ex5/articulo-75"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 76.",
+          "provision": "goc-2019-406-ex5/articulo-76"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 77.",
+          "provision": "goc-2019-406-ex5/articulo-77"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 78.",
+          "provision": "goc-2019-406-ex5/articulo-78"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 79.",
+          "provision": "goc-2019-406-ex5/articulo-79"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 80.",
+          "provision": "goc-2019-406-ex5/articulo-80"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 81.",
+          "provision": "goc-2019-406-ex5/articulo-81"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 82.",
+          "provision": "goc-2019-406-ex5/articulo-82"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 83.",
+          "provision": "goc-2019-406-ex5/articulo-83"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 84.",
+          "provision": "goc-2019-406-ex5/articulo-84"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 85.",
+          "provision": "goc-2019-406-ex5/articulo-85"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 86.",
+          "provision": "goc-2019-406-ex5/articulo-86"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 87.",
+          "provision": "goc-2019-406-ex5/articulo-87"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 88.",
+          "provision": "goc-2019-406-ex5/articulo-88"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 89.",
+          "provision": "goc-2019-406-ex5/articulo-89"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 90.",
+          "provision": "goc-2019-406-ex5/articulo-90"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 91.",
+          "provision": "goc-2019-406-ex5/articulo-91"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 92.",
+          "provision": "goc-2019-406-ex5/articulo-92"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 93.",
+          "provision": "goc-2019-406-ex5/articulo-93"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 94.",
+          "provision": "goc-2019-406-ex5/articulo-94"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 95.",
+          "provision": "goc-2019-406-ex5/articulo-95"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 96.",
+          "provision": "goc-2019-406-ex5/articulo-96"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 97.",
+          "provision": "goc-2019-406-ex5/articulo-97"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 98.",
+          "provision": "goc-2019-406-ex5/articulo-98"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 99.",
+          "provision": "goc-2019-406-ex5/articulo-99"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 100.",
+          "provision": "goc-2019-406-ex5/articulo-100"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 101.",
+          "provision": "goc-2019-406-ex5/articulo-101"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 102.",
+          "provision": "goc-2019-406-ex5/articulo-102"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 103.",
+          "provision": "goc-2019-406-ex5/articulo-103"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 104.",
+          "provision": "goc-2019-406-ex5/articulo-104"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 105.",
+          "provision": "goc-2019-406-ex5/articulo-105"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 106.",
+          "provision": "goc-2019-406-ex5/articulo-106"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 107.",
+          "provision": "goc-2019-406-ex5/articulo-107"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 108.",
+          "provision": "goc-2019-406-ex5/articulo-108"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 109.",
+          "provision": "goc-2019-406-ex5/articulo-109"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 110.",
+          "provision": "goc-2019-406-ex5/articulo-110"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 111.",
+          "provision": "goc-2019-406-ex5/articulo-111"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 112.",
+          "provision": "goc-2019-406-ex5/articulo-112"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 113.",
+          "provision": "goc-2019-406-ex5/articulo-113"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 114.",
+          "provision": "goc-2019-406-ex5/articulo-114"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 115.",
+          "provision": "goc-2019-406-ex5/articulo-115"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 116.",
+          "provision": "goc-2019-406-ex5/articulo-116"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 117.",
+          "provision": "goc-2019-406-ex5/articulo-117"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 118.",
+          "provision": "goc-2019-406-ex5/articulo-118"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 119.",
+          "provision": "goc-2019-406-ex5/articulo-119"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 120.",
+          "provision": "goc-2019-406-ex5/articulo-120"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 121.",
+          "provision": "goc-2019-406-ex5/articulo-121"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 122.",
+          "provision": "goc-2019-406-ex5/articulo-122"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 123.",
+          "provision": "goc-2019-406-ex5/articulo-123"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 124.",
+          "provision": "goc-2019-406-ex5/articulo-124"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 125.",
+          "provision": "goc-2019-406-ex5/articulo-125"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 126.",
+          "provision": "goc-2019-406-ex5/articulo-126"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 127.",
+          "provision": "goc-2019-406-ex5/articulo-127"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 128.",
+          "provision": "goc-2019-406-ex5/articulo-128"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 129.",
+          "provision": "goc-2019-406-ex5/articulo-129"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 130.",
+          "provision": "goc-2019-406-ex5/articulo-130"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 131.",
+          "provision": "goc-2019-406-ex5/articulo-131"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 132.",
+          "provision": "goc-2019-406-ex5/articulo-132"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 133.",
+          "provision": "goc-2019-406-ex5/articulo-133"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 134.",
+          "provision": "goc-2019-406-ex5/articulo-134"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 135.",
+          "provision": "goc-2019-406-ex5/articulo-135"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 136.",
+          "provision": "goc-2019-406-ex5/articulo-136"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 137.",
+          "provision": "goc-2019-406-ex5/articulo-137"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 138.",
+          "provision": "goc-2019-406-ex5/articulo-138"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 139.",
+          "provision": "goc-2019-406-ex5/articulo-139"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 140.",
+          "provision": "goc-2019-406-ex5/articulo-140"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 141.",
+          "provision": "goc-2019-406-ex5/articulo-141"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 142.",
+          "provision": "goc-2019-406-ex5/articulo-142"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 143.",
+          "provision": "goc-2019-406-ex5/articulo-143"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 144.",
+          "provision": "goc-2019-406-ex5/articulo-144"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 145.",
+          "provision": "goc-2019-406-ex5/articulo-145"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 146.",
+          "provision": "goc-2019-406-ex5/articulo-146"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 147.",
+          "provision": "goc-2019-406-ex5/articulo-147"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 148.",
+          "provision": "goc-2019-406-ex5/articulo-148"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 149.",
+          "provision": "goc-2019-406-ex5/articulo-149"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 150.",
+          "provision": "goc-2019-406-ex5/articulo-150"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 151.",
+          "provision": "goc-2019-406-ex5/articulo-151"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 152.",
+          "provision": "goc-2019-406-ex5/articulo-152"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 153.",
+          "provision": "goc-2019-406-ex5/articulo-153"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 154.",
+          "provision": "goc-2019-406-ex5/articulo-154"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 155.",
+          "provision": "goc-2019-406-ex5/articulo-155"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 156.",
+          "provision": "goc-2019-406-ex5/articulo-156"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 157.",
+          "provision": "goc-2019-406-ex5/articulo-157"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 158.",
+          "provision": "goc-2019-406-ex5/articulo-158"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 159.",
+          "provision": "goc-2019-406-ex5/articulo-159"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 160.",
+          "provision": "goc-2019-406-ex5/articulo-160"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 161.",
+          "provision": "goc-2019-406-ex5/articulo-161"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 162.",
+          "provision": "goc-2019-406-ex5/articulo-162"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 163.",
+          "provision": "goc-2019-406-ex5/articulo-163"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 164.",
+          "provision": "goc-2019-406-ex5/articulo-164"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 165.",
+          "provision": "goc-2019-406-ex5/articulo-165"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 166.",
+          "provision": "goc-2019-406-ex5/articulo-166"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 167.",
+          "provision": "goc-2019-406-ex5/articulo-167"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 168.",
+          "provision": "goc-2019-406-ex5/articulo-168"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 169.",
+          "provision": "goc-2019-406-ex5/articulo-169"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 170.",
+          "provision": "goc-2019-406-ex5/articulo-170"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 171.",
+          "provision": "goc-2019-406-ex5/articulo-171"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 172.",
+          "provision": "goc-2019-406-ex5/articulo-172"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 173.",
+          "provision": "goc-2019-406-ex5/articulo-173"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 174.",
+          "provision": "goc-2019-406-ex5/articulo-174"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 175.",
+          "provision": "goc-2019-406-ex5/articulo-175"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 176.",
+          "provision": "goc-2019-406-ex5/articulo-176"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 177.",
+          "provision": "goc-2019-406-ex5/articulo-177"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 178.",
+          "provision": "goc-2019-406-ex5/articulo-178"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 179.",
+          "provision": "goc-2019-406-ex5/articulo-179"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 180.",
+          "provision": "goc-2019-406-ex5/articulo-180"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 181.",
+          "provision": "goc-2019-406-ex5/articulo-181"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 182.",
+          "provision": "goc-2019-406-ex5/articulo-182"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 183.",
+          "provision": "goc-2019-406-ex5/articulo-183"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 184.",
+          "provision": "goc-2019-406-ex5/articulo-184"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 185.",
+          "provision": "goc-2019-406-ex5/articulo-185"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 186.",
+          "provision": "goc-2019-406-ex5/articulo-186"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 187.",
+          "provision": "goc-2019-406-ex5/articulo-187"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 188.",
+          "provision": "goc-2019-406-ex5/articulo-188"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 189.",
+          "provision": "goc-2019-406-ex5/articulo-189"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 190.",
+          "provision": "goc-2019-406-ex5/articulo-190"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 191.",
+          "provision": "goc-2019-406-ex5/articulo-191"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 192.",
+          "provision": "goc-2019-406-ex5/articulo-192"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 193.",
+          "provision": "goc-2019-406-ex5/articulo-193"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 194.",
+          "provision": "goc-2019-406-ex5/articulo-194"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 195.",
+          "provision": "goc-2019-406-ex5/articulo-195"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 196.",
+          "provision": "goc-2019-406-ex5/articulo-196"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 197.",
+          "provision": "goc-2019-406-ex5/articulo-197"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 198.",
+          "provision": "goc-2019-406-ex5/articulo-198"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 199.",
+          "provision": "goc-2019-406-ex5/articulo-199"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 200.",
+          "provision": "goc-2019-406-ex5/articulo-200"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 201.",
+          "provision": "goc-2019-406-ex5/articulo-201"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 202.",
+          "provision": "goc-2019-406-ex5/articulo-202"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 203.",
+          "provision": "goc-2019-406-ex5/articulo-203"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES GENERALES"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 204.",
+          "provision": "goc-2019-406-ex5/articulo-204"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 205.",
+          "provision": "goc-2019-406-ex5/articulo-205"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 206.",
+          "provision": "goc-2019-406-ex5/articulo-206"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 207.",
+          "provision": "goc-2019-406-ex5/articulo-207"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 208.",
+          "provision": "goc-2019-406-ex5/articulo-208"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 209.",
+          "provision": "goc-2019-406-ex5/articulo-209"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 210.",
+          "provision": "goc-2019-406-ex5/articulo-210"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 211.",
+          "provision": "goc-2019-406-ex5/articulo-211"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 212.",
+          "provision": "goc-2019-406-ex5/articulo-212"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 213.",
+          "provision": "goc-2019-406-ex5/articulo-213"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 214.",
+          "provision": "goc-2019-406-ex5/articulo-214"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 215.",
+          "provision": "goc-2019-406-ex5/articulo-215"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 216.",
+          "provision": "goc-2019-406-ex5/articulo-216"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES GENERALES"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 217.",
+          "provision": "goc-2019-406-ex5/articulo-217"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 218.",
+          "provision": "goc-2019-406-ex5/articulo-218"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 219.",
+          "provision": "goc-2019-406-ex5/articulo-219"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 220.",
+          "provision": "goc-2019-406-ex5/articulo-220"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 221.",
+          "provision": "goc-2019-406-ex5/articulo-221"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 222.",
+          "provision": "goc-2019-406-ex5/articulo-222"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 223.",
+          "provision": "goc-2019-406-ex5/articulo-223"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 224.",
+          "provision": "goc-2019-406-ex5/articulo-224"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 225.",
+          "provision": "goc-2019-406-ex5/articulo-225"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 226.",
+          "provision": "goc-2019-406-ex5/articulo-226"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 227.",
+          "provision": "goc-2019-406-ex5/articulo-227"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 228.",
+          "provision": "goc-2019-406-ex5/articulo-228"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 229.",
+          "provision": "goc-2019-406-ex5/articulo-229"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES ESPECIALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-2019-406-ex5/disposicion-especial-primera"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDA:",
+          "provision": "goc-2019-406-ex5/disposicion-especial-segunda"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES TRANSITORIAS"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-primera"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-segunda"
+        },
+        {
+          "kind": "provision",
+          "title": "TERCERA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-tercera"
+        },
+        {
+          "kind": "provision",
+          "title": "CUARTA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-cuarta"
+        },
+        {
+          "kind": "provision",
+          "title": "QUINTA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-quinta"
+        },
+        {
+          "kind": "provision",
+          "title": "SEXTA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-sexta"
+        },
+        {
+          "kind": "provision",
+          "title": "SÉPTIMA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-septima"
+        },
+        {
+          "kind": "provision",
+          "title": "OCTAVA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-octava"
+        },
+        {
+          "kind": "provision",
+          "title": "NOVENA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-novena"
+        },
+        {
+          "kind": "provision",
+          "title": "DÉCIMA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-decima"
+        },
+        {
+          "kind": "provision",
+          "title": "DECIMOPRIMERA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-decimoprimera"
+        },
+        {
+          "kind": "provision",
+          "title": "DECIMOSEGUNDA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-decimosegunda"
+        },
+        {
+          "kind": "provision",
+          "title": "DECIMOTERCERA:",
+          "provision": "goc-2019-406-ex5/disposicion-transitoria-decimotercera"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES FINALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-2019-406-ex5/disposicion-final-primera"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDA:",
+          "provision": "goc-2019-406-ex5/disposicion-final-segunda"
+        }
+      ]
+    },
+    {
+      "name": "the constitutional reform law of 18 July 2025",
+      "norm": "GOC-2025-418-EX56",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "Artículo 1.",
+          "provision": "goc-2025-418-ex56/articulo-1"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES FINALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA:",
+          "provision": "goc-2025-418-ex56/disposicion-final-primera"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDA:",
+          "provision": "goc-2025-418-ex56/disposicion-final-segunda"
+        }
+      ]
+    },
+    {
+      "name": "a resolution whose annexes are numbered I and 2",
+      "norm": "GOC-2024-452-O78",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "PRIMERO:",
+          "provision": "goc-2024-452-o78/primero"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDO:",
+          "provision": "goc-2024-452-o78/segundo"
+        },
+        {
+          "kind": "provision",
+          "title": "TERCERO:",
+          "provision": "goc-2024-452-o78/tercero"
+        },
+        {
+          "kind": "provision",
+          "title": "CUARTO:",
+          "provision": "goc-2024-452-o78/cuarto"
+        },
+        {
+          "kind": "provision",
+          "title": "QUINTO:",
+          "provision": "goc-2024-452-o78/quinto"
+        },
+        {
+          "kind": "provision",
+          "title": "SEXTO:",
+          "provision": "goc-2024-452-o78/sexto"
+        },
+        {
+          "kind": "provision",
+          "title": "SÉPTIMO:",
+          "provision": "goc-2024-452-o78/septimo"
+        },
+        {
+          "kind": "provision",
+          "title": "OCTAVO:",
+          "provision": "goc-2024-452-o78/octavo"
+        },
+        {
+          "kind": "provision",
+          "title": "NOVENO:",
+          "provision": "goc-2024-452-o78/noveno"
+        },
+        {
+          "kind": "provision",
+          "title": "DÉCIMO:",
+          "provision": "goc-2024-452-o78/decimo"
+        },
+        {
+          "kind": "provision",
+          "title": "DÉCIMO PRIMERO:",
+          "provision": "goc-2024-452-o78/decimoprimero"
+        },
+        {
+          "kind": "provision",
+          "title": "DÉCIMO SEGUNDO:",
+          "provision": "goc-2024-452-o78/decimosegundo"
+        },
+        {
+          "kind": "provision",
+          "title": "DÉCIMO TERCERO:",
+          "provision": "goc-2024-452-o78/decimotercero"
+        },
+        {
+          "kind": "provision",
+          "title": "DÉCIMO CUARTO:",
+          "provision": "goc-2024-452-o78/decimocuarto"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIÓN FINAL"
+        },
+        {
+          "kind": "provision",
+          "title": "ÚNICA:",
+          "provision": "goc-2024-452-o78/disposicion-final-unica"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO I",
+          "provision": "goc-2024-452-o78/anexo-1"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO 2",
+          "provision": "goc-2024-452-o78/anexo-2"
+        }
+      ]
+    },
+    {
+      "name": "a resolution whose first item approves a text of 23 articles",
+      "norm": "GOC-2024-456-O78",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "PRIMERO:",
+          "provision": "goc-2024-456-o78/primero"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 1.",
+          "provision": "goc-2024-456-o78/articulo-1"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 2.",
+          "provision": "goc-2024-456-o78/articulo-2"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 3.",
+          "provision": "goc-2024-456-o78/articulo-3"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 4.",
+          "provision": "goc-2024-456-o78/articulo-4"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 5.",
+          "provision": "goc-2024-456-o78/articulo-5"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 6.1.",
+          "provision": "goc-2024-456-o78/articulo-6"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 7.1.",
+          "provision": "goc-2024-456-o78/articulo-7"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 8.",
+          "provision": "goc-2024-456-o78/articulo-8"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 9.",
+          "provision": "goc-2024-456-o78/articulo-9"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 10.",
+          "provision": "goc-2024-456-o78/articulo-10"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 11.",
+          "provision": "goc-2024-456-o78/articulo-11"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 12.",
+          "provision": "goc-2024-456-o78/articulo-12"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 13.",
+          "provision": "goc-2024-456-o78/articulo-13"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 14.",
+          "provision": "goc-2024-456-o78/articulo-14"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 15.",
+          "provision": "goc-2024-456-o78/articulo-15"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 16.1.",
+          "provision": "goc-2024-456-o78/articulo-16"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 17.",
+          "provision": "goc-2024-456-o78/articulo-17"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 18.",
+          "provision": "goc-2024-456-o78/articulo-18"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 19.",
+          "provision": "goc-2024-456-o78/articulo-19"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 20.1.",
+          "provision": "goc-2024-456-o78/articulo-20"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 21.",
+          "provision": "goc-2024-456-o78/articulo-21"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 22.",
+          "provision": "goc-2024-456-o78/articulo-22"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 23.",
+          "provision": "goc-2024-456-o78/articulo-23"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDO:",
+          "provision": "goc-2024-456-o78/segundo"
+        },
+        {
+          "kind": "provision",
+          "title": "TERCERO:",
+          "provision": "goc-2024-456-o78/tercero"
+        },
+        {
+          "kind": "provision",
+          "title": "CUARTO:",
+          "provision": "goc-2024-456-o78/cuarto"
+        },
+        {
+          "kind": "provision",
+          "title": "QUINTO:",
+          "provision": "goc-2024-456-o78/quinto"
+        },
+        {
+          "kind": "provision",
+          "title": "SEXTO:",
+          "provision": "goc-2024-456-o78/sexto"
+        },
+        {
+          "kind": "provision",
+          "title": "SÉPTIMO:",
+          "provision": "goc-2024-456-o78/septimo"
+        },
+        {
+          "kind": "provision",
+          "title": "OCTAVO:",
+          "provision": "goc-2024-456-o78/octavo"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO ÚNICO",
+          "provision": "goc-2024-456-o78/anexo-unico"
+        }
+      ]
+    }
+  ]
+}
