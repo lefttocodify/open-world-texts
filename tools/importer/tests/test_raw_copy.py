@@ -1,0 +1,168 @@
+"""Tests for keeping a manual import's raw copy, taken from its capture, in the evidence store."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "store"))
+
+import importer_fixtures
+import raw_copy
+import store
+from importer_fixtures import Response, Site
+
+RAW = b"%PDF-1.7 made up\r\n\r\n%%EOF\r\n"
+RAW_SHA256 = store.digest(RAW)
+OTHER = RAW + b"\n"
+"""What an archive could give in the place of RAW: the same page with one more byte."""
+PAGE = "https://laws.zz.example/acts/2025/7/en"
+WAYBACK = f"https://web.archive.org/web/20261209090000/{PAGE}"
+WAYBACK_BYTES = f"https://web.archive.org/web/20261209090000id_/{PAGE}"
+CRAWL = (
+    "https://index.commoncrawl.org/CC-MAIN-2026-50-index"
+    f"?output=json&from=20261209090000&to=20261209090000&url={PAGE}"
+)
+WARC = "crawl-data/CC-MAIN-2026-50/segments/1/warc/a-00001.warc.gz"
+WARC_LINK = f"https://data.commoncrawl.org/{WARC}"
+READ_BACK = f"  read back: key sha256/{RAW_SHA256}, {len(RAW)} bytes, SHA-256 {RAW_SHA256}"
+
+
+class Keep(unittest.TestCase):
+    """A run's folder: a mirror whose manifest names RAW, an evidence store and two archives."""
+
+    def setUp(self) -> None:
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.mirror = importer_fixtures.mirror(folder / "mirror")
+        self.evidence = folder / "evidence"
+        self.store = store.LocalStore(self.evidence)
+        self.serve(RAW)
+
+    def serve(self, page: bytes) -> None:
+        """Have both archives give a page as the bytes of their capture."""
+        record = importer_fixtures.warc_record(page)
+        self.place = raw_copy.Place(WARC, range(700, 700 + len(record)))
+        self.site = Site({WAYBACK_BYTES: Response(body=page), WARC_LINK: Response(206, record)})
+
+    def name(self, **fields: object) -> None:
+        """Name RAW in the manifest, in a snapshot of a manual import, or with other values."""
+        manual = {"verification": "manual", "raw_sha256": RAW_SHA256, "capture_url": WAYBACK}
+        importer_fixtures.write_entries(self.mirror, {}, {**manual, **fields})
+
+    def keep(
+        self, place: raw_copy.Place | None = None, raw_sha256: str = RAW_SHA256
+    ) -> raw_copy.Kept:
+        return raw_copy.keep(self.mirror, raw_sha256, place, self.store, self.site.open)
+
+    def assert_nothing_done(self) -> None:
+        self.assertEqual(self.site.requests, [])
+        self.assertFalse(self.evidence.exists())
+
+    def test_a_capture_in_the_wayback_machine_is_kept_and_read_back(self) -> None:
+        self.name()
+        kept = self.keep()
+        self.assertEqual(self.store.get(RAW_SHA256), RAW)
+        self.assertEqual(self.site.requests, [("GET", WAYBACK_BYTES, {})])
+        self.assertEqual(
+            raw_copy.summary(kept),
+            [
+                f"raw copy of the capture {WAYBACK}",
+                f"  taken from {WAYBACK_BYTES}",
+                f"  stored in {self.store.name}",
+                READ_BACK,
+            ],
+        )
+
+    def test_the_payload_of_a_record_in_common_crawl_is_kept_and_read_back(self) -> None:
+        self.name(capture_url=CRAWL)
+        kept = self.keep(self.place)
+        self.assertEqual(self.store.get(RAW_SHA256), RAW)
+        size = len(self.place.part)
+        asked = {"Range": f"bytes=700-{699 + size}"}
+        self.assertEqual(self.site.requests, [("GET", WARC_LINK, asked)])
+        self.assertEqual(
+            raw_copy.summary(kept),
+            [
+                f"raw copy of the capture {CRAWL}",
+                f"  taken from {WARC_LINK}, {size} bytes from byte 700",
+                f"  stored in {self.store.name}",
+                READ_BACK,
+            ],
+        )
+
+    def test_a_raw_copy_that_no_manual_import_names_is_refused(self) -> None:
+        cases: dict[str, tuple[dict[str, object], str]] = {
+            "another digest": ({}, store.digest(OTHER)),
+            "no digest": ({}, ""),
+            "a fetched snapshot": ({"verification": "fetched"}, RAW_SHA256),
+            "a snapshot without a raw copy": ({"raw_sha256": None}, RAW_SHA256),
+        }
+        for name, (fields, asked) in cases.items():
+            self.name(**fields)
+            with self.subTest(name), self.assertRaisesRegex(raw_copy.RawCopyError, "manual names"):
+                self.keep(raw_sha256=asked)
+        self.assert_nothing_done()
+
+    def test_a_capture_that_is_in_no_listed_archive_is_refused(self) -> None:
+        elsewhere = f"https://archive.example/web/20261209090000/{PAGE}"
+        self.site = Site({elsewhere: Response(body=RAW)})
+        for link in (elsewhere, f"{WAYBACK}/2", None):
+            self.name(capture_url=link)
+            with self.subTest(link), self.assertRaisesRegex(raw_copy.RawCopyError, "toml lists"):
+                self.keep()
+        self.assert_nothing_done()
+
+    def test_bytes_with_another_digest_are_never_stored(self) -> None:
+        self.serve(OTHER)
+        for link, place in ((WAYBACK, None), (CRAWL, self.place)):
+            self.name(capture_url=link)
+            with self.subTest(link), self.assertRaisesRegex(raw_copy.RawCopyError, "nothing is"):
+                self.keep(place)
+        self.assertEqual(len(self.site.requests), 2)
+        self.assertFalse(self.evidence.exists())
+
+    def test_the_place_of_a_record_goes_with_a_capture_in_a_warc_file_only(self) -> None:
+        for link, place, message in (
+            (CRAWL, None, "in a WARC file: give the file"),
+            (WAYBACK, self.place, "in no WARC file, so give no place"),
+        ):
+            self.name(capture_url=link)
+            with self.subTest(link), self.assertRaisesRegex(raw_copy.RawCopyError, message):
+                self.keep(place)
+        self.assert_nothing_done()
+
+    def test_a_copy_that_the_store_holds_is_left_as_it_is(self) -> None:
+        self.store.put(RAW)
+        for link in (WAYBACK, CRAWL):
+            self.name(capture_url=link)
+            with (
+                self.subTest(link),
+                mock.patch.object(store.LocalStore, "put", side_effect=AssertionError),
+            ):
+                self.assertEqual(
+                    raw_copy.summary(self.keep()),
+                    [
+                        f"raw copy of the capture {link}",
+                        f"  {self.store.name} holds it already, so nothing was fetched or stored",
+                        READ_BACK,
+                    ],
+                )
+        self.assertEqual(self.site.requests, [])
+
+    def test_a_held_copy_with_other_bytes_fails_the_run_and_is_not_replaced(self) -> None:
+        self.name()
+        self.store.put(RAW)
+        path = self.evidence / store.object_key(RAW_SHA256)
+        path.write_bytes(OTHER)
+        with self.assertRaisesRegex(store.StoreError, "does not hold the bytes"):
+            self.keep()
+        self.assertEqual(path.read_bytes(), OTHER)
+        self.assertEqual(self.site.requests, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

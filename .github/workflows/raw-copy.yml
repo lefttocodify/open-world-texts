@@ -1,0 +1,67 @@
+# Keep the raw copy of a manual import in the evidence store. A person who
+# imports a text by hand takes its raw copy from a web archive's capture and
+# holds no key to the store, so a maintainer starts this by hand once the text
+# is on main. The run takes the bytes again from the capture that the text's
+# snapshots link, keeps them only when their SHA-256 is the raw_sha256 that
+# those snapshots give, and reads them back from the store. It never changes a
+# copy the store holds, and it changes nothing in the repository. The job runs
+# in the protected environment evidence, which holds the store's key. The logic
+# is in tools/importer/job.py and tools/importer/raw_copy.py, and
+# tools/importer/README.md says more.
+name: Raw copy
+
+on:
+  workflow_dispatch:
+    inputs:
+      raw_sha256:
+        description: The raw copy, by the raw_sha256 of its snapshots on main
+        required: true
+        type: string
+      warc_file:
+        description: "For a capture in Common Crawl: the WARC file of its record, the index's filename"
+        required: false
+        type: string
+        default: ""
+      warc_offset:
+        description: "For a capture in Common Crawl: the index's offset"
+        required: false
+        type: string
+        default: ""
+      warc_length:
+        description: "For a capture in Common Crawl: the index's length"
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+# One run of a raw copy at a time, so that the next one finds it in the store.
+concurrency:
+  group: raw-copy-${{ inputs.raw_sha256 }}
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    name: copy
+    # Only the workflow on main runs.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: evidence
+    permissions:
+      contents: read # check out the repository
+    steps:
+      - name: Check out the mirror
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Keep the raw copy in the evidence store
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: uv run --python 3.12 --no-project python tools/importer/job.py copy --store r2

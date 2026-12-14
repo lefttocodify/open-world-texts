@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import json
 import re
 import shutil
 import sys
@@ -153,6 +154,28 @@ def write_manifest(folder: Path) -> None:
         target = folder / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+
+
+def write_entries(folder: Path, *given: Mapping[str, object]) -> None:
+    """Write the snapshot entries of Zedland's manifest, each the example with other values."""
+    example = ROOT / "schemas" / "examples" / "texts-snapshot-entry.json"
+    fields = json.loads(example.read_text(encoding="utf-8"))
+    path = folder / "manifest" / "ZZ" / "snapshots" / "00.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "".join(json.dumps({**fields, **entry}) + "\n" for entry in given), encoding="utf-8"
+    )
+
+
+def warc_record(payload: bytes, kind: str = "response") -> bytes:
+    """Return a made-up record of a capture, in the form in which Common Crawl's files hold one."""
+    block = b"HTTP/1.1 200 \r\ncontent-type: application/pdf\r\n\r\n" + payload
+    head = (
+        f"WARC/1.0\r\nWARC-Type: {kind}\r\nWARC-Date: {FETCHED_AT}\r\n"
+        f"Content-Length: {len(block)}\r\nContent-Type: application/http; msgtype=response\r\n"
+        "WARC-Protocol: h2\r\nWARC-Protocol: tls/1.2\r\n\r\n"
+    )
+    return gzip.compress(head.encode() + block + b"\r\n\r\n")
 
 
 def check(folder: Path) -> list[str]:

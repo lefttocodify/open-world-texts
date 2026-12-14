@@ -3,7 +3,8 @@
 Every link, the first and each one a redirect leads to, must be https and on
 the jurisdiction's list of approved domains. A response larger than the size
 limit, a fetch that takes longer than the time limit, and a compressed body
-are refused, so the bytes kept are always the page itself.
+are refused, so the bytes kept are always the page itself. A part of a file is
+fetched by the same rules.
 """
 
 from __future__ import annotations
@@ -177,6 +178,38 @@ def fetch(
         FetchError: a link is not https or is off the list, the publisher
             answers with an error, or a limit is passed.
     """
+    return _get(url, domains, limits, {"Accept": accept} if accept else {}, opener)
+
+
+def fetch_part(
+    url: str,
+    domains: Collection[str],
+    limits: Limits,
+    part: range,
+    opener: Connect = connect,
+) -> bytes:
+    """Fetch a part of a file, by the rules of fetch: the bytes at the positions of a range.
+
+    Raises:
+        FetchError: as for fetch, or the answer is not that part.
+    """
+    headers = {"Range": f"bytes={part.start}-{part.stop - 1}"}
+    data = _get(url, domains, limits, headers, opener).data
+    if len(data) != len(part):
+        message = f"{url}: {len(data)} bytes came of the {len(part)} from byte {part.start}"
+        raise FetchError(message)
+    return data
+
+
+def _get(
+    url: str,
+    domains: Collection[str],
+    limits: Limits,
+    headers: Mapping[str, str],
+    opener: Connect,
+) -> Page:
+    """Send a GET request, follow its redirects, and return what comes, as fetch says."""
+    wanted = http.HTTPStatus.PARTIAL_CONTENT if "Range" in headers else http.HTTPStatus.OK
     deadline = time.monotonic() + limits.timeout
     current = url
     for _ in range(limits.max_redirects + 1):
@@ -194,7 +227,7 @@ def fetch(
             message = f"{current}: {error}"
             raise FetchError(message) from error
         try:
-            connection.request("GET", target, headers={"Accept": accept} if accept else {})
+            connection.request("GET", target, headers=headers)
             response = connection.getresponse()
             if response.status in REDIRECTS:
                 location = response.getheader("Location")
@@ -203,8 +236,8 @@ def fetch(
                     raise FetchError(message)
                 current = urljoin(current, location.strip())
                 continue
-            if response.status != http.HTTPStatus.OK:
-                message = f"{current}: the publisher answered {response.status}"
+            if response.status != wanted:
+                message = f"{current}: the site answered {response.status}"
                 raise FetchError(message)
             data = _body(response, current, limits, deadline)
             return Page(
