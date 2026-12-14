@@ -109,7 +109,7 @@
       "$ref": "#/$defs/sha256"
     },
     "fetched_at": {
-      "description": "When the raw copy was fetched, in UTC.",
+      "description": "When the raw copy was fetched, in UTC: for one that a manual import took from a web archive, when the archive made the capture.",
       "type": "string",
       "$ref": "#/$defs/time"
     },
@@ -130,7 +130,7 @@
       "const": true
     },
     "related": {
-      "description": "With first_published only: the records of other norms that the cut of this raw copy read, each fetched with it and kept in the evidence store: a correction of errors that the norm's record lists, and a changing norm whose own record gave a change's reach. Empty when it read none.",
+      "description": "With first_published only: the records of other norms that the cut of this raw copy read, each fetched with it and kept in the evidence store: a correction of errors that the norm's record lists, and a changing norm whose own record gave a change's reach; or, in a manual import, the publications of other norms that the person read, kept there too. Empty when it read none.",
       "type": "array",
       "items": {
         "type": "object",

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://lefttocodify.com/schemas/texts-cut-entry/2.schema.json",
   "title": "texts-cut-entry/2",
-  "description": "One line of a cut file of the manifest, manifest/<folder>/cuts/<xx>.jsonl: what one cut of a norm's raw copy left out. The import adds one each time it cuts a raw copy, unless the latest entry for that raw copy lists the same. A norm's record is the latest entry for the raw copy of its current norm entry.",
+  "description": "One line of a cut file of the manifest, manifest/<folder>/cuts/<xx>.jsonl: what one cut of a norm's raw copy left out. The import adds one each time it cuts a raw copy, unless the latest entry for that raw copy lists the same, and so does a person who cuts one for a manual import. A norm's record is the latest entry for the raw copy of its current norm entry.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -29,7 +29,7 @@
       "$ref": "#/$defs/sha256"
     },
     "cut_at": {
-      "description": "When the import cut the raw copy, in UTC. Not before the raw copy was fetched.",
+      "description": "When the raw copy was cut, in UTC. Not before it was fetched.",
       "type": "string",
       "$ref": "#/$defs/time"
     },

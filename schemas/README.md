@@ -8,9 +8,9 @@ Each part of the contract is a JSON Schema (draft 2020-12) in `<name>.schema.jso
 | --- | --- | --- | --- | --- |
 | `texts-snapshot/5` | `texts-snapshot.schema.json` | `examples/texts-snapshot.json` | The import workflow, or a person for a manual import | The mirror's checks, which copy it into the manifest |
 | `texts-snapshot-entry/5` | `texts-snapshot-entry.schema.json` | `examples/texts-snapshot-entry.json` | The manifest generator | Every reader of the mirror: the main repository's checks, the export, the corpus audit |
-| `texts-norm-entry/2` | `texts-norm-entry.schema.json` | `examples/texts-norm-entry.json` | The import workflow, and the collection workflow, which records a norm without its texts | Every reader of the mirror |
+| `texts-norm-entry/2` | `texts-norm-entry.schema.json` | `examples/texts-norm-entry.json` | The import workflow; the collection workflow, which records a norm without its texts; or a person, for a manual import that keeps a raw copy | Every reader of the mirror |
 | `texts-capture-entry/1` | `texts-capture-entry.schema.json` | `examples/texts-capture-entry.json` | The import tools, when a capture succeeds after the import | Every reader that links a text's web-archive capture |
-| `texts-cut-entry/2` | `texts-cut-entry.schema.json` | `examples/texts-cut-entry.json` | The import workflow, each time it cuts a raw copy | Every reader that shows what the mirror lacks of a norm, and why |
+| `texts-cut-entry/2` | `texts-cut-entry.schema.json` | `examples/texts-cut-entry.json` | The import workflow, each time it cuts a raw copy, or a person, for a manual import that keeps one | Every reader that shows what the mirror lacks of a norm, and why |
 | `texts-note-entry/1` | `texts-note-entry.schema.json` | `examples/texts-note-entry.json` | The import workflow, each time it cuts a consolidated text, and the importer's `notes` command | Every reader that shows the publisher's notes beside a wording |
 | `texts-takedowns/1` | `texts-takedowns.schema.json` | `examples/texts-takedowns.json` | A maintainer, by hand, in the commit that takes a text down | The mirror's checks; other readers see each takedown in the snapshot entry's `taken_down` |
 | `texts-manifest/1` | `texts-manifest.schema.json` | `examples/texts-manifest.json` | The manifest generator | Every reader of the mirror, before anything else |
@@ -171,11 +171,11 @@ A general YAML parser reads most of this the same way, but turns some values int
 | `extract` | number | The extraction version: how the page became text, as [`tools/text/README.md`](../tools/text/README.md) specifies it. Only `1` exists. |
 | `rank` | bare | The kind of norm: `constitution`, `treaty`, `statute`, `regulation`, `decree`, `notice`, `agreement` or `other`. |
 | `raw_sha256` | bare, or empty | The SHA-256 of the page's bytes as fetched, which is also their key in the evidence store. Required when `verification` is `fetched`. Empty when no raw copy was kept. |
-| `fetched_at` | bare, time, or empty | When the raw copy was fetched. Given exactly when `raw_sha256` is. |
-| `capture` | bare | The public web-archive capture asked for at import, as a second copy of the page. `captured`: it was made, when the page was fetched or later. `failed`: the request failed, or the archive gave only a capture it had made before the fetch. `none`: none was asked for. A capture made later is a capture entry, and this field stays as it was. |
+| `fetched_at` | bare, time, or empty | When the raw copy was fetched: for one [taken from a web archive](#a-raw-copy-from-a-web-archive), when the archive made the capture. Given exactly when `raw_sha256` is. |
+| `capture` | bare | The public web-archive capture asked for at import, as a second copy of the page, or the one that the raw copy was [taken from](#a-raw-copy-from-a-web-archive). `captured`: it was made, when the page was fetched or later. `failed`: the request failed, or the archive gave only a capture it had made before the fetch. `none`: none was asked for. A capture made later is a capture entry, and this field stays as it was. |
 | `capture_url` | bare, link, or empty | The link to the capture. Given exactly when `capture` is `captured`. It gives the time the capture was made, in UTC, as 14 digits before the page's own link: `https://web.archive.org/web/20261209090000/<page>` was made at `2026-12-09T09:00:00Z`. |
 | `sha256` | bare | The SHA-256 of the text. |
-| `first_published` | `true`, or absent | Given only in a snapshot cut from a norm as its official gazette first published it, not from a consolidated text. Its wording is the one the gazette first published, which the mirror holds from the norm's first day until the provision's next version, a marker. [First-published wordings](#first-published-wordings) says what such a wording says, and what it does not. |
+| `first_published` | `true`, or absent | Given only in a snapshot cut from a norm as its official gazette first published it, not from a consolidated text. Its wording is the one the gazette first published, which the mirror holds from the norm's first day until the provision's next version, a marker, or in a manual import the wording that a later norm gives the provision. [First-published wordings](#first-published-wordings) says what such a wording says, and what it does not. |
 | `requested_by_id` | number, or absent | The numeric id of the account in `requested_by`, which stays that account's when it changes its login, and which GitHub never gives to another account. Given exactly when `requested_by` is. The import takes it from the event that carried the request, when it records the request, and never from a lookup of the login afterwards: a login that an account gives up can be taken by another one. So a reader that names the account, as to credit it, names it by this number. |
 
 ### Rules across fields and files
@@ -183,7 +183,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 - `provision`, `version` and `language` are the ones the file's path gives.
 - `raw_sha256` and `fetched_at` are both given or both empty, and a fetched text has them. `retrieved` is the date of `fetched_at`.
 - `capture_url` is given exactly when `capture` is `captured`.
-- The time in `capture_url` is not before `fetched_at`: a capture is made after the fetch, as a capture entry is.
+- The time in `capture_url` is not before `fetched_at`: a capture is made after the fetch, as a capture entry is, or is the fetch itself, where the raw copy was [taken from it](#a-raw-copy-from-a-web-archive).
 - `status` is the provision's on the day in `retrieved`, not the version's own in its own period, except that a version that comes into force after that day is `not-yet-in-force`, and a marker is `not-held`. So a version whose text is only a mark, such as `(Derogado)`, was repealed or annulled while it was the wording in force, even where its `status` says `in-force` because a later wording is in force on that day; a reader learns when from that version's text and its date. Article 202 of Spain's Civil Code, `boe-a-1889-4763/articulo-202`, reads `Artículo 202. (Derogado)` in its version of 2001-01-08 and has a new wording from 2021-09-03, so that version says `in-force`.
 - An official text that is not authentic, such as a consolidated text, names in `gazette` the gazette issue where the authentic text appeared.
 - `licence` is in `tools/licences.toml`, with the class `open`.
@@ -267,7 +267,7 @@ One snapshot file: every field of its front matter, with the same value, three o
 
 ### `texts-norm-entry/2`: a line of `manifest/<folder>/norms/<xx>.jsonl`
 
-What the publisher said about one whole norm when one raw copy of it was fetched. Norm entries are the one part of the manifest that no other file produces: the import workflow adds them, and the generator only sorts them into their files. Like snapshot files, they are only ever added. A norm gains an entry when its raw copy changes, and the entry with the latest `fetched_at` is the current one. No two entries share a jurisdiction, a norm and a `fetched_at`.
+What the publisher said about one whole norm when one raw copy of it was fetched. Norm entries are the one part of the manifest that no other file produces: the import workflow adds them, or a person, for a manual import that keeps a raw copy, and the generator only sorts them into their files. Like snapshot files, they are only ever added. A norm gains an entry when its raw copy changes, and the entry with the latest `fetched_at` is the current one. No two entries share a jurisdiction, a norm and a `fetched_at`.
 
 A norm entry can stand without snapshot files. The collection records a norm without cutting its text: it fetches the page, keeps the raw copy in the evidence store and adds the norm entry. So a reader such as the corpus audit finds the raw copy of every norm of a collection through its norm entries, while the mirror holds texts only for the norms someone asked for. The snapshot entries alone say which texts the mirror holds: a norm has texts when snapshot entries of its jurisdiction give it as `norm`, each cut from the raw copy its `raw_sha256` names. A norm cut later from the raw copy of its current entry gains snapshot files and no norm entry, so a norm entry never says whether its raw copy was cut. When no snapshot entry names the raw copy of a norm's current entry, the mirror may lack versions that raw copy holds: either it was not cut, or its cut found no version that the mirror did not hold. A [cut entry](#texts-cut-entry2-a-line-of-manifestfoldercutsxxjsonl) of that raw copy says that it was cut, and what the cut left out.
 
@@ -290,7 +290,7 @@ A norm entry can stand without snapshot files. The collection records a norm wit
 | `licence` | The publisher's licence, as an id from `tools/licences.toml`. |
 | `licence_class` | The licence's class, from the same file. |
 | `first_published` | `true`, given only when the raw copy is the norm as its official gazette first published it, such as an item of Spain's gazette, and not a consolidated text. The snapshots cut from it give it too. |
-| `related` | Given exactly when `first_published` is: the records of other norms that the cut of this raw copy read, each fetched with it and kept in the evidence store, sorted by norm. Each has `norm`; `url`, the page its record was fetched from; `raw_sha256`, the SHA-256 of that page as fetched; and `fetched_at`. [First-published wordings](#first-published-wordings) says which records a cut reads. Empty when it read none. |
+| `related` | Given exactly when `first_published` is: the records of other norms that the cut of this raw copy read, each fetched with it and kept in the evidence store, or, in a manual import, the publications of other norms that the person read, kept there too, sorted by norm. Each has `norm`; `url`, the page its record was fetched from; `raw_sha256`, the SHA-256 of that page as fetched; and `fetched_at`. [First-published wordings](#first-published-wordings) says which records a cut reads. Empty when it read none. |
 
 ### `texts-capture-entry/1`: a line of `manifest/<folder>/captures/<xx>.jsonl`
 
@@ -308,7 +308,7 @@ A reader that shows a snapshot finds its later captures by the snapshot's `raw_s
 
 ### `texts-cut-entry/2`: a line of `manifest/<folder>/cuts/<xx>.jsonl`
 
-What one cut of a norm's raw copy left out: each block of a provision, and each version of one, that the import did not write, and why. A publisher's page does not always say what the mirror needs, as when it gives a version no day, or lists a provision's wordings out of the order of their days. The import leaves those out, and its cut entry says so, so that a reader can tell that the mirror lacks a provision, or a version of one, and why. Like norm entries, cut entries are only ever added, and the generator only sorts them into their files. The import adds one each time it cuts a raw copy, unless the latest entry for that raw copy lists the same. Each names a raw copy that a norm entry of the same jurisdiction and norm names, and is not made before that raw copy was fetched. No two entries share a jurisdiction, a norm, a `raw_sha256` and a `cut_at`.
+What one cut of a norm's raw copy left out: each block of a provision, and each version of one, that the import did not write, and why. A publisher's page does not always say what the mirror needs, as when it gives a version no day, or lists a provision's wordings out of the order of their days. The import leaves those out, and its cut entry says so, so that a reader can tell that the mirror lacks a provision, or a version of one, and why. Like norm entries, cut entries are only ever added, and the generator only sorts them into their files. The import adds one each time it cuts a raw copy, unless the latest entry for that raw copy lists the same, and so does a person who cuts one for a manual import. Each names a raw copy that a norm entry of the same jurisdiction and norm names, and is not made before that raw copy was fetched. No two entries share a jurisdiction, a norm, a `raw_sha256` and a `cut_at`.
 
 The record for a norm is the latest cut entry of its current entry's raw copy: of the cut entries whose `raw_sha256` is that of the norm entry with the latest `fetched_at`, the one with the latest `cut_at`. A norm with no such entry has no record: its current raw copy was not cut, or was cut before cut entries began, and the mirror does not say what that cut left out. An empty `left_out` says that the cut left out no provision and no version.
 
@@ -319,7 +319,7 @@ The record for a norm is the latest cut entry of its current entry's raw copy: o
 | `jurisdiction` | The jurisdiction. It owns the folder the entry is in. |
 | `norm` | The norm, as its norm entries give it. |
 | `raw_sha256` | The raw copy that was cut, as a norm entry of the same norm names it. |
-| `cut_at` | When the import cut it. |
+| `cut_at` | When it was cut. |
 | `left_out` | Each block of a provision, and each version of one, that the cut left out. Each item has `block`, the block's id in the page, or `null` when it has none; `title`, the block's title in the page, or `null` when it has none; `provision`, the provision id the block's snapshots have or would have, or `null` when the block gets none; `version`, the day the page gives the version left out, or `null` for the whole block, and for a version that gives no day; `reason`, one of the codes below; and `remark`, the import's remark on it, in words, which can name more than the one item. |
 
 A reader counts what the mirror lacks by `reason`:
@@ -411,11 +411,25 @@ The marker comes on the day of the first later change that the norm's record lis
 - A reference that adds to a provision the norm has, such as a paragraph, a letter or a section, marks that provision. One that adds a whole new provision marks none, and the new provision gets no wording. When the words do not tell which, it marks the provision they name.
 - A reference that only develops, applies or cites the norm marks nothing. A reference of a kind the import does not know counts as a change.
 
+A person who imports a norm by hand can read a changing norm itself, and not only a record of it. Its own words then say which provisions it changes, and from which day. Where it prints the whole new wording of a provision, that wording can be the provision's next version from that day, in the place of the marker. It is a first-published wording too: its text, `gazette`, `url`, raw copy and `fetched_at` are those of the changing norm's publication, `act` stays the norm the provision belongs to, and that norm's entry lists the publication in `related`. The mirror holds it until the next change that the norm's record lists for the provision.
+
 The norm's cut entry lists what each marker stands for: `corrected` or `changed-from-start` for a provision marked from its first day, which has no wording, and `changed` for a marker that ends a wording, with the reference that gave its day and the record that gave its reach. A norm whose record gives no first day has no wording held. [The importer's README](../tools/importer/README.md#spain-a-norm-as-the-gazette-first-published-it) gives the rule for each kind of reference in Spain's gazette.
 
 ## Raw copies
 
 `raw_sha256` names the bytes of a page as fetched. They are kept in the evidence store, not in this repository, under their hash, such as `https://evidence.lefttocodify.com/sha256/<raw_sha256>`. The store's address is part of each reader's configuration, and no check in this repository depends on it.
+
+### A raw copy from a web archive
+
+A person who imports a text by hand can take the raw copy from a capture that a public web archive made of the publisher's page. The archive is then what fetched the page from the publisher, and `fetched_at` is when it did. This holds only when all of these do:
+
+- `verification` is `manual`. The import fetches a page from its publisher only.
+- The capture is of the publisher's own address, on a domain that the main repository's registry approves for the jurisdiction, and that address is the snapshot's `url`.
+- The raw copy is the capture's original bytes, as the archive received them, not the page in which it shows them.
+- `capture_url` links that capture as it links any other: in the archive that [`tools/import.toml`](../tools/import.toml) names, with the capture's time as 14 digits.
+- `fetched_at` is the time of the very capture whose bytes were taken, the one in `capture_url`, not of an earlier or a later capture, even where that one holds the same bytes.
+
+The norm entry of the raw copy gives the same `fetched_at`. No file says on which day the person took the bytes from the archive: the pull request that adds the text does, with their SHA-256.
 
 ## Takedowns
 
@@ -483,3 +497,6 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 - `texts-snapshot/5` and `texts-snapshot-entry/5`: a snapshot that names the account that asked for it gives `requested_by_id`, the account's numeric id, after every other field, so that a reader names the account by a number that no other account can take. The import takes it from the event that carried the request. Front matter written under version 4 without a requester is valid under version 5, and no file changes: no snapshot named one.
 - `texts-manifest-jurisdiction/6`: `note_files` lists the files of note entries, and the snapshot files it lists hold `texts-snapshot-entry/5` lines.
 - [Provision ids from Cuba's gazette](#provision-ids-from-cubas-gazette): new, with its test vectors. It changes no part: the mirror held no text of Cuba's.
+- `texts-snapshot/5` and `texts-norm-entry/2` now say when a manual import can take its raw copy [from a web archive](#a-raw-copy-from-a-web-archive), and that `fetched_at` is then the time of the capture. It changes no part: every field holds what it held, under the same checks.
+- `texts-norm-entry/2` and `texts-cut-entry/2` now say that a person adds them for a manual import that keeps a raw copy. It changes no part: no manual import the mirror held had kept one.
+- `texts-snapshot/5` and `texts-norm-entry/2` now say that, in a manual import, the next version of a [first-published wording](#first-published-wordings) can be the whole new wording that a later norm prints, in the place of a marker. It changes no part: a reader takes each such wording until the provision's next version, as before.
