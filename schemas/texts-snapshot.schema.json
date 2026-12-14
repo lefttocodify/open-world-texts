@@ -155,7 +155,7 @@
       "$ref": "#/$defs/sha256"
     },
     "fetched_at": {
-      "description": "When the raw copy was fetched, in UTC. Given exactly when raw_sha256 is given.",
+      "description": "When the raw copy was fetched, in UTC: for one that a manual import took from a web archive, when the archive made the capture. Given exactly when raw_sha256 is given.",
       "type": [
         "string",
         "null"
@@ -163,7 +163,7 @@
       "$ref": "#/$defs/time"
     },
     "capture": {
-      "description": "The public web-archive capture requested at import, as a second copy of the page. captured: it was made, when the page was fetched or later, and capture_url links it. failed: the request failed, or the archive gave only a capture made before the fetch. none: no capture was requested.",
+      "description": "The public web-archive capture requested at import, as a second copy of the page, or the one that a manual import took the raw copy from. captured: it was made, when the page was fetched or later, and capture_url links it. failed: the request failed, or the archive gave only a capture made before the fetch. none: no capture was requested.",
       "enum": [
         "captured",
         "failed",
@@ -184,7 +184,7 @@
       "$ref": "#/$defs/sha256"
     },
     "first_published": {
-      "description": "True when the snapshot was cut from the norm as its official gazette first published it, not from a consolidated text. A wording is then the one the gazette first published, and the mirror holds it from the norm's first day until the provision's next version, a marker: from the first day until the marker, the publisher's record of the norm lists no later change that names the provision; a change by a norm that does not name it, such as a repeal of «cuantas disposiciones se opongan», is not shown. Written true, or left out, as it is from every other snapshot, which holds the wording its publisher gives as in force from its day. schemas/README.md gives the rule.",
+      "description": "True when the snapshot was cut from the norm as its official gazette first published it, not from a consolidated text. A wording is then the one the gazette first published, and the mirror holds it from the norm's first day until the provision's next version, a marker, or in a manual import the wording that a later norm gives the provision: from the first day until then, the publisher's record of the norm lists no later change that names the provision; a change by a norm that does not name it, such as a repeal of «cuantas disposiciones se opongan», is not shown. Written true, or left out, as it is from every other snapshot, which holds the wording its publisher gives as in force from its day. schemas/README.md gives the rule.",
       "const": true
     },
     "requested_by_id": {
