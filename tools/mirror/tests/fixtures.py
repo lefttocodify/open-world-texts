@@ -201,10 +201,11 @@ def git(root: Path, *arguments: str) -> str:
 
 
 def make_repo(folder: Path) -> Path:
-    """Make a git repository holding the real schemas and licence list, and nothing else."""
+    """Make a git repository holding the real schemas, licence list and settings of the import."""
     shutil.copytree(ROOT / "schemas", folder / "schemas")
     (folder / "tools").mkdir()
-    shutil.copy(ROOT / "tools" / "licences.toml", folder / "tools" / "licences.toml")
+    for name in ("licences.toml", "import.toml"):
+        shutil.copy(ROOT / "tools" / name, folder / "tools" / name)
     git(folder, "init", "-q", "-b", "main")
     return folder
 

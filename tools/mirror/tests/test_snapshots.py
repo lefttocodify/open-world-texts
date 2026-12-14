@@ -173,6 +173,41 @@ class SnapshotCheck(unittest.TestCase):
             "gives no time the capture was made",
         )
 
+    def test_a_manual_import_links_a_capture_in_either_archive(self) -> None:
+        page = "https://laws.zz.example/acts/2026/1/en"
+        index = "https://index.commoncrawl.org/CC-MAIN-2026-50-index?output=json"
+        links = {
+            "the Wayback Machine": "https://web.archive.org/web/{time}/" + page,
+            "Common Crawl": index + "&from={time}&to={time}&url=" + page,
+        }
+
+        def manual(link: str) -> bytes:
+            return fixtures.snapshot(verification="manual", capture="captured", capture_url=link)
+
+        for name, form in links.items():
+            with self.subTest(name):
+                link = form.format(time="20261209090000")
+                self.assertEqual(self.problems(manual(link)), [])
+                self.assert_problem(
+                    manual(form.format(time="20261209085959")),
+                    "the capture in capture_url was made at 2026-12-09T08:59:59Z, "
+                    "before the raw copy was fetched, 2026-12-09T09:00:00Z",
+                )
+                self.assert_problem(
+                    manual(link + "/2"),
+                    f"is no link to a capture of {page} in an archive that tools/import.toml lists",
+                )
+
+    def test_only_a_manual_import_links_a_capture_in_common_crawl(self) -> None:
+        link = (
+            "https://index.commoncrawl.org/CC-MAIN-2026-50-index?output=json"
+            "&from=20261209090000&to=20261209090000&url=https://laws.zz.example/acts/2026/1/en"
+        )
+        self.assert_problem(
+            fixtures.snapshot(capture="captured", capture_url=link),
+            f"capture_url {link} gives no time the capture was made",
+        )
+
     def test_dates_must_be_real_and_agree(self) -> None:
         self.assert_problem(
             fixtures.snapshot(retrieved="2026-12-08"),
@@ -375,11 +410,14 @@ class SnapshotCheck(unittest.TestCase):
             ],
         )
 
-    def test_a_missing_licence_list_is_reported(self) -> None:
-        (self.root / "tools" / "licences.toml").unlink()
-        problems = self.problems(fixtures.snapshot())
-        self.assertEqual(len(problems), 1)
-        self.assertIn("tools/licences.toml", problems[0])
+    def test_a_missing_list_is_reported(self) -> None:
+        for name in ("licences.toml", "import.toml"):
+            with self.subTest(name):
+                (self.root / "tools" / name).rename(self.root / name)
+                problems = self.problems(fixtures.snapshot())
+                (self.root / name).rename(self.root / "tools" / name)
+                self.assertEqual(len(problems), 1)
+                self.assertIn(f"tools/{name}", problems[0])
 
 
 if __name__ == "__main__":

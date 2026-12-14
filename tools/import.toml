@@ -24,3 +24,17 @@ max_redirects = 5
 save_url = "https://web.archive.org/save/"
 capture_prefix = "https://web.archive.org/web/"
 timeout = 120
+
+# The web archives from which a person who imports a text by hand can take the
+# raw copy, as schemas/README.md says. capture_url is the form of the link to
+# a capture: {time} is the capture's time, in UTC, as 14 digits, {page} the
+# page's own link, and {crawl} the name of a crawl, such as CC-MAIN-2026-43.
+# The import takes no raw copy from them: it fetches each page itself.
+[[manual.archives]]
+name = "Wayback Machine"
+capture_url = "https://web.archive.org/web/{time}/{page}"
+
+# The query of a crawl's index that answers with the record of the capture.
+[[manual.archives]]
+name = "Common Crawl"
+capture_url = "https://index.commoncrawl.org/{crawl}-index?output=json&from={time}&to={time}&url={page}"

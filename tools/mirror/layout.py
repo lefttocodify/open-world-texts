@@ -48,9 +48,7 @@ CUT_FILE_RE = re.compile(r"manifest/(?P<folder>[^/]+)/cuts/[^/]+\.jsonl")
 # A file of note entries for the jurisdiction whose folder is <folder>.
 NOTE_FILE_RE = re.compile(r"manifest/(?P<folder>[^/]+)/notes/[^/]+\.jsonl")
 # The time in a capture's link: 14 digits between slashes, before the page's own link.
-CAPTURE_TIME_RE = re.compile(
-    r"/([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})([0-9]{2})/https?://"
-)
+CAPTURE_TIME_RE = re.compile(r"/([0-9]{14})/https?://")
 
 
 class LayoutError(ValueError):
@@ -118,6 +116,16 @@ def is_time(text: str) -> bool:
     return True
 
 
+def digits_time(digits: str) -> str | None:
+    """Return the time that 14 digits give: 2026-12-10T08:44:20Z for 20261210084420.
+
+    Returns None when they give no real time.
+    """
+    day, time = f"{digits[:4]}-{digits[4:6]}-{digits[6:8]}", digits[8:]
+    written = f"{day}T{time[:2]}:{time[2:4]}:{time[4:]}Z"
+    return written if is_time(written) else None
+
+
 def capture_time(link: str) -> str | None:
     """Return when a web archive made a capture, from the 14-digit time in its link.
 
@@ -126,11 +134,7 @@ def capture_time(link: str) -> str | None:
     2026-12-10T08:44:20Z. Returns None when the link has no such time.
     """
     match = CAPTURE_TIME_RE.search(link)
-    if match is None:
-        return None
-    year, month, day, hour, minute, second = match.groups()
-    time = f"{year}-{month}-{day}T{hour}:{minute}:{second}Z"
-    return time if is_time(time) else None
+    return None if match is None else digits_time(match[1])
 
 
 def snapshot_path(key: SnapshotKey) -> str:
