@@ -8,6 +8,7 @@ The one way text comes into the mirror from a publisher. Given a jurisdiction an
 - [`registry.py`](registry.py) reads a jurisdiction's approved publishers from the main repository.
 - [`fetch.py`](fetch.py) fetches a page within the approved domains and the limits.
 - [`capture.py`](capture.py) asks a public web archive for a capture of a page.
+- [`raw_copy.py`](raw_copy.py) keeps the raw copy of a manual import, taken from its capture, in the evidence store, and [`warc.py`](warc.py) reads a capture's bytes out of a WARC file.
 - [`adapter.py`](adapter.py) says what a publisher format gives the import, and [`boe.py`](boe.py) is the first one: Spain's official gazette.
 - [`boe_item.py`](boe_item.py) reads a norm as Spain's gazette first published it, for a norm of which the agency holds no consolidated text.
 - [`goc_ids.py`](goc_ids.py) names the provisions of a norm of Cuba's gazette, which a person imports by hand, since no adapter reads its PDF files.
@@ -70,6 +71,26 @@ The command prints a summary and exits with 0, or prints a line that starts `ref
 - **Until they exist.** Without the store's secrets or the App, a run is a dry run. It fetches and cuts the page, keeps the raw copy in a folder that ends with the run, asks for no capture, keeps what it would add as an artifact of the run, says in its summary what is missing, and opens nothing.
 - **Once more.** A run for a norm and a raw copy whose branch exists already opens nothing; to import that raw copy again after its pull request was closed, delete the branch first. A run that finds everything in the mirror already opens nothing either. A refused import fails the run, and its summary says why.
 
+## The raw copy workflow
+
+A person who imports a text by hand can take its raw copy from [a web archive's capture](../../schemas/README.md#a-raw-copy-from-a-web-archive), and holds no key to the evidence store. [`.github/workflows/raw-copy.yml`](../../.github/workflows/raw-copy.yml) puts that raw copy there: it takes the original bytes from the same capture again and keeps them. [`job.py`](job.py) and [`raw_copy.py`](raw_copy.py) hold its logic. It opens no pull request and changes nothing in the repository.
+
+- **When.** Once the text is on `main`, one run for each raw copy that its snapshots name and the store does not hold yet.
+- **Starting it.** A maintainer starts it by hand, from the repository's Actions tab or as below, with the `raw_sha256` of the snapshots. For a capture in Common Crawl, the run also takes the place of the capture's record, which the link in `capture_url` answers with: `warc_file` is its `filename`, `warc_offset` its `offset` and `warc_length` its `length`. Only the workflow on `main` runs.
+- **What it keeps.** Only bytes whose SHA-256 is the `raw_sha256` of a snapshot on `main` whose `verification` is `manual`. They come from the capture that this snapshot links, in an archive listed under `[[manual.archives]]` in [`tools/import.toml`](../import.toml), where `bytes_url` is the form of the link to a capture's original bytes. Anything else fails the run, and nothing is stored.
+- **Only added.** If the store holds the raw copy already, the run fetches nothing and stores nothing, and says so.
+- **Read back.** Either way, the run ends by reading the raw copy back from the store. Its log and its summary give the key, the size and the SHA-256 of what came back. Anyone can then fetch the raw copy at the store's [public address](../store/README.md#settings).
+- **The environment `evidence`.** The job runs in it, with the store's three secrets that [the import](#the-import-workflow) uses. Without them the run fails: it has no dry run.
+
+```sh
+# A capture in the Wayback Machine.
+gh workflow run raw-copy.yml -f raw_sha256=<raw_sha256>
+
+# A capture in Common Crawl.
+gh workflow run raw-copy.yml -f raw_sha256=<raw_sha256> \
+  -f warc_file=<filename> -f warc_offset=<offset> -f warc_length=<length>
+```
+
 ## What an import does
 
 In this order, and it stops at the first refusal:
@@ -117,6 +138,7 @@ max_redirects = 5
 - A fetch that takes longer than `timeout` seconds in all is refused.
 - A compressed body is refused, because it would not be the page as published.
 - Any answer but 200, once redirects are followed, is refused.
+- A part of a file, which only [the raw copy workflow](#the-raw-copy-workflow) asks for, is fetched by the same rules, except that its answer is 206 and holds exactly that part.
 
 ## The capture
 
@@ -385,3 +407,4 @@ The agency holds these norms, which texts cells have gaps for, only in ways the 
 - The tests show the import refusing a link off the approved list, a redirect off the list, an oversized response and a second import of a version with another text, and undoing what it wrote when the mirror's checks refuse it. They show the cut entry it adds, and none when the latest one of the raw copy lists the same, and a version next to a file taken down that held its text left out, with its reason. They show a note entry for each wording read, another when a later page gives a held wording other notes, none for a marker or a first publication, notes without text once a file of the provision is taken down, and the notes command reading the wordings held from the store, once.
 - The collection's tests show a run recording each norm without a snapshot file, with the norm entry an import writes; a second run fetching only what the list says changed, and recording only the pages that did; a recorded norm cut later from the store into the same files, byte for byte, as a fresh import; and a run going on past a norm it cannot record, stopping after five refusals in a row or when its time is up, and undoing what the checks refuse.
 - The workflow's two steps are tested with a git checkout and a fake GitHub API: a dry run without the settings, a pull request with them, and a result holding anything but new snapshot files and manifest files refused before any call.
+- The raw copy workflow's tests show it keeping the bytes of a capture from each listed archive, one of them out of a made-up WARC record. They show it refusing a digest that `main` does not name, one that only a fetched snapshot names, an archive off the list and bytes with another digest, with nothing stored, and leaving a copy that the store holds as it is.

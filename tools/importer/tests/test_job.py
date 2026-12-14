@@ -1,4 +1,4 @@
-"""Tests for the import workflow's two steps: prepare a result, and publish it."""
+"""Tests for the steps of the workflows: prepare a result, publish it, and keep a raw copy."""
 
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ import importer
 import importer_fixtures
 import job
 import layout
+import raw_copy
 import store
 from importer_fixtures import API, LIMITS, NORMS, Response, Site
 
@@ -533,6 +534,83 @@ class Collect(Run):
                 )
         only = {"inputs": {"jurisdiction": "ES"}}
         self.assertEqual(job.read_batch("workflow_dispatch", only), job.Batch("ES", 1000))
+
+
+PDF = b"%PDF-1.7 made up\n%%EOF\n"
+PDF_SHA256 = store.digest(PDF)
+PLACE = {"warc_file": "crawl-data/a_1.warc.gz", "warc_offset": "700", "warc_length": "50"}
+
+
+def kept(raw_sha256: str = PDF_SHA256, **inputs: str) -> dict[str, object]:
+    given = {"raw_sha256": raw_sha256, "warc_file": "", "warc_offset": "", "warc_length": ""}
+    return {"inputs": {**given, **inputs}}
+
+
+class Copy(Run):
+    def setUp(self) -> None:
+        super().setUp()
+        page = "https://laws.zz.example/acts/2025/7/en"
+        archive = "https://web.archive.org/web/20261209090000"
+        manual = {"verification": "manual", "raw_sha256": PDF_SHA256}
+        importer_fixtures.write_entries(self.mirror, {**manual, "capture_url": f"{archive}/{page}"})
+        commit(self.mirror)
+        self.site = Site({f"{archive}id_/{page}": Response(body=PDF)})
+        self.evidence = self.folder / "evidence"
+
+    def test_a_run_keeps_the_raw_copy_and_gives_what_it_read_back(self) -> None:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status = job.copy(
+                self.mirror, f"local:{self.evidence}", self.environ(kept()), self.site.open
+            )
+        self.assertEqual(status, 0)
+        self.assertEqual(store.LocalStore(self.evidence).get(PDF_SHA256), PDF)
+        line = f"read back: key sha256/{PDF_SHA256}, {len(PDF)} bytes, SHA-256 {PDF_SHA256}\n"
+        self.assertIn(line, out.getvalue())
+        self.assertIn(line, self.summary.read_text(encoding="utf-8"))
+        self.assertEqual(job.changed_files(self.mirror), [])
+
+    def test_the_inputs_name_the_raw_copy_and_the_place_of_its_record(self) -> None:
+        place = raw_copy.Place("crawl-data/a_1.warc.gz", range(700, 750))
+        for event, wanted in (
+            (kept(f" {PDF_SHA256} "), (PDF_SHA256, None)),
+            (kept(**PLACE), (PDF_SHA256, place)),
+            ({"inputs": {"raw_sha256": PDF_SHA256}}, (PDF_SHA256, None)),
+            ({"inputs": None}, ("", None)),
+        ):
+            with self.subTest(event):
+                self.assertEqual(job.read_copy("workflow_dispatch", event), wanted)
+
+    def test_a_place_that_is_not_whole_or_another_event_is_refused(self) -> None:
+        for wrong in (
+            {"warc_file": ""},
+            {"warc_offset": ""},
+            {"warc_length": ""},
+            {"warc_file": "https://archive.example/a.warc.gz"},
+            {"warc_offset": "-7"},
+            {"warc_length": "9" * 13},
+        ):
+            with self.subTest(wrong), self.assertRaisesRegex(job.JobError, "place of a record"):
+                job.read_copy("workflow_dispatch", kept(**{**PLACE, **wrong}))
+        with self.assertRaisesRegex(job.JobError, "does not run on 'push'"):
+            job.read_copy("push", kept())
+
+    def test_a_refused_copy_fails_the_run_and_says_why(self) -> None:
+        for spec, asked, message in (
+            ("r2", PDF_SHA256, "the R2 store needs CLOUDFLARE_ACCOUNT_ID"),
+            (f"local:{self.evidence}", "0" * 64, "no snapshot with verification: manual"),
+        ):
+            err = io.StringIO()
+            with (
+                self.subTest(spec),
+                mock.patch.dict(os.environ, self.environ(kept(asked)), clear=True),
+                contextlib.redirect_stderr(err),
+            ):
+                status = job.main(["copy", "--store", spec, "--mirror", str(self.mirror)])
+                self.assertEqual(status, 1)
+                self.assertIn(f"refused: {message}", err.getvalue())
+                self.assertIn(f"Refused: {message}", self.summary.read_text(encoding="utf-8"))
+        self.assertFalse(self.evidence.exists())
 
 
 class FakeApi:

@@ -3,6 +3,7 @@
     python tools/importer/job.py prepare --laws ../laws --result "$RUNNER_TEMP/result"
     python tools/importer/job.py collect --laws ../laws --result "$RUNNER_TEMP/result"
     python tools/importer/job.py publish --result "$RUNNER_TEMP/result"
+    python tools/importer/job.py copy --store r2
 
 The workflow, .github/workflows/import.yml, runs prepare in one job and
 publish in a second one, so that the job that reads fetched pages never holds
@@ -13,8 +14,10 @@ the result folder. publish checks that folder again, then commits the files
 on a new branch and opens the pull request through the GitHub API, with a
 token of the mirror's GitHub App. collect does for the collection workflow,
 .github/workflows/collection.yml, what prepare does for the import: it
-records a batch of a collection's norms without cutting them. README.md says
-how a maintainer starts a run.
+records a batch of a collection's norms without cutting them. copy is the
+whole of the raw copy workflow, .github/workflows/raw-copy.yml: it keeps the
+raw copy of a manual import in the evidence store, and changes nothing in the
+checkout. README.md says how a maintainer starts a run.
 """
 
 from __future__ import annotations
@@ -37,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mirror"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "store"))
 
 import adapter
+import archives
 import capture
 import collection
 import evidence
@@ -45,8 +49,10 @@ import gitrepo
 import importer
 import layout
 import r2
+import raw_copy
 import registry
 import store
+import warc
 
 ACCEPTED_LABEL = "source accepted"
 """The label a maintainer adds to a source request to have it imported."""
@@ -66,6 +72,10 @@ BRANCH_RE = re.compile(r"(?:import|collection)/[A-Za-z0-9-]+/[A-Za-z0-9-]+")
 LIMIT_RE = re.compile(r"[0-9]{1,6}")
 ACCOUNT_ID_RE = re.compile(r"[1-9][0-9]{0,18}")
 """The numeric id of a GitHub account, as a run started by hand is given it."""
+WARC_FILE_RE = re.compile(r"[A-Za-z0-9._/-]+")
+"""The path of a WARC file in its archive, as a run started by hand is given it."""
+WARC_NUMBER_RE = re.compile(r"[0-9]{1,12}")
+"""Where a record starts in its WARC file, or its length, in bytes, as a run is given it."""
 COLLECTION_MINUTES = 40
 """A run of the collection workflow takes no further norm after this many minutes."""
 SHARD_RE = re.compile(
@@ -632,6 +642,60 @@ def collect(
     return 0
 
 
+def read_copy(event_name: str, event: Mapping[str, object]) -> tuple[str, raw_copy.Place | None]:
+    """Read what a run of the raw copy workflow was asked to keep, from the workflow's inputs.
+
+    Returns:
+        The raw copy's SHA-256, and where the record of its capture is, for a
+        capture that its archive keeps in a WARC file.
+
+    Raises:
+        JobError: the run was not started by hand, or the record's place is
+            not given whole.
+    """
+    if event_name != "workflow_dispatch":
+        message = f"the raw copy workflow does not run on {event_name!r}"
+        raise JobError(message)
+    given = event.get("inputs")
+    inputs = given if isinstance(given, dict) else {}
+    raw_sha256 = _text(inputs.get("raw_sha256"))
+    file, offset, length = (
+        _text(inputs.get(name)) for name in ("warc_file", "warc_offset", "warc_length")
+    )
+    if not (file or offset or length):
+        return raw_sha256, None
+    numbers = WARC_NUMBER_RE.fullmatch(offset) and WARC_NUMBER_RE.fullmatch(length)
+    if not (WARC_FILE_RE.fullmatch(file) and numbers):
+        message = (
+            "the place of a record is warc_file, a path, with warc_offset and warc_length, "
+            "whole numbers"
+        )
+        raise JobError(message)
+    return raw_sha256, raw_copy.Place(file, range(int(offset), int(offset) + int(length)))
+
+
+def copy(
+    mirror: Path, spec: str, environ: Mapping[str, str], opener: fetch.Connect = fetch.connect
+) -> int:
+    """Keep the raw copy of a manual import in the evidence store, and say what it reads back.
+
+    Raises:
+        JobError and the errors of raw_copy.keep: the request or the copy is
+            refused, and nothing is stored.
+        store.StoreError: the store cannot be used.
+    """
+    event = json.loads(Path(environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    raw_sha256, place = read_copy(environ.get("GITHUB_EVENT_NAME", ""), event)
+    into = evidence.open_store(spec, mirror, environ)
+    lines = raw_copy.summary(raw_copy.keep(mirror, raw_sha256, place, into, opener))
+    _append(
+        environ.get("GITHUB_STEP_SUMMARY"),
+        "## Raw copy\n\n```text\n" + "\n".join(lines) + "\n```\n",
+    )
+    print("\n".join(lines))
+    return 0
+
+
 def _refusal(path: str, mirror: Path) -> str | None:
     """Say why publish refuses a file of a result, or None when it takes it."""
     if path.startswith("/") or ".." in path.split("/") or "\\" in path:
@@ -842,6 +906,9 @@ def main(argv: list[str] | None = None) -> int:
     second = commands.add_parser("publish", help="open the pull request of a result")
     second.add_argument("--result", type=Path, required=True, help="the folder prepare left")
     second.add_argument("--mirror", type=Path, default=importer.ROOT, help="the mirror's checkout")
+    third = commands.add_parser("copy", help="keep the raw copy of a manual import")
+    third.add_argument("--store", required=True, help="the evidence store: local:<folder> or r2")
+    third.add_argument("--mirror", type=Path, default=importer.ROOT, help="the mirror's checkout")
     arguments = parser.parse_args(argv)
     mirror = arguments.mirror.resolve()
     try:
@@ -849,6 +916,8 @@ def main(argv: list[str] | None = None) -> int:
             return prepare(mirror, arguments.laws, arguments.result, os.environ)
         if arguments.command == "collect":
             return collect(mirror, arguments.laws, arguments.result, os.environ)
+        if arguments.command == "copy":
+            return copy(mirror, arguments.store, os.environ)
         token = os.environ.get("GH_TOKEN", "")
         api = github_api(os.environ.get("GITHUB_API_URL", "https://api.github.com"), token)
         return publish(arguments.result, mirror, os.environ, api)
@@ -860,6 +929,9 @@ def main(argv: list[str] | None = None) -> int:
         registry.RegistryError,
         fetch.FetchError,
         capture.CaptureError,
+        archives.ArchiveError,
+        raw_copy.RawCopyError,
+        warc.WarcError,
         store.StoreError,
         OSError,
     ) as error:

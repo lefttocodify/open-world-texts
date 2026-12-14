@@ -123,6 +123,42 @@ class Fetch(unittest.TestCase):
             fetch.fetch(PAGE, DOMAINS, LIMITS, None, refuse)
 
 
+class FetchPart(unittest.TestCase):
+    def test_a_part_is_asked_for_by_the_positions_of_its_bytes(self) -> None:
+        moved = "https://boe.es/elsewhere"
+        site = Site({PAGE: Response(302, head={"Location": moved}), moved: Response(206, BODY)})
+        part = range(700, 700 + len(BODY))
+        self.assertEqual(fetch.fetch_part(PAGE, DOMAINS, LIMITS, part, site.open), BODY)
+        asked = {"Range": f"bytes=700-{699 + len(BODY)}"}
+        self.assertEqual(site.requests, [("GET", PAGE, asked), ("GET", moved, asked)])
+
+    def test_an_answer_that_is_not_the_part_is_refused(self) -> None:
+        cases = {
+            "answered 200": Response(body=BODY),
+            "answered 416": Response(416),
+            f"{len(BODY) - 1} bytes came of the {len(BODY)} from byte 700": Response(206, BODY[1:]),
+        }
+        for said, response in cases.items():
+            site = Site({PAGE: response})
+            part = range(700, 700 + len(BODY))
+            with self.subTest(said), self.assertRaisesRegex(fetch.FetchError, said):
+                fetch.fetch_part(PAGE, DOMAINS, LIMITS, part, site.open)
+
+    def test_a_part_is_no_whole_page(self) -> None:
+        site = Site({PAGE: Response(206, BODY)})
+        with self.assertRaisesRegex(fetch.FetchError, "answered 206"):
+            fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+
+    def test_a_part_is_fetched_by_the_rules_of_a_page(self) -> None:
+        site = Site({PAGE: Response(206, BODY)})
+        with self.assertRaisesRegex(fetch.FetchError, "approved domain"):
+            fetch.fetch_part("https://example.com/", DOMAINS, LIMITS, range(5), site.open)
+        self.assertEqual(site.requests, [])
+        small = fetch.Limits(max_bytes=10, timeout=60.0, max_redirects=5)
+        with self.assertRaisesRegex(fetch.FetchError, "limit of 10"):
+            fetch.fetch_part(PAGE, DOMAINS, small, range(len(BODY)), site.open)
+
+
 class Settings(unittest.TestCase):
     def test_the_repository_settings_hold_the_limits(self) -> None:
         limits = fetch.load_limits(importer_fixtures.ROOT)
