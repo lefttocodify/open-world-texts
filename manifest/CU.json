@@ -85,8 +85,8 @@
     },
     {
       "path": "manifest/CU/snapshots/1c.jsonl",
-      "file_sha256": "720c498ab3634cc7927f49f2cc0f84c3b7d290e6736a9d5c3f21fd01fc004902",
-      "entries": 1
+      "file_sha256": "3fb91163f6581425fea6f3a097c04d861c0bde27d0d881bf4167b8053d91e11c",
+      "entries": 2
     },
     {
       "path": "manifest/CU/snapshots/1d.jsonl",
@@ -295,8 +295,8 @@
     },
     {
       "path": "manifest/CU/snapshots/5a.jsonl",
-      "file_sha256": "00046a3e22dd64a98c5189a195f5f255a3c18d58a66b84d9134ceb511fa0ed87",
-      "entries": 2
+      "file_sha256": "bee08a4238a203ab0a08c3f9e9dca9c0c130f29feeb3e410e99093f0023ce4d6",
+      "entries": 3
     },
     {
       "path": "manifest/CU/snapshots/5b.jsonl",
@@ -350,8 +350,8 @@
     },
     {
       "path": "manifest/CU/snapshots/6b.jsonl",
-      "file_sha256": "a075893ddcaf89b72bb06d93f5a3e1af51dda2e2710bdacfed2f41fd3b9573da",
-      "entries": 2
+      "file_sha256": "c097529f8b3e068f322fc14b4bbca01cfae5a640ed7d7337e471862775be2706",
+      "entries": 3
     },
     {
       "path": "manifest/CU/snapshots/6d.jsonl",
@@ -735,8 +735,8 @@
     },
     {
       "path": "manifest/CU/snapshots/f4.jsonl",
-      "file_sha256": "f97df51c7854738a15a847fb63fe7a3d0ecea70c160b2897c7df8344651dd88b",
-      "entries": 1
+      "file_sha256": "aae8a034f01644b6f5b88344d571d4bf1b4e7cd9a30bb86b0dcb71dedaf875d5",
+      "entries": 3
     },
     {
       "path": "manifest/CU/snapshots/f6.jsonl",
@@ -771,17 +771,27 @@
   ],
   "norm_files": [
     {
-      "path": "manifest/CU/norms/fe.jsonl",
-      "file_sha256": "e2b523bc51b4544051045d1ff157567ab87e805f4e7d7397ccbcfa2673fa5f94",
+      "path": "manifest/CU/norms/60.jsonl",
+      "file_sha256": "26c32fc5134ac36bb6ab23fd87a97c11d181104a428fb5fb2075ce5d7c6fd8dd",
       "entries": 1
+    },
+    {
+      "path": "manifest/CU/norms/fe.jsonl",
+      "file_sha256": "efe61ca0739d574f24730d4d7c121107312dd22a731e716e75e0a0f125f103ea",
+      "entries": 2
     }
   ],
   "capture_files": [],
   "cut_files": [
     {
-      "path": "manifest/CU/cuts/fe.jsonl",
-      "file_sha256": "8eaa8b8333a93e421df57df7482605062058d2e34a54cc10c2cfe7aebacb3406",
+      "path": "manifest/CU/cuts/60.jsonl",
+      "file_sha256": "39c55887a2194e577491f3248a5cb0e7c789e4e88f1790e3d03f949edef5cb87",
       "entries": 1
+    },
+    {
+      "path": "manifest/CU/cuts/fe.jsonl",
+      "file_sha256": "8a0bbdb6106a78227a863b272d0d3d2880ec898fa199afa5758299d2ee39cb3d",
+      "entries": 2
     }
   ],
   "note_files": []
