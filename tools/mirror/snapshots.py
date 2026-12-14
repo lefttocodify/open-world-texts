@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+import archives
 import front_matter
 import json_schema
 import layout
@@ -41,6 +42,18 @@ class Snapshot:
     """The day its text was taken down, or None while the file holds it."""
 
 
+@dataclass(frozen=True)
+class Rules:
+    """What every snapshot file is checked against, as the repository gives it."""
+
+    validator: json_schema.Validator
+    """The front matter schema."""
+    accepted: dict[str, licences.Licence]
+    """The licences accepted for law text."""
+    manual_archives: list[archives.Archive]
+    """The web archives that a manual import can take its raw copy from."""
+
+
 def snapshot_paths(paths: list[str]) -> list[str]:
     """Return the paths that lie inside a jurisdiction folder."""
     return [
@@ -48,16 +61,40 @@ def snapshot_paths(paths: list[str]) -> list[str]:
     ]
 
 
-def _field_problems(
-    key: layout.SnapshotKey,
-    fields: dict[str, front_matter.Value],
-    accepted: dict[str, licences.Licence],
+def _capture_problems(
+    fields: dict[str, front_matter.Value], known: list[archives.Archive]
 ) -> list[str]:
-    """Check what the schema cannot: agreement with the path, real dates, known licences.
+    """Check the link of the snapshot's capture, where it has one.
 
-    A capture is made after the fetch: the time in capture_url's link is not
-    before fetched_at.
+    A capture is made after the fetch, or is the fetch itself: the time in
+    capture_url's link is not before fetched_at. A manual import links a
+    capture of its own page, in one of the archives listed for it.
     """
+    link, fetched_at = fields["capture_url"], fields["fetched_at"]
+    if not isinstance(link, str):
+        return []
+    if fields["verification"] == "manual":
+        made = archives.capture_time(known, link, str(fields["url"]))
+        missing = (
+            f"is no link to a capture of {fields['url']} in an archive that "
+            f"{archives.SETTINGS_FILE} lists for manual imports"
+        )
+    else:
+        made, missing = layout.capture_time(link), "gives no time the capture was made"
+    if made is None:
+        return [f"capture_url {link} {missing}"]
+    if isinstance(fetched_at, str) and layout.is_time(fetched_at) and made < fetched_at:
+        return [
+            f"the capture in capture_url was made at {made}, "
+            f"before the raw copy was fetched, {fetched_at}"
+        ]
+    return []
+
+
+def _field_problems(
+    key: layout.SnapshotKey, fields: dict[str, front_matter.Value], rules: Rules
+) -> list[str]:
+    """Check what the schema cannot: the path, real dates, the capture's link, the licence."""
     problems = [
         f"{name} is '{fields[name]}' but the file name says '{getattr(key, name)}'"
         for name in ("provision", "version", "language")
@@ -71,17 +108,8 @@ def _field_problems(
             problems.append(f"fetched_at '{fetched_at}' is not a real time")
         elif fetched_at[:10] != retrieved:
             problems.append(f"retrieved is {retrieved} but fetched_at is on {fetched_at[:10]}")
-    capture_url = fields["capture_url"]
-    if isinstance(capture_url, str):
-        made = layout.capture_time(capture_url)
-        if made is None:
-            problems.append(f"capture_url {capture_url} gives no time the capture was made")
-        elif isinstance(fetched_at, str) and layout.is_time(fetched_at) and made < fetched_at:
-            problems.append(
-                f"the capture in capture_url was made at {made}, "
-                f"before the raw copy was fetched, {fetched_at}"
-            )
-    licence = accepted.get(str(fields["licence"]))
+    problems += _capture_problems(fields, rules.manual_archives)
+    licence = rules.accepted.get(str(fields["licence"]))
     if licence is None:
         problems.append(f"licence '{fields['licence']}' is not in {licences.LICENCES_FILE}")
     elif licence.licence_class != "open":
@@ -121,19 +149,14 @@ def _text_problems(
 
 
 def check_file(
-    root: Path,
-    path: str,
-    validator: json_schema.Validator,
-    accepted: dict[str, licences.Licence],
-    taken_down: str | None = None,
+    root: Path, path: str, rules: Rules, taken_down: str | None = None
 ) -> tuple[Snapshot | None, list[str]]:
     """Check one snapshot file.
 
     Args:
         root: the repository root.
         path: the file, relative to the root.
-        validator: the front matter schema.
-        accepted: the licences accepted for law text.
+        rules: what the file is checked against.
         taken_down: the day the takedown list gives for the file, if it names it.
 
     Returns:
@@ -151,9 +174,9 @@ def check_file(
         return None, [f"{path}: {error}"]
     fields, problems = front_matter.parse(parts.front_matter)
     if not problems:
-        problems = validator.errors(fields)
+        problems = rules.validator.errors(fields)
     if not problems:
-        problems = _field_problems(key, fields, accepted)
+        problems = _field_problems(key, fields, rules)
     if problems:
         return None, [f"{path}: {problem}" for problem in problems]
     found = _text_problems(fields, parts, taken_down)
@@ -223,13 +246,13 @@ def check_all(
     problems: list[str] = []
     try:
         validator = json_schema.Validator(json_schema.load(root / SCHEMA_FILE))
-        accepted = licences.load(root)
+        rules = Rules(validator, licences.load(root), archives.load(root))
     except (OSError, ValueError) as error:
         return [], [str(error)]
     snapshots: list[Snapshot] = []
     for path in snapshot_paths(paths):
         day = None if taken_down is None else taken_down.get(path)
-        snapshot, found = check_file(root, path, validator, accepted, day)
+        snapshot, found = check_file(root, path, rules, day)
         problems += found
         if snapshot is not None:
             snapshots.append(snapshot)
