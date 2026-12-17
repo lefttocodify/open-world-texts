@@ -190,7 +190,7 @@ def _from_issue(event: Mapping[str, object]) -> Ask:
     number = issue.get("number")
     return Ask(
         jurisdiction=form_field(body, "Jurisdiction") or "",
-        target=form_field(body, "Official link") or "",
+        target=form_field(body, "Link") or "",
         requester=_author(user),
         capture=True,
         issue=number if isinstance(number, int) else None,
@@ -202,7 +202,7 @@ def read_request(event_name: str, event: Mapping[str, object]) -> Ask:
 
     A run started by hand takes the inputs of the workflow. A run started by
     the label "source accepted" on a source request takes the jurisdiction and
-    the official link from the issue form, and the issue's author as the
+    the link from the issue form, and the issue's author as the
     account that asked, by the login and the numeric id the event gives.
 
     Raises:

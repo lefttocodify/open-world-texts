@@ -27,7 +27,7 @@ The folder is the jurisdiction id, with `--` in place of its slash, so every jur
 
 ## How text gets in
 
-Text arrives in pull requests, and only from the publisher's official page.
+Text arrives in pull requests, and only from a publisher that the main repository's registry lists for the jurisdiction: from the official publisher wherever its own file can be had, live or in a web archive's capture, and from a secondary publisher only where it cannot, as [schemas/README.md](schemas/README.md#a-text-from-a-secondary-publisher) says.
 
 - The import, [`tools/importer`](tools/importer/README.md), checks the link against the publishers that the main repository's registry approves for the jurisdiction, fetches the page, keeps the bytes it fetched in the evidence store under their SHA-256, cuts the text of each provision out of the page, and writes the new snapshot files, the norm's new entry, a cut entry that lists what the cut left out and why, a note entry for each wording that keeps the publisher's notes beside it, and the regenerated manifest. It refuses a second import of a version that would change its text. A publisher's format needs an adapter: Spain's official gazette has the first. The import workflow runs it on GitHub, when a maintainer starts it or accepts a source request, and opens a pull request with what it wrote.
 - The collection workflow records the norms of a publisher's collection without cutting them, a batch of norm files in each pull request: the raw copy of each norm in the evidence store, and its norm entry. The corpus audit reads every norm's raw copy that way, while the mirror holds texts only for the norms someone asks for, which the import cuts later from the raw copy kept.
@@ -47,7 +47,7 @@ Many publishers offer consolidated texts: a norm with its later amendments worke
 
 ## Ask for a source
 
-If the mirror lacks a provision you need, or a newer version of one, [ask for a source](https://github.com/lefttocodify/open-world-texts/issues/new?template=request-source.yml). Give the jurisdiction id, the publisher's official link, the provisions you need and why. Only text from an official page, under terms that allow it, can be imported.
+If the mirror lacks a provision you need, or a newer version of one, [ask for a source](https://github.com/lefttocodify/open-world-texts/issues/new?template=request-source.yml). Give the jurisdiction id, a link to the text, the provisions you need and why. The link is on a domain of a publisher that the registry lists for the jurisdiction: the official publisher's wherever the text can be had there, live or in a web archive's capture, and a secondary publisher's only where it cannot. Only text from a publisher the registry lists, under terms that allow it, can be imported.
 
 ## Run the checks
 

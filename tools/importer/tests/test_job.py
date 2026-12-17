@@ -6,6 +6,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -55,7 +56,7 @@ SECRETS = {
     job.APP_CONFIGURED: "true",
 }
 FORM = (
-    "### Jurisdiction\n\nES\n\n### Official link\n\n" + LINK + "\n\n"
+    "### Jurisdiction\n\nES\n\n### Link\n\n" + LINK + "\n\n"
     "### Which provisions\n\nThe whole act, in Spanish.\n\n### Why\n\nA cell quotes it.\n\n"
     "### Before you ask\n\n- [X] I looked for these provisions in the manifest.\n"
 )
@@ -160,10 +161,15 @@ class ReadRequest(unittest.TestCase):
                 job.read_request("issues", event)
 
     def test_a_field_of_the_form_left_empty_is_none(self) -> None:
-        body = "### Jurisdiction\n\nES\n\n### Official link\n\n_No response_\n"
+        body = "### Jurisdiction\n\nES\n\n### Link\n\n_No response_\n"
         self.assertEqual(job.form_field(body, "Jurisdiction"), "ES")
-        self.assertIsNone(job.form_field(body, "Official link"))
+        self.assertIsNone(job.form_field(body, "Link"))
         self.assertIsNone(job.form_field(body, "Why"))
+
+    def test_the_fields_read_are_labels_of_the_request_form(self) -> None:
+        form = importer_fixtures.ROOT / ".github" / "ISSUE_TEMPLATE" / "request-source.yml"
+        labels = re.findall(r"^      label: (.+)$", form.read_text(encoding="utf-8"), re.MULTILINE)
+        self.assertLessEqual({"Jurisdiction", "Link"}, set(labels))
 
     def test_another_label_another_issue_or_another_event_is_refused(self) -> None:
         other_label = {**ISSUE, "label": {"name": "bug"}}

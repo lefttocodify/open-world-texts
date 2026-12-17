@@ -21,9 +21,9 @@ Law text. The text of each snapshot, below its front matter, is not
 the project's work, and the project does not license it under either
 licence. It stays under the terms of the publisher it was taken from.
 Those terms are listed below for each jurisdiction, with the credit
-each publisher asks for. Each snapshot also names its publisher, its
-official link and its licence in its front matter, and the manifest
-records the licence class.
+each publisher asks for. Each snapshot also names its publisher, the
+link it was taken from and its licence in its front matter, and the
+manifest records the licence class.
 
 Nothing here is legal advice or an official publication of any law:
 see DISCLAIMER.md.
@@ -74,6 +74,24 @@ content of the gazette's site, whose footer says "Todos los Derechos
 Reservados | © DESOFT 2019, La Habana, Cuba". Nor does it cover what
 the gazette's editors add to a text, such as the notes in a concorded
 edition that say which act changed an article. Neither is imported.
+
+Secondary publisher: elTOQUE, Legalis, at https://legaliscuba.org,
+which serves its copies of the gazette's issues at
+https://api-gaceta.eltoque.com. elTOQUE is an independent outlet, not
+part of the Cuban state, and its pages say that it is a project of Mas
+Voces Foundation. A text is taken from Legalis only where the
+gazette's own file cannot be had, live or in a web archive's capture,
+and then only from its copy of the issue's PDF file, which holds the
+official wording.
+Terms: the same exclusion from copyright, which covers the official
+wording whoever publishes it.
+Licence class: open, as above.
+
+The mirror holds nothing that elTOQUE adds: its summaries, labels,
+status and glossary, and the rest of the content of its pages, which
+carry the notice "© elTOQUE es un proyecto de Mas Voces Foundation".
+From Legalis, the mirror takes only its copy of the issue's PDF file,
+and not the text that its pages show for a norm.
 
 ES: Spain
 ---------

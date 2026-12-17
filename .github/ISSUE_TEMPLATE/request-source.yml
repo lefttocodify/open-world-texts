@@ -7,10 +7,12 @@ body:
     attributes:
       value: >-
         Ask for the text of provisions that the mirror does not hold, or for a newer
-        version of one that it does. A maintainer checks that the link is the
-        publisher's official page and that the publisher's terms let the mirror hold
-        the text, and then imports it in a pull request that links back here. Put the
-        jurisdiction id and the norm in the title, after "Source: ".
+        version of one that it does. A maintainer checks that the link is on a domain of
+        a publisher that the main repository's registry lists for the jurisdiction, the
+        official one wherever the text can be had from it, and that the publisher's
+        terms let the mirror hold the text, and then imports it in a pull request that
+        links back here. Put the jurisdiction id and the norm in the title, after
+        "Source: ".
   - type: input
     id: jurisdiction
     attributes:
@@ -22,10 +24,13 @@ body:
   - type: input
     id: link
     attributes:
-      label: Official link
+      label: Link
       description: >-
-        The publisher's own page for the text, such as the official gazette's page for
-        the act. A link to a copy on another site cannot be imported.
+        The page of the text, such as the official gazette's page for the act, on a
+        domain of a publisher that the registry lists for the jurisdiction. Give the
+        official publisher's page wherever the text can be had there, live or in a web
+        archive's capture, and a secondary publisher's only where it cannot. A link to
+        a copy on any other site cannot be imported.
       placeholder: https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430
     validations:
       required: true
