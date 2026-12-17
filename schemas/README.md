@@ -162,7 +162,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 | `requested_by` | quoted, or empty | The GitHub account that asked for the import, by its login when it asked. Empty for the project's own imports. |
 | `title` | quoted, or empty | The provision's heading, as the publisher gives it, without the label of the provision's kind and number that opens it, such as `Artículo 48.`. Empty when it has none, as when the heading is that label alone, and for a marker. |
 | `publisher` | quoted | The publisher the text was taken from, by name. |
-| `url` | bare, link | The official page the text was taken from. Its domain is one the main repository's registry approves for the jurisdiction. |
+| `url` | bare, link | The page the text was taken from, on a domain of a publisher that the main repository's registry lists for the jurisdiction: the official publisher's, or a [secondary publisher's](#a-text-from-a-secondary-publisher) where the official file cannot be had. |
 | `retrieved` | bare, date | The day the text was taken from the publisher. When `fetched_at` is given, its date. |
 | `tier` | bare | `official`: official text, readable by machine. `official-transcribed`: official text published as scans, typed out and read a second time. `secondary`: text from a recognised database other than the official publisher. |
 | `licence` | bare | The publisher's licence for the text, as an id from `tools/licences.toml`, such as `cc-by-4.0`. |
@@ -284,7 +284,7 @@ A norm entry can stand without snapshot files. The collection records a norm wit
 | `updated` | The day of the publisher's last update of the text, where it gives one, or `null`. Some publishers' terms ask that reuse shows it. |
 | `status` | `in-force`, `repealed`, `annulled` (struck down by a court), `spent` (its effect is exhausted) or `not-yet-in-force`. |
 | `publisher` | The publisher, by name. |
-| `url` | The norm's official page. |
+| `url` | The norm's page, on a domain of a publisher that the registry lists, as for a snapshot's `url`. |
 | `raw_sha256` | The SHA-256 of the raw copy as fetched, which is also its key in the evidence store. |
 | `fetched_at` | When the raw copy was fetched. |
 | `licence` | The publisher's licence, as an id from `tools/licences.toml`. |
@@ -415,6 +415,22 @@ A person who imports a norm by hand can read a changing norm itself, and not onl
 
 The norm's cut entry lists what each marker stands for: `corrected` or `changed-from-start` for a provision marked from its first day, which has no wording, and `changed` for a marker that ends a wording, with the reference that gave its day and the record that gave its reach. A norm whose record gives no first day has no wording held. [The importer's README](../tools/importer/README.md#spain-a-norm-as-the-gazette-first-published-it) gives the rule for each kind of reference in Spain's gazette.
 
+## A text from a secondary publisher
+
+The main repository's registry gives each publisher of a jurisdiction a tier: `official`, for the publisher of its law, or `secondary`, for one that holds copies of official texts. A text comes from the official publisher wherever its own file can be had, live or in a web archive's capture. A secondary publisher's copy is only for a text that cannot be had that way, and the pull request that adds it says where the official file was looked for. Where that copy has the same SHA-256 as a capture of the official file, the text is taken from the official address instead, as an official text.
+
+From a secondary publisher, the mirror takes the official wording, as that publisher holds it, and nothing that it adds: not its summaries, labels or notes, nor the status it gives a norm, which never sets a snapshot's `status`. The jurisdiction's source guide in the main repository, its `SOURCES.md`, says what may be taken from each of its secondary publishers: [Cuba's](https://github.com/lefttocodify/open-world-laws/blob/main/OWL/World/CU/SOURCES.md) allows only Legalis's copy of the PDF file of a Gazette issue.
+
+The front matter of every such text says:
+
+- `tier: secondary` and `authentic: false`;
+- in `publisher`, the secondary publisher's name in the registry, and in `url`, the address of its copy, on one of its domains;
+- in `gazette`, the official publisher's own address for the publication, so that a reader can go from the copy to the original.
+
+`verification` is `manual` while such a text is imported by hand, as every one is today, because no adapter reads a secondary publisher's pages.
+
+A snapshot never changes, so a version taken from a secondary publisher stays `secondary`.
+
 ## Raw copies
 
 `raw_sha256` names the bytes of a page as fetched. They are kept in the evidence store, not in this repository, under their hash, such as `https://evidence.lefttocodify.com/sha256/<raw_sha256>`. The store's address is part of each reader's configuration, and no check in this repository depends on it.
@@ -502,3 +518,4 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 - `texts-norm-entry/2` and `texts-cut-entry/2` now say that a person adds them for a manual import that keeps a raw copy. It changes no part: no manual import the mirror held had kept one.
 - `texts-snapshot/5` and `texts-norm-entry/2` now say that, in a manual import, the next version of a [first-published wording](#first-published-wordings) can be the whole new wording that a later norm prints, in the place of a marker. It changes no part: a reader takes each such wording until the provision's next version, as before.
 - `texts-snapshot/5` now says that a manual import can take its raw copy from a capture in Common Crawl too, on the same conditions as [from the Wayback Machine](#a-raw-copy-from-a-web-archive), and which form its `capture_url` then has. The checks take the new form in a manual import only. It changes no part: `capture_url` is the link to the capture, with its time before the page's own link, as before.
+- `texts-snapshot/5` and `texts-norm-entry/2` now say that a text comes from a [secondary publisher](#a-text-from-a-secondary-publisher) only where the official publisher's file cannot be had, and how its front matter marks it. It changes no part: `tier` took `secondary` before, and every text the mirror holds is `official`.
