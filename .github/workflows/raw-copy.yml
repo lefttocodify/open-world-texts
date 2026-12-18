@@ -1,12 +1,13 @@
 # Keep the raw copy of a manual import in the evidence store. A person who
 # imports a text by hand takes its raw copy from a web archive's capture and
 # holds no key to the store, so a maintainer starts this by hand once the text
-# is on main. The run takes the bytes again from the capture that the text's
-# snapshots link, keeps them only when their SHA-256 is the raw_sha256 that
-# those snapshots give, and reads them back from the store. It never changes a
-# copy the store holds, and it changes nothing in the repository. The job runs
-# in the protected environment evidence, which holds the store's key. The logic
-# is in tools/importer/job.py and tools/importer/raw_copy.py, and
+# is on main. The run takes the file again from the capture that the text's
+# snapshots link, unpacking the bytes where the archive gives them in gzip,
+# keeps it only when its SHA-256 is the raw_sha256 that those snapshots give,
+# and reads it back from the store. It never changes a copy the store holds,
+# and it changes nothing in the repository. The job runs in the protected
+# environment evidence, which holds the store's key. The logic is in
+# tools/importer/job.py and tools/importer/raw_copy.py, and
 # tools/importer/README.md says more.
 name: Raw copy
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import sys
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "store"))
 
+import fetch
 import importer_fixtures
 import raw_copy
 import store
@@ -20,6 +22,11 @@ RAW = b"%PDF-1.7 made up\r\n\r\n%%EOF\r\n"
 RAW_SHA256 = store.digest(RAW)
 OTHER = RAW + b"\n"
 """What an archive could give in the place of RAW: the same page with one more byte."""
+CODED = gzip.compress(RAW, mtime=0)
+"""RAW in the gzip content coding, as the Wayback Machine gives a capture made in it."""
+GZIP = {"Content-Encoding": "gzip"}
+CRAWLED = "content-type: application/pdf\r\nX-Crawler-content-encoding: gzip"
+"""The head of an answer in gzip, as Common Crawl writes it, having undone the coding."""
 PAGE = "https://laws.zz.example/acts/2025/7/en"
 WAYBACK = f"https://web.archive.org/web/20261209090000/{PAGE}"
 WAYBACK_BYTES = f"https://web.archive.org/web/20261209090000id_/{PAGE}"
@@ -124,6 +131,65 @@ class Keep(unittest.TestCase):
                 self.keep(place)
         self.assertEqual(len(self.site.requests), 2)
         self.assertFalse(self.evidence.exists())
+
+    def test_a_capture_in_the_gzip_coding_is_kept_as_the_file_it_holds(self) -> None:
+        self.name()
+        for coding in raw_copy.CODINGS:
+            coded = Response(body=CODED, head={"Content-Encoding": coding})
+            self.site = Site({WAYBACK_BYTES: coded})
+            self.store = store.LocalStore(self.evidence / coding)
+            with self.subTest(coding):
+                kept = self.keep()
+                self.assertEqual(self.store.get(RAW_SHA256), RAW)
+                self.assertEqual(
+                    raw_copy.summary(kept),
+                    [
+                        f"raw copy of the capture {WAYBACK}",
+                        f"  taken from {WAYBACK_BYTES}, {len(CODED)} bytes in the {coding} "
+                        "coding, unpacked",
+                        f"  stored in {self.store.name}",
+                        READ_BACK,
+                    ],
+                )
+
+    def test_common_crawl_s_record_of_a_capture_in_gzip_holds_the_file(self) -> None:
+        self.name(capture_url=CRAWL)
+        record = importer_fixtures.warc_record(RAW, answer=CRAWLED)
+        self.site = Site({WARC_LINK: Response(206, record)})
+        self.keep(raw_copy.Place(WARC, range(700, 700 + len(record))))
+        self.assertEqual(self.store.get(RAW_SHA256), RAW)
+
+    def test_a_capture_in_the_gzip_coding_that_holds_another_file_is_never_stored(self) -> None:
+        cases = {
+            "another file": (gzip.compress(OTHER), RAW_SHA256, "nothing is stored"),
+            "the digest of the coded bytes": (CODED, store.digest(CODED), "nothing is stored"),
+            "bytes not in the coding": (RAW, RAW_SHA256, "not in the gzip coding"),
+            "cut short": (CODED[:-4], RAW_SHA256, "not one whole file"),
+            "bytes after the file": (CODED + b"\x00", RAW_SHA256, "not one whole file"),
+        }
+        for name, (body, named, message) in cases.items():
+            self.name(raw_sha256=named)
+            self.site = Site({WAYBACK_BYTES: Response(body=body, head=GZIP)})
+            with self.subTest(name), self.assertRaisesRegex(raw_copy.RawCopyError, message):
+                self.keep(raw_sha256=named)
+        self.assertFalse(self.evidence.exists())
+
+    def test_a_capture_that_unpacks_past_the_size_limit_is_refused(self) -> None:
+        pdf = b"%PDF-1.7 " + b"0" * 4087
+        digest = store.digest(pdf)
+        self.name(raw_sha256=digest)
+        self.site = Site({WAYBACK_BYTES: Response(body=gzip.compress(pdf), head=GZIP)})
+        small = fetch.Limits(max_bytes=len(pdf) - 1, timeout=60.0, max_redirects=5)
+        with (
+            mock.patch.object(fetch, "load_limits", return_value=small),
+            self.assertRaisesRegex(raw_copy.RawCopyError, "larger than the limit of 4095 bytes"),
+        ):
+            self.keep(raw_sha256=digest)
+        self.assertFalse(self.evidence.exists())
+        exact = fetch.Limits(max_bytes=len(pdf), timeout=60.0, max_redirects=5)
+        with mock.patch.object(fetch, "load_limits", return_value=exact):
+            self.keep(raw_sha256=digest)
+        self.assertEqual(self.store.get(digest), pdf)
 
     def test_the_place_of_a_record_goes_with_a_capture_in_a_warc_file_only(self) -> None:
         for link, place, message in (

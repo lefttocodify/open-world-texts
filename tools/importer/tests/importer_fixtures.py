@@ -167,9 +167,15 @@ def write_entries(folder: Path, *given: Mapping[str, object]) -> None:
     )
 
 
-def warc_record(payload: bytes, kind: str = "response") -> bytes:
-    """Return a made-up record of a capture, in the form in which Common Crawl's files hold one."""
-    block = b"HTTP/1.1 200 \r\ncontent-type: application/pdf\r\n\r\n" + payload
+def warc_record(
+    payload: bytes, kind: str = "response", answer: str = "content-type: application/pdf"
+) -> bytes:
+    """Return a made-up record of a capture, in the form in which Common Crawl's files hold one.
+
+    answer holds the fields of the head of the server's answer, after its
+    status line, with a line break between each two of them.
+    """
+    block = f"HTTP/1.1 200 \r\n{answer}\r\n\r\n".encode() + payload
     head = (
         f"WARC/1.0\r\nWARC-Type: {kind}\r\nWARC-Date: {FETCHED_AT}\r\n"
         f"Content-Length: {len(block)}\r\nContent-Type: application/http; msgtype=response\r\n"
