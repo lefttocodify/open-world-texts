@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import gzip
 import io
 import json
 import os
@@ -450,6 +451,14 @@ class Import(unittest.TestCase):
         small = fetch.Limits(max_bytes=1000, timeout=60.0, max_redirects=5)
         with self.assertRaisesRegex(fetch.FetchError, "limit of 1000 bytes"):
             self.run_import(steps=self.steps(limits=small))
+        self.assert_nothing_written()
+        self.assertFalse((self.folder / "evidence").exists())
+
+    def test_a_page_in_the_gzip_coding_is_refused(self) -> None:
+        coded = gzip.compress(importer_fixtures.raw(NORM))
+        site = Site({URL: Response(body=coded, head={"Content-Encoding": "gzip"})})
+        with self.assertRaisesRegex(fetch.FetchError, r"compressed \(gzip\)"):
+            self.run_import(steps=self.steps(site))
         self.assert_nothing_written()
         self.assertFalse((self.folder / "evidence").exists())
 

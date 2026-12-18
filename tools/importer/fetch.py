@@ -4,7 +4,8 @@ Every link, the first and each one a redirect leads to, must be https and on
 the jurisdiction's list of approved domains. A response larger than the size
 limit, a fetch that takes longer than the time limit, and a compressed body
 are refused, so the bytes kept are always the page itself. A part of a file is
-fetched by the same rules.
+fetched by the same rules. Only a caller that undoes a content coding takes a
+body in it, as the raw copy workflow does with an archive's capture in gzip.
 """
 
 from __future__ import annotations
@@ -44,6 +45,10 @@ class Limits:
     """The longest a fetch may take, in seconds, redirects included."""
     max_redirects: int
     """The most redirects followed."""
+    codings: tuple[str, ...] = ()
+    """The content codings, lowercase, in which a body is taken as it comes, for a caller that
+    undoes them, as the raw copy workflow does with an archive's capture. A fetch from a publisher
+    takes none, so a body in any coding is refused."""
 
 
 def load_limits(root: Path) -> Limits:
@@ -82,6 +87,8 @@ class Page:
     content_type: str | None
     fetched_at: str
     """When the body was received, in UTC, written YYYY-MM-DDTHH:MM:SSZ."""
+    coding: str | None = None
+    """The content coding the body came in, lowercase, which the caller undoes; None for none."""
 
 
 class Response(Protocol):
@@ -133,12 +140,25 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
-def _body(response: Response, url: str, limits: Limits, deadline: float) -> bytes:
-    """Read a response's body, refusing one larger than the limit or slower than the deadline."""
+def _coding(response: Response, url: str, codings: Collection[str]) -> str | None:
+    """Return the content coding of a response's body, lowercase, or None when it has none.
+
+    Raises:
+        FetchError: the body is in a coding that is not one of codings, so it
+            is not the page as published.
+    """
     encoding = response.getheader("Content-Encoding")
-    if encoding not in (None, "", "identity"):
+    if encoding is None or encoding in ("", "identity"):
+        return None
+    coding = encoding.strip().lower()
+    if coding not in codings:
         message = f"{url}: the body is compressed ({encoding}), so it is not the page as published"
         raise FetchError(message)
+    return coding
+
+
+def _body(response: Response, url: str, limits: Limits, deadline: float) -> bytes:
+    """Read a response's body, refusing one larger than the limit or slower than the deadline."""
     length = response.getheader("Content-Length")
     if length is not None and length.strip().isdigit() and int(length) > limits.max_bytes:
         message = f"{url}: the page has {int(length)} bytes, over the limit of {limits.max_bytes}"
@@ -169,14 +189,15 @@ def fetch(
     Args:
         url: the https link to fetch.
         domains: the approved domains, lowercase.
-        limits: how large and how slow the fetch may be, and how many
-            redirects it follows.
+        limits: how large and how slow the fetch may be, how many redirects
+            it follows, and the content codings in which it takes a body.
         accept: the media type to ask for, when the publisher serves several.
         opener: opens a connection to a host; tests pass a fake one.
 
     Raises:
         FetchError: a link is not https or is off the list, the publisher
-            answers with an error, or a limit is passed.
+            answers with an error, a limit is passed, or the body is in a
+            coding that the limits do not take.
     """
     return _get(url, domains, limits, {"Accept": accept} if accept else {}, opener)
 
@@ -239,9 +260,14 @@ def _get(
             if response.status != wanted:
                 message = f"{current}: the site answered {response.status}"
                 raise FetchError(message)
+            coding = _coding(response, current, limits.codings)
             data = _body(response, current, limits, deadline)
             return Page(
-                current, data, response.getheader("Content-Type"), now().strftime(TIME_FORMAT)
+                current,
+                data,
+                response.getheader("Content-Type"),
+                now().strftime(TIME_FORMAT),
+                coding,
             )
         except (OSError, http.client.HTTPException) as error:
             message = f"{current}: {error}"

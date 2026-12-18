@@ -2,18 +2,20 @@
 
 A person who imports a text by hand takes the raw copy from a web archive's
 capture, and holds no key to the evidence store. Once the text is on main, the
-raw copy workflow takes the bytes from that capture again and keeps them. The
-digest decides: the run keeps bytes only when their SHA-256 is the raw_sha256
-of a snapshot on main whose verification is manual. It never changes a copy
-that the store holds. job.py runs it, and README.md says when and how a
-maintainer starts it.
+raw copy workflow takes the file from that capture again and keeps it: the
+capture's original bytes, with a gzip content coding that the archive gives
+undone, within the size limit. The digest decides: the run keeps the file only
+when its SHA-256 is the raw_sha256 of a snapshot on main whose verification is
+manual. It never changes a copy that the store holds. job.py runs it, and
+README.md says when and how a maintainer starts it.
 """
 
 from __future__ import annotations
 
 import json
 import sys
-from dataclasses import dataclass
+import zlib
+from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -28,10 +30,12 @@ import warc
 
 FILE = "{file}"
 """What stands in a link to a capture's bytes for the WARC file that holds its record."""
+CODINGS = ("gzip", "x-gzip")
+"""The content codings that a run undoes, as an archive gives them: gzip, under its two names."""
 
 
 class RawCopyError(Exception):
-    """The raw copy is not kept: main does not name it, or its archive gives other bytes."""
+    """The raw copy is not kept: main does not name it, or its archive gives another file."""
 
 
 @dataclass(frozen=True)
@@ -96,15 +100,50 @@ def find(mirror: Path, raw_sha256: str) -> Capture:
     raise RawCopyError(message)
 
 
+def unpack(data: bytes, max_bytes: int, where: str) -> bytes:
+    """Return the file that bytes in the gzip content coding hold.
+
+    Args:
+        data: the bytes, in the gzip coding.
+        max_bytes: the most bytes the file may have.
+        where: where the bytes came from, for a message.
+
+    Raises:
+        RawCopyError: the bytes are not one whole file in the gzip coding, or
+            the file has more than max_bytes bytes.
+    """
+    gunzip = zlib.decompressobj(wbits=warc.GZIP)
+    try:
+        unpacked = gunzip.decompress(data, max_bytes + 1)
+    except zlib.error as error:
+        message = f"{where}: the bytes are not in the gzip coding that the archive gives: {error}"
+        raise RawCopyError(message) from error
+    if len(unpacked) > max_bytes:
+        message = f"{where}: unpacked, the file is larger than the limit of {max_bytes} bytes"
+        raise RawCopyError(message)
+    if not gunzip.eof or gunzip.unused_data:
+        message = f"{where}: the bytes are not one whole file in the gzip coding"
+        raise RawCopyError(message)
+    return unpacked
+
+
 def take(
     capture: Capture, place: Place | None, limits: fetch.Limits, opener: fetch.Connect
 ) -> tuple[str, bytes]:
-    """Take a capture's original bytes from its archive, and say where they were.
+    """Take the file that a capture holds from its archive, and say where it was.
+
+    The file is the capture's original bytes, with any content coding that
+    the archive recorded undone. The Wayback Machine gives a capture made in
+    gzip in that coding, which this undoes, within the size limit. Common
+    Crawl's crawler undoes the coding before it writes a record, so the
+    record's payload is the file.
 
     Raises:
         RawCopyError: the capture's bytes are in a WARC file and no place was
-            given, or they are not and one was.
-        fetch.FetchError: the archive does not give what was asked.
+            given, or they are not and one was; or the bytes in the gzip
+            coding are not one whole file within the size limit.
+        fetch.FetchError: the archive does not give what was asked, or gives
+            it in a coding other than gzip.
         warc.WarcError: the place given is not that of a capture's record.
     """
     domains = [urlsplit(capture.bytes_url).netloc]
@@ -112,8 +151,12 @@ def take(
         if place is not None:
             message = f"the bytes of {capture.url} are in no WARC file, so give no place in one"
             raise RawCopyError(message)
-        page = fetch.fetch(capture.bytes_url, domains, limits, None, opener)
-        return page.url, page.data
+        taken = replace(limits, codings=CODINGS)
+        page = fetch.fetch(capture.bytes_url, domains, taken, None, opener)
+        if page.coding is None:
+            return page.url, page.data
+        source = f"{page.url}, {len(page.data)} bytes in the {page.coding} coding, unpacked"
+        return source, unpack(page.data, limits.max_bytes, page.url)
     if place is None:
         message = (
             f"the bytes of {capture.url} are in a WARC file: give the file, and the offset and "
@@ -145,7 +188,7 @@ def keep(
 
     Raises:
         RawCopyError, fetch.FetchError, warc.WarcError: the raw copy is
-            refused, as find and take say, or the bytes have another SHA-256.
+            refused, as find and take say, or the file has another SHA-256.
             Nothing is stored.
         store.StoreError: the store cannot keep the copy or give it back.
     """
@@ -155,7 +198,7 @@ def keep(
         source, data = take(capture, place, fetch.load_limits(mirror), opener)
         if store.digest(data) != raw_sha256:
             message = (
-                f"{source}: the SHA-256 of the capture's bytes is {store.digest(data)}, "
+                f"{source}: the SHA-256 of the capture's file is {store.digest(data)}, "
                 f"not {raw_sha256}, so nothing is stored"
             )
             raise RawCopyError(message)

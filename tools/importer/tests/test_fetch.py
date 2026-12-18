@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+import gzip
 import sys
 import tempfile
 import time
@@ -95,9 +97,26 @@ class Fetch(unittest.TestCase):
         self.assertEqual(fetch.fetch(PAGE, DOMAINS, exact, None, site.open).data, BODY)
 
     def test_a_compressed_body_is_refused(self) -> None:
-        site = Site({PAGE: Response(body=BODY, head={"Content-Encoding": "gzip"})})
-        with self.assertRaisesRegex(fetch.FetchError, "compressed"):
-            fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+        coded = gzip.compress(BODY)
+        for coding in ("gzip", "x-gzip", "br", "deflate", "zstd", "gzip, br"):
+            site = Site({PAGE: Response(body=coded, head={"Content-Encoding": coding})})
+            with self.subTest(coding), self.assertRaisesRegex(fetch.FetchError, "compressed"):
+                fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+
+    def test_a_body_in_a_coding_the_caller_undoes_comes_as_it_is(self) -> None:
+        coded = gzip.compress(BODY)
+        taken = dataclasses.replace(LIMITS, codings=("gzip",))
+        for given in ("gzip", "GZIP"):
+            site = Site({PAGE: Response(body=coded, head={"Content-Encoding": given})})
+            page = fetch.fetch(PAGE, DOMAINS, taken, None, site.open)
+            self.assertEqual((page.data, page.coding), (coded, "gzip"))
+        site = Site({PAGE: Response(body=BODY)})
+        page = fetch.fetch(PAGE, DOMAINS, taken, None, site.open)
+        self.assertEqual((page.data, page.coding), (BODY, None))
+        for other in ("br", "gzip, br"):
+            site = Site({PAGE: Response(body=coded, head={"Content-Encoding": other})})
+            with self.subTest(other), self.assertRaisesRegex(fetch.FetchError, "compressed"):
+                fetch.fetch(PAGE, DOMAINS, taken, None, site.open)
 
     def test_an_error_from_the_publisher_is_refused(self) -> None:
         site = Site({PAGE: Response(500)})
