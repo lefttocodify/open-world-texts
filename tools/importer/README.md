@@ -9,6 +9,7 @@ The one way text comes into the mirror from a publisher. Given a jurisdiction an
 - [`fetch.py`](fetch.py) fetches a page within the approved domains and the limits.
 - [`capture.py`](capture.py) asks a public web archive for a capture of a page.
 - [`raw_copy.py`](raw_copy.py) keeps the raw copy of a manual import, taken from its capture, in the evidence store, and [`warc.py`](warc.py) reads a capture's bytes out of a WARC file.
+- [`manual_copy.py`](manual_copy.py) takes [the raw copy of a manual import](#help-for-a-manual-import) from its capture before the text is cut.
 - [`adapter.py`](adapter.py) says what a publisher format gives the import, and [`boe.py`](boe.py) is the first one: Spain's official gazette.
 - [`boe_item.py`](boe_item.py) reads a norm as Spain's gazette first published it, for a norm of which the agency holds no consolidated text.
 - [`correction.py`](correction.py) puts the changes of a correction of errors of Spain's gazette into the articles it corrects, for a manual import.
@@ -98,6 +99,26 @@ gh workflow run raw-copy.yml -f raw_sha256=<raw_sha256> \
 # A copy at an address, where the snapshots link no capture.
 gh workflow run raw-copy.yml -f raw_sha256=<raw_sha256> -f address=<https address>
 ```
+
+## Help for a manual import
+
+A command helps a person who imports a text by hand, whoever its publisher. It cuts no text, names no provision and writes nothing in the mirror, and neither the import nor its workflow uses it. The snapshots stay `verification: manual`, and the person still compares them with the publisher's page.
+
+### Take the raw copy
+
+[`manual_copy.py`](manual_copy.py) takes the raw copy from [a web archive's capture](../../schemas/README.md#a-raw-copy-from-a-web-archive), keeps it in the evidence store, and prints what the front matter says of it, as JSON. [The raw copy workflow](#the-raw-copy-workflow) takes the same file again later, once the text is on `main`.
+
+```sh
+uv run --python 3.12 --no-project python tools/importer/manual_copy.py CU \
+  https://www.gacetaoficial.gob.cu/sites/default/files/goc-2019-ex5_0.pdf \
+  --capture https://web.archive.org/web/20261015001003/https://www.gacetaoficial.gob.cu/sites/default/files/goc-2019-ex5_0.pdf \
+  --laws ../open-world-laws --store local:../evidence
+```
+
+- **The page** is the publisher's own link, on a domain that the registry lists for the jurisdiction, under a licence of class `open`. It is only checked: the command never asks the publisher's site for anything.
+- **The capture** is of that very link, in an archive listed under [`[[manual.archives]]`](../import.toml), in the form that `capture_url` takes. For one in Common Crawl, `--warc-file`, `--warc-offset` and `--warc-length` give the place of its record, as for the raw copy workflow. The person finds the capture: the command searches no archive.
+- **What it refuses**, with nothing kept: a link that is not as above, before any request; an archive that gives another capture than the one asked for, as the Wayback Machine does by a redirect; a record of another page or time, of an answer other than 200, or of a part of the page; an empty file; and whatever [fetching](#fetching) refuses.
+- **What it prints.** The front matter's fields `publisher`, `url`, `retrieved`, `tier`, `licence`, `verification`, `raw_sha256`, `fetched_at`, `capture` and `capture_url`; then `taken_from`, `bytes` and `evidence_key`, which say where the file came from, its size, and its key in the store, read back from there. A page of a secondary publisher gives `tier: secondary`, and whether its copy may be used is still for the person to settle, by [the contract's rule](../../schemas/README.md#a-text-from-a-secondary-publisher).
 
 ## What an import does
 
@@ -427,4 +448,5 @@ The agency holds these norms, which texts cells have gaps for, only in ways the 
 - The tests show the import refusing a link off the approved list, a redirect off the list, an oversized response, a page in the gzip coding and a second import of a version with another text, and undoing what it wrote when the mirror's checks refuse it. They show the cut entry it adds, and none when the latest one of the raw copy lists the same, and a version next to a file taken down that held its text left out, with its reason. They show a note entry for each wording read, another when a later page gives a held wording other notes, none for a marker or a first publication, notes without text once a file of the provision is taken down, and the notes command reading the wordings held from the store, once.
 - The collection's tests show a run recording each norm without a snapshot file, with the norm entry an import writes; a second run fetching only what the list says changed, and recording only the pages that did; a recorded norm cut later from the store into the same files, byte for byte, as a fresh import; and a run going on past a norm it cannot record, stopping after five refusals in a row or when its time is up, and undoing what the checks refuse.
 - The workflow's two steps are tested with a git checkout and a fake GitHub API: a dry run without the settings, a pull request with them, and a result holding anything but new snapshot files and manifest files refused before any call.
+- The tests of the help for a manual import show the raw copy taken from each archive, with no request to the publisher, and each refusal, with nothing kept.
 - The raw copy workflow's tests show it keeping the bytes of a capture from each listed archive, one of them out of a made-up WARC record, and the file of a capture made in the gzip coding: unpacked from the Wayback Machine's bytes, and as Common Crawl's record holds it. They show it refusing a digest that `main` does not name, one that only a fetched snapshot names, an archive off the list, bytes with another digest, bytes in the gzip coding that are not one whole file or hold another file, and a file that unpacks past the size limit, with nothing stored, and leaving a copy that the store holds as it is.
