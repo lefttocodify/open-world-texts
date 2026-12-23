@@ -139,6 +139,7 @@ max_redirects = 5
 - Every link it opens, each redirect included, must be `https` on one of the jurisdiction's approved domains. A redirect anywhere else is refused, and not followed.
 - It follows at most `max_redirects` redirects (301, 302, 303, 307 and 308).
 - A page larger than `max_bytes` is refused, whether or not the publisher gives its size first. Nothing is kept of it.
+- A body shorter than the length the publisher gives for it is refused: the connection closed before all of it came.
 - A fetch that takes longer than `timeout` seconds in all is refused.
 - A compressed body is refused, because it would not be the page as published. Only [the raw copy workflow](#the-raw-copy-workflow) takes a body in the gzip coding, from a web archive, and it unpacks the body.
 - Any answer but 200, once redirects are followed, is refused.

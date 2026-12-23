@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import dataclasses
 import gzip
+import http.client
+import socket
 import sys
 import tempfile
 import time
@@ -95,6 +97,33 @@ class Fetch(unittest.TestCase):
         exact = fetch.Limits(max_bytes=len(BODY), timeout=60.0, max_redirects=5)
         site = Site({PAGE: Response(body=BODY, head={"Content-Length": str(len(BODY))})})
         self.assertEqual(fetch.fetch(PAGE, DOMAINS, exact, None, site.open).data, BODY)
+
+    def test_a_body_cut_short_is_refused(self) -> None:
+        cut = Response(body=BODY[:-1], head={"Content-Length": str(len(BODY))})
+        site = Site({PAGE: cut})
+        said = f"cut short: {len(BODY) - 1} bytes came of {len(BODY)}"
+        with self.assertRaisesRegex(fetch.FetchError, said):
+            fetch.fetch(PAGE, DOMAINS, LIMITS, None, site.open)
+
+    def test_a_connection_that_closes_early_is_a_body_cut_short(self) -> None:
+        """The standard library's own response gives the bytes that came, and no error."""
+        near, far = socket.socketpair()
+        self.addCleanup(near.close)
+        with far:
+            far.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nshort")
+        response = http.client.HTTPResponse(near)
+        self.addCleanup(response.close)
+        response.begin()
+
+        class Closing:
+            def request(self, *_: object, **__: object) -> None: ...
+            def getresponse(self) -> fetch.Response:
+                return response
+
+            def close(self) -> None: ...
+
+        with self.assertRaisesRegex(fetch.FetchError, "5 bytes came of 9"):
+            fetch.fetch(PAGE, DOMAINS, LIMITS, None, lambda *_: Closing())
 
     def test_a_compressed_body_is_refused(self) -> None:
         coded = gzip.compress(BODY)
