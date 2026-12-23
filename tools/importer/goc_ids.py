@@ -40,7 +40,10 @@ NUMERAL = rf"(?=[ivx]\b|[a-z]{{2}}){ROMAN}"
 TAIL = rf"(?: ?(?P<suffix>{SUFFIX})|(?! ?{SUFFIX}))(?![0-9a-z]|-[0-9a-z])"
 """What ends a number: its suffix, if any, then no letter or digit, nor a hyphen and one."""
 
-ARTICLE_RE = re.compile(rf"^articulo(?: ?(?P<digits>[0-9]+)| (?P<words>{ORDINAL}|{NUMERAL})){TAIL}")
+ARTICLE_RE = re.compile(
+    rf"^articulo\.?(?: ?(?P<digits>[0-9]+)| (?P<words>{ORDINAL}|{NUMERAL})){TAIL}"
+)
+"""An article's label. A full stop right after the word, a misprint, is not read."""
 GROUP_RE = re.compile(r"^disposicion(?:es)?\b(?: (?P<kind>[a-z]+)[^a-z0-9]*$)?")
 DISPOSITION_RE = re.compile(
     rf"^disposicion (?P<kind>{'|'.join(DISPOSITIONS)})"
