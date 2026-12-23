@@ -2,10 +2,11 @@
 
 Every link, the first and each one a redirect leads to, must be https and on
 the jurisdiction's list of approved domains. A response larger than the size
-limit, a fetch that takes longer than the time limit, and a compressed body
-are refused, so the bytes kept are always the page itself. A part of a file is
-fetched by the same rules. Only a caller that undoes a content coding takes a
-body in it, as the raw copy workflow does with an archive's capture in gzip.
+limit, a fetch that takes longer than the time limit, a body cut short and a
+compressed body are refused, so the bytes kept are always the page itself. A
+part of a file is fetched by the same rules. Only a caller that undoes a
+content coding takes a body in it, as the raw copy workflow does with an
+archive's capture in gzip.
 """
 
 from __future__ import annotations
@@ -158,10 +159,11 @@ def _coding(response: Response, url: str, codings: Collection[str]) -> str | Non
 
 
 def _body(response: Response, url: str, limits: Limits, deadline: float) -> bytes:
-    """Read a response's body, refusing one larger than the limit or slower than the deadline."""
-    length = response.getheader("Content-Length")
-    if length is not None and length.strip().isdigit() and int(length) > limits.max_bytes:
-        message = f"{url}: the page has {int(length)} bytes, over the limit of {limits.max_bytes}"
+    """Read a response's body, refusing one over the limit, past the deadline or cut short."""
+    declared = (response.getheader("Content-Length") or "").strip()
+    length = int(declared) if declared.isdecimal() else 0
+    if length > limits.max_bytes:
+        message = f"{url}: the page has {length} bytes, over the limit of {limits.max_bytes}"
         raise FetchError(message)
     chunks: list[bytes] = []
     size = 0
@@ -174,6 +176,10 @@ def _body(response: Response, url: str, limits: Limits, deadline: float) -> byte
             message = f"{url}: the fetch took longer than {limits.timeout:g} seconds"
             raise FetchError(message)
         chunks.append(chunk)
+    # http.client's read1 ends without an error where the connection closes early.
+    if size < length:
+        message = f"{url}: the body was cut short: {size} bytes came of {length}"
+        raise FetchError(message)
     return b"".join(chunks)
 
 
