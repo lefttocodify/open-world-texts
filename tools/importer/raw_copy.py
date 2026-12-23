@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import sys
 import zlib
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -58,6 +59,10 @@ class Capture:
     """The link to it, as a snapshot gives it in capture_url."""
     bytes_url: str
     """The link to its original bytes, with {file} where its archive keeps them in WARC files."""
+    page: str
+    """The page's own link."""
+    time: str
+    """When the archive made it, YYYY-MM-DDTHH:MM:SSZ."""
 
 
 @dataclass(frozen=True)
@@ -105,6 +110,13 @@ def _check_digest(data: bytes, raw_sha256: str, source: str) -> None:
         raise RawCopyError(message)
 
 
+def capture_of(known: Sequence[archives.Archive], link: str, page: str) -> Capture | None:
+    """Return the capture of a page that a link names in one of the archives, or None."""
+    bytes_url = archives.bytes_link(known, link, page)
+    time = archives.capture_time(known, link, page)
+    return None if bytes_url is None or time is None else Capture(link, bytes_url, page, time)
+
+
 def find(mirror: Path, raw_sha256: str) -> Capture:
     """Return the capture that a raw copy was taken from, as the manual import on main names it.
 
@@ -115,10 +127,9 @@ def find(mirror: Path, raw_sha256: str) -> Capture:
     """
     known = archives.load(mirror)
     for entry in _named(mirror, raw_sha256):
-        link = str(entry["capture_url"])
-        bytes_url = archives.bytes_link(known, link, str(entry["url"]))
-        if bytes_url is not None:
-            return Capture(link, bytes_url)
+        capture = capture_of(known, str(entry["capture_url"]), str(entry["url"]))
+        if capture is not None:
+            return capture
     message = (
         f"no snapshot of the raw copy {raw_sha256} links a capture in an archive that "
         f"{archives.SETTINGS_FILE} lists for manual imports"
@@ -166,8 +177,9 @@ def take(
 
     Raises:
         RawCopyError: the capture's bytes are in a WARC file and no place was
-            given, or they are not and one was; or the bytes in the gzip
-            coding are not one whole file within the size limit.
+            given, or they are not and one was; the record there is not of
+            that capture, or does not hold the whole page; or the bytes in the
+            gzip coding are not one whole file within the size limit.
         fetch.FetchError: the archive does not give what was asked, or gives
             it in a coding other than gzip.
         warc.WarcError: the place given is not that of a capture's record.
@@ -192,7 +204,18 @@ def take(
     link = capture.bytes_url.replace(FILE, place.file)
     record = fetch.fetch_part(link, domains, limits, place.part, opener)
     source = f"{link}, {len(place.part)} bytes from byte {place.part.start}"
-    return source, warc.payload(record, limits.max_bytes)
+    held = warc.read(record, limits.max_bytes)
+    if (held.page, held.time) != (capture.page, capture.time):
+        message = (
+            f"{source}: the record is of {held.page} at {held.time}, "
+            f"not of {capture.page} at {capture.time}"
+        )
+        raise RawCopyError(message)
+    if held.status != "200" or held.truncated is not None:
+        found = f"an answer {held.status}" if held.truncated is None else "a part of the page only"
+        message = f"{source}: the record holds {found}"
+        raise RawCopyError(message)
+    return source, held.payload
 
 
 def keep(

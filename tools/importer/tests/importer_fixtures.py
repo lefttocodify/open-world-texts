@@ -172,17 +172,32 @@ def write_entries(folder: Path, *given: Mapping[str, object]) -> None:
     )
 
 
-def warc_record(
-    payload: bytes, kind: str = "response", answer: str = "content-type: application/pdf"
+CRAWLED_PAGE = "https://laws.zz.example/acts/2025/7/en"
+"""The page that a made-up record of a capture is of, unless told otherwise."""
+CRAWLED_AT = "2026-12-09T09:00:00Z"
+"""When that capture was made, unless told otherwise."""
+
+
+def warc_record(  # noqa: PLR0913 - each part of the record that a test changes
+    payload: bytes,
+    kind: str = "response",
+    answer: str = "content-type: application/pdf",
+    *,
+    page: str = CRAWLED_PAGE,
+    time: str = CRAWLED_AT,
+    status: int = 200,
+    more: str = "",
 ) -> bytes:
     """Return a made-up record of a capture, in the form in which Common Crawl's files hold one.
 
     answer holds the fields of the head of the server's answer, after its
-    status line, with a line break between each two of them.
+    status line, with a line break between each two of them. more holds
+    further fields of the record's own head, each ending in a line break.
     """
-    block = f"HTTP/1.1 200 \r\n{answer}\r\n\r\n".encode() + payload
+    block = f"HTTP/1.1 {status} \r\n{answer}\r\n\r\n".encode() + payload
     head = (
-        f"WARC/1.0\r\nWARC-Type: {kind}\r\nWARC-Date: {FETCHED_AT}\r\n"
+        f"WARC/1.0\r\nWARC-Type: {kind}\r\nWARC-Date: {time}\r\n"
+        f"WARC-Target-URI: {page}\r\n{more}"
         f"Content-Length: {len(block)}\r\nContent-Type: application/http; msgtype=response\r\n"
         "WARC-Protocol: h2\r\nWARC-Protocol: tls/1.2\r\n\r\n"
     )

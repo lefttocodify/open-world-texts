@@ -154,6 +154,25 @@ class Keep(unittest.TestCase):
                     ],
                 )
 
+    def test_a_record_that_is_not_the_whole_page_of_the_capture_is_refused(self) -> None:
+        self.name(capture_url=CRAWL)
+        cases = {
+            "record is of .*/7/en/2 at": importer_fixtures.warc_record(RAW, page=f"{PAGE}/2"),
+            "at 2026-12-09T09:00:01Z, not of": importer_fixtures.warc_record(
+                RAW, time="2026-12-09T09:00:01Z"
+            ),
+            "holds an answer 403": importer_fixtures.warc_record(RAW, status=403),
+            "holds a part of the page": importer_fixtures.warc_record(
+                RAW, more="WARC-Truncated: length\r\n"
+            ),
+        }
+        for said, record in cases.items():
+            self.site = Site({WARC_LINK: Response(206, record)})
+            place = raw_copy.Place(WARC, range(700, 700 + len(record)))
+            with self.subTest(said), self.assertRaisesRegex(raw_copy.RawCopyError, said):
+                self.keep(place)
+        self.assertFalse(self.evidence.exists())
+
     def test_common_crawl_s_record_of_a_capture_in_gzip_holds_the_file(self) -> None:
         self.name(capture_url=CRAWL)
         record = importer_fixtures.warc_record(RAW, answer=CRAWLED)
