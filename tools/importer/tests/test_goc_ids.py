@@ -85,6 +85,20 @@ class Rule(unittest.TestCase):
             with self.subTest(number):
                 self.assertEqual(goc_ids.level(f"ARTÍCULO {number}.", None), f"articulo-{value}")
 
+    def test_a_full_stop_after_the_word_article_is_not_read(self) -> None:
+        labels = {
+            "Artículo. 137. Los planteamientos": "articulo-137",
+            "ARTÍCULO.5.1.": "articulo-5",
+            "Artículo. 12 bis.": "articulo-12-bis",
+            "Artículo. Único:": "articulo-unico",
+            "Artículo. 12-A.": None,
+            "Artículo.. 5.": None,
+            "Artículo.Único:": None,
+        }
+        for label, level in labels.items():
+            with self.subTest(label):
+                self.assertEqual(goc_ids.level(label, None), level)
+
     def test_a_number_never_loses_what_follows_it(self) -> None:
         for label in ("Artículo 12A.", "Artículo 12-A.", "Artículo 12 bis-A.", "PRIMERO BIS-A:"):
             with self.subTest(label):
