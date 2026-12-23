@@ -30,7 +30,7 @@
       "$ref": "#/$defs/jurisdiction"
     },
     "norm": {
-      "description": "The norm, under the identifier its publisher gives it, such as BOE-A-2015-11430. Snapshots give the same value as act.",
+      "description": "The norm, under the identifier its publisher gives it, such as BOE-A-2015-11430. A norm of Cuba's gazette without a registration number takes the one that contract 1 gives it. Snapshots give the same value as act.",
       "type": "string",
       "$ref": "#/$defs/text"
     },

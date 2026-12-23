@@ -19,7 +19,7 @@
       "$ref": "#/$defs/jurisdiction"
     },
     "norm": {
-      "description": "The norm, under the identifier its publisher gives it, as its norm entries give it.",
+      "description": "The norm, under the identifier that its norm entries give it.",
       "type": "string",
       "$ref": "#/$defs/text"
     },

@@ -89,7 +89,7 @@ The mirror never moves a file. Where a later page gives a provision another id, 
 
 Cuba's official gazette, the Gaceta Oficial de la República, publishes its issues as PDF files, which the import does not read, so a person names the provisions of its norms, by this rule. [`vectors/cu-provision-ids.json`](vectors/cu-provision-ids.json) holds its test vectors: norms and their blocks, each with the id it is given. [`goc_ids.py`](../tools/importer/goc_ids.py) applies the rule, and its tests read them.
 
-Since the first issue of 2016, the Gazette prints above each norm a registration number, such as `GOC-2019-406-EX5`: the year, the norm's number in that year's register, and the issue, by its edition and number. The edition is `O`, ordinary; `EX`, extraordinary; `EXE`, special extraordinary; `ES`, special; or `OS`, special ordinary. That number, as printed, is the norm's identifier. Where the number above a norm names another issue by a slip of the press, the norm's identifier is the number that the issue's own table of contents gives it: Ley 181/2025 is `GOC-2025-594-O99`, in issue 99 of 29 December 2025, which prints `GOC-2025-594-O98` above it. This rule is for the norms first published with one. The rule for older norms is still open: the mirror holds none until it is written here, and a number that a later issue gives an older norm, where it prints the norm again, does not bring the norm under this rule.
+Since the first issue of 2016, the Gazette prints above each norm a registration number, such as `GOC-2019-406-EX5`: the year, the norm's number in that year's register, and the issue, by its edition and number. The edition is `O`, ordinary; `EX`, extraordinary; `EXE`, special extraordinary; `ES`, special; or `OS`, special ordinary. That number, as printed, is the norm's identifier. Where the number above a norm names another issue by a slip of the press, the norm's identifier is the number that the issue's own table of contents gives it: Ley 181/2025 is `GOC-2025-594-O99`, in issue 99 of 29 December 2025, which prints `GOC-2025-594-O98` above it. A norm first published before then has no such number, and [Norms without a registration number](#norms-without-a-registration-number) gives its identifier.
 
 A provision's id is the norm's identifier in lower case, a slash and one level: `goc-2019-406-ex5/articulo-127`. The identifier is the one of the norm's first publication. For a law that a referendum has to ratify, that is the issue that publishes it as ratified, and an earlier issue that printed the text for the vote gives no identifier: the Family Code, Ley 156/2022, is `GOC-2022-919-O99`, its number in the issue of 27 September 2022, which publishes it as ratified, and not `GOC-2022-819-O87`, its number in the issue of 17 August 2022, before the vote. A norm that amends it, a correction and a later edition have numbers of their own, which its provisions never take, so a wording that a later norm gives article 127 is a version of the same provision. An id is for good: a provision keeps it where a later norm or a correction gives the provision another number.
 
@@ -110,6 +110,28 @@ The rule reads the norm's headings, and the label of each provision: the words t
 6. **No label.** What a norm disposes with no label, as an agreement of one sentence does, is one provision, `precepto`.
 
 7. **No id.** Where two or more provisions of the norm as first published would have one id, none of them gets it. A provision that a later norm adds takes the level of its own label, unless another provision has that id already. A provision that gets no id, or whose label the rule does not read, is left out, as `shared-id` or `no-provision-id`, until this rule is extended, with its test vectors, to name it. So no later page changes an id.
+
+#### Norms without a registration number
+
+A norm first published before the Gazette printed registration numbers is identified by the issue that first published it and by its own heading: `GO`, the year of the issue, the issue's edition and number, the kind of norm and its number, joined by hyphens. Ley No. 105, first published in extraordinary issue 4 of 2009, is `GO-2009-EX4-LEY-105`, and its article 27 is `go-2009-ex4-ley-105/articulo-27`. The field `act` holds that identifier, and the rules above name the norm's provisions.
+
+1. **Issue.** The year, edition and number are those of the issue's masthead, not of a cover sheet added later or of the Gazette's website. The year is that of the issue, never that of the norm. The edition takes the codes of the registration numbers: `O`, `EX`, `EXE`, `ES` or `OS`. Leading zeros are dropped.
+
+2. **Kind and number.** They are those of the norm's heading in the body of the issue, folded as in [Spain's rule](#provision-ids-from-spains-gazette) and written in capitals, with a hyphen for each run of other characters: `LEY`, `DECRETO-LEY`, `RESOLUCION-CONJUNTA`. The number drops leading zeros, and drops the norm's year where the heading adds it: `No. 35/2010` is `35`. A Roman numeral stays: `VII-49`.
+
+3. **No number.** The norm takes `P` and the printed page on which its first words stand, in place of the number: `GO-2013-O11-PROCLAMA-P449`. The second such norm of one kind on one page adds `-2`, the third `-3`, in printed order.
+
+4. **Shared number.** Where two or more norms of one issue have the same kind and number, each of them adds its page in the same way: `GO-2014-O7-RESOLUCION-14-P92`.
+
+5. **First publication only.** A correction, a reprint, an updated or annotated edition, and a number that the Gazette or its website gives the norm later never change the identifier.
+
+6. **First publication not found.** The norm has no identifier, and is not imported, until its issue is known. For a numbered ley or decreto-ley, an official text or a Gazette record that names the issue is enough for the identifier, and the import's description says so. A norm under rule 3 or 4 needs the issue itself.
+
+7. **For good.** If an earlier publication is found after the import, the identifier stays, and the norm's entry records the finding.
+
+8. **Two issues with one number.** Where one year has two issues with the same edition and number, their norms get no identifier, and are not imported, until this rule is extended to tell them apart.
+
+Many of these issues are published as scans, some with a text layer full of misread letters. Such a layer is not the text. The text is then read from the page images twice, by two readings that do not see each other, and each difference between them is settled on the image. Its `tier` is `official-transcribed`, and the import's description says how it was read. Where an issue can be had only inside an archive, such as a RAR file that holds the PDF file, the raw copy is the archive, the file that the publisher served, and the import's description gives the name and the SHA-256 of the PDF file inside it.
 
 ## A snapshot file
 
@@ -157,7 +179,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 | `language` | bare | The language of the text, as a BCP 47 tag. It matches the file's name. |
 | `authentic` | `true` or `false` | `true` when this text is legally authoritative. `false` for a version that is not, such as a consolidated text that its publisher offers for information only. |
 | `gazette` | bare, link, or empty | For a text that is not authentic: the gazette issue where the authentic text appeared, for a marker, the issue of the change in force from its day, and for a [corrected wording](#first-published-wordings), the correction. Required when `authentic` is `false` and `tier` is `official`; otherwise usually empty. |
-| `act` | quoted, or empty | The norm the provision belongs to, under the identifier its publisher gives it, such as `BOE-A-2015-11430`. Empty when the publisher gives none. |
+| `act` | quoted, or empty | The norm the provision belongs to, under the identifier its publisher gives it, such as `BOE-A-2015-11430`, or, for a norm of Cuba's gazette [without a registration number](#norms-without-a-registration-number), the one that the rule for those norms gives it. Empty when it has neither. |
 | `status` | bare | `in-force`, `repealed`, `annulled` (struck down by a court), `spent` (its effect is exhausted) or `not-yet-in-force`, as the publisher states it on the day the text was retrieved: the scale of a norm entry's `status`. Or `not-held`, for a [marker](#markers). |
 | `requested_by` | quoted, or empty | The GitHub account that asked for the import, by its login when it asked. Empty for the project's own imports. |
 | `title` | quoted, or empty | The provision's heading, as the publisher gives it, without the label of the provision's kind and number that opens it, such as `Artículo 48.`. Empty when it has none, as when the heading is that label alone, and for a marker. |
@@ -274,7 +296,7 @@ A norm entry can stand without snapshot files. The collection records a norm wit
 | Field | Meaning |
 | --- | --- |
 | `jurisdiction` | The jurisdiction whose collection the norm belongs to. It owns the folder the entry is in. |
-| `norm` | The norm, under the identifier its publisher gives it. Snapshots of its provisions give the same value in `act`. |
+| `norm` | The norm, under the identifier its publisher gives it, or the one that this contract gives a norm of Cuba's gazette [without a registration number](#norms-without-a-registration-number). Snapshots of its provisions give the same value in `act`. |
 | `title` | The norm's title, as the publisher gives it. |
 | `rank` | The kind of norm, on the scale of the front matter's `rank`. |
 | `dated` | The date the norm bears, such as the day it was signed. `null` when the publisher gives none. |
@@ -530,3 +552,4 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 - [Provision ids from Cuba's gazette](#provision-ids-from-cubas-gazette) now reads an article's label where a full stop stands between the word and its number. It changes no part and no id: the rule read no such label before, so the mirror held no provision with one.
 - [Provision ids from Cuba's gazette](#provision-ids-from-cubas-gazette) now says which issue is the first publication of a law that a referendum has to ratify: the one that publishes it as ratified. It changes no part and no id: the mirror held no norm whose text the Gazette had printed for the vote under a number of its own.
 - [Provision ids from Cuba's gazette](#provision-ids-from-cubas-gazette) now says which number is a norm's identifier where the one above it names another issue by a slip of the press: the one in the issue's own table of contents. It changes no part and no id: the number above each norm the mirror held names the issue it is in.
+- [Provision ids from Cuba's gazette](#provision-ids-from-cubas-gazette) now gives an identifier to the norms first published [without a registration number](#norms-without-a-registration-number), with its test vectors, and `texts-snapshot/5`, `texts-norm-entry/2` and `texts-cut-entry/2` say that `act` and `norm` hold it. It changes no part and no id: the mirror held no such norm.
