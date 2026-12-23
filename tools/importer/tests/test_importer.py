@@ -801,7 +801,9 @@ class Import(unittest.TestCase):
         self.assertEqual(self.site.requests, [])
 
 
-class FirstPublished(unittest.TestCase):
+class ItemCase(unittest.TestCase):
+    """A mirror, a store and a site of items, for what the import does with a first publication."""
+
     def setUp(self) -> None:
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.laws = importer_fixtures.laws(self.folder / "laws")
@@ -849,6 +851,8 @@ class FirstPublished(unittest.TestCase):
         self.assertEqual(problems, [])
         return fields
 
+
+class FirstPublished(ItemCase):
     def test_an_item_s_link_imports_the_norm_as_its_gazette_first_published_it(self) -> None:
         report = self.run_import()
         self.assertTrue(report.cut.first_published)
@@ -949,6 +953,127 @@ class FirstPublished(unittest.TestCase):
         for path, data in written.items():
             self.assertEqual((self.mirror / path).read_bytes(), data)
         self.assertEqual(len(self.norm_lines()), 1)
+
+
+class CorrectedWordings(ItemCase):
+    """The corrected command, on the norm that an import first held with its markers."""
+
+    def add(self, steps: importer.Steps | None = None, **remarks: str) -> importer.CorrectedNorm:
+        given = {name.replace("_", "-"): words for name, words in remarks.items()}
+        kept = importer.stored_steps(self.keep, self.mirror)
+        used = dataclasses.replace(
+            steps or kept, check=importer_fixtures.check, clock=lambda: "2026-12-23T09:00:00Z"
+        )
+        return importer.add_corrected(self.mirror, "ES", ITEM, used, given)
+
+    def cut_lines(self) -> list[dict[str, object]]:
+        path = self.mirror / importer.cut_file("ES", ITEM)
+        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+    def test_each_settled_article_gets_its_wording_and_the_marker_that_ends_it(self) -> None:
+        self.run_import()
+        before = importer_fixtures.contents(self.mirror)
+        done = self.add()
+        self.assertEqual(
+            done.new,
+            tuple(
+                sorted(
+                    f"ES/{ITEM.lower()}/articulo-{number}@{day}.es.md"
+                    for number in (4, 7, 20, 27, 39, 41, 57)
+                    for day in ("1977-04-20", "1985-06-21")
+                )
+            ),
+        )
+        after = importer_fixtures.contents(self.mirror)
+        cuts = importer.cut_file("ES", ITEM)
+        self.assertEqual({path for path in before if after[path] != before[path]}, {cuts})
+        self.assertTrue(after[cuts].startswith(before[cuts]))
+        self.assertEqual(self.norm_lines(), [json.loads(before[importer.norm_file("ES", ITEM)])])
+
+    def test_the_front_matter_names_both_publications(self) -> None:
+        self.run_import()
+        self.add()
+        first = self.fields(f"ES/{ITEM.lower()}/articulo-7@1977-03-24.es.md")
+        wording = self.fields(f"ES/{ITEM.lower()}/articulo-7@1977-04-20.es.md")
+        differ = {name for name in first if first[name] != wording[name]}
+        self.assertEqual(differ, {"version", "status", "verification", "sha256"})
+        self.assertEqual(
+            [wording[name] for name in ("status", "verification", "url", "gazette")],
+            [
+                "repealed",
+                "manual",
+                importer_fixtures.item_link(ITEM),
+                f"https://www.boe.es/buscar/doc.php?id={RECORDS[0]}",
+            ],
+        )
+        self.assertIs(wording["first_published"], True)
+        marker = self.fields(f"ES/{ITEM.lower()}/articulo-7@1985-06-21.es.md")
+        self.assertEqual(
+            (marker["status"], marker["gazette"]),
+            ("not-held", "https://www.boe.es/buscar/doc.php?id=BOE-A-1985-11672"),
+        )
+
+    def test_the_cut_entry_says_what_became_of_each_corrected_article(self) -> None:
+        self.run_import()
+        self.add(articulo_20="the table keeps the raw copy's cells")
+        first, last = self.cut_lines()
+        listed = last["left_out"]
+        assert isinstance(listed, list)
+        items = {
+            number: [i for i in listed if i["provision"] == f"{ITEM.lower()}/articulo-{number}"]
+            for number in (7, 8, 20, 66)
+        }
+        self.assertEqual(
+            [(i["reason"], i["version"]) for i in items[7]],
+            [("corrected", "1977-03-24"), ("changed", "1985-06-21")],
+        )
+        self.assertIn("the marker stands until 1977-04-19; from 1977-04-20", items[7][0]["remark"])
+        self.assertIn(
+            "«designe la de Gobierno» for «designe la del Gobierno»", items[7][0]["remark"]
+        )
+        self.assertTrue(items[20][0]["remark"].endswith("; the table keeps the raw copy's cells"))
+        for number in (8, 66):
+            self.assertEqual([i["reason"] for i in items[number]], ["corrected"])
+            self.assertIn("do not settle the text", items[number][0]["remark"])
+        kept = [i for i in listed if i["reason"] != "corrected"]
+        before = first["left_out"]
+        assert isinstance(before, list)
+        self.assertEqual([i for i in before if i["reason"] != "corrected" and i not in kept], [])
+
+    def test_a_second_run_adds_nothing(self) -> None:
+        self.run_import()
+        self.add()
+        before = importer_fixtures.contents(self.mirror)
+        again = self.add()
+        self.assertEqual((again.new, len(again.unchanged), again.cut_file), ((), 14, None))
+        self.assertEqual(importer_fixtures.contents(self.mirror), before)
+
+    def test_what_it_cannot_do_is_refused_and_nothing_is_written(self) -> None:
+        with self.assertRaisesRegex(importer.ImportRefusedError, "holds no such norm"):
+            self.add()
+        self.run_import()
+        before = importer_fixtures.contents(self.mirror)
+        with self.assertRaisesRegex(importer.ImportRefusedError, "does not correct articulo-1"):
+            self.add(articulo_1="words")
+        refusing = dataclasses.replace(
+            importer.stored_steps(self.keep, self.mirror), check=lambda _: ["no"]
+        )
+        with self.assertRaisesRegex(importer.ImportRefusedError, "nothing was kept"):
+            importer.add_corrected(self.mirror, "ES", ITEM, refusing, {})
+        self.assertEqual(importer_fixtures.contents(self.mirror), before)
+        marker = self.mirror / f"ES/{ITEM.lower()}/articulo-7@1977-03-24.es.md"
+        marker.unlink()
+        with self.assertRaisesRegex(importer.ImportRefusedError, "holds no marker there"):
+            self.add()
+
+    def test_a_remark_names_an_article_and_says_something(self) -> None:
+        self.assertEqual(importer._remarks(["articulo-20=a = b"]), {"articulo-20": "a = b"})
+        for wrong in ("articulo-20", "articulo-20= ", "=words"):
+            with (
+                self.subTest(remark=wrong),
+                self.assertRaisesRegex(importer.ImportRefusedError, "is not <article>=<words>"),
+            ):
+                importer._remarks([wrong])
 
 
 class ListNorms(unittest.TestCase):

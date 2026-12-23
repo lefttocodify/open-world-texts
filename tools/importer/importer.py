@@ -14,6 +14,8 @@
     python tools/importer/importer.py collection ES
         --laws ../open-world-laws --store local:../evidence --limit 1000
     python tools/importer/importer.py notes ES --store local:../evidence
+    python tools/importer/importer.py corrected ES BOE-A-1977-7445
+        --store local:../evidence
 
 The import checks the link against the jurisdiction's approved publishers in
 the main repository's registry, fetches the page within the limits of
@@ -28,12 +30,16 @@ also reads the records of other norms that the cut needs. The collection
 command records a batch of a collection's norms without cutting them: the raw
 copy and the norm entry only. The notes command adds the note entries of the
 wordings the mirror holds, each read from the raw copy it was cut from, as the
-evidence store keeps it, without fetching. README.md gives every rule.
+evidence store keeps it, without fetching. The corrected command adds the
+wordings that a correction of errors gives the articles of a norm held as first
+published, put together from the two publications as the store keeps them.
+README.md gives every rule.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -54,6 +60,7 @@ import boe
 import boe_item
 import capture
 import collection
+import correction
 import evidence
 import extract
 import fetch
@@ -1486,6 +1493,225 @@ def noted_summary(done: Noted) -> list[str]:
     return lines + [f"    {path}" for path in done.unmatched]
 
 
+@dataclass(frozen=True)
+class CorrectedNorm:
+    """What the corrected command did."""
+
+    reading: correction.Reading
+    new: tuple[str, ...]
+    """The snapshot files it wrote: the corrected wordings and the markers that end them."""
+    unchanged: tuple[str, ...]
+    cut_file: str | None
+    """The cut file it added an entry to, or None when the record said the same already."""
+
+
+def _correction_of(
+    keep: store.Store, current: Mapping[str, object]
+) -> tuple[adapter.Cut, correction.Reading]:
+    """Read a norm's one correction of errors, and cut its first publication, from the store.
+
+    Raises:
+        ImportRefusedError: the norm's record lists no correction or several,
+            the norm entry gives no raw copy of it, or a page cannot be read.
+        store.StoreError: the store does not hold a raw copy.
+    """
+    norm, retrieved = str(current["norm"]), str(current["fetched_at"])[:10]
+    data = keep.get(str(current["raw_sha256"]))
+    listed = current.get("related")
+    records = {
+        str(item["norm"]): keep.get(str(item["raw_sha256"]))
+        for item in (listed if isinstance(listed, list) else [])
+    }
+    try:
+        corrections = boe_item.uncorrected(data, retrieved, records).corrections
+        if len(corrections) != 1 or corrections[0] not in records:
+            message = (
+                f"the record of {norm} lists {len(corrections)} corrections of errors; the "
+                "command reads one, whose raw copy the norm entry gives in related"
+            )
+            raise ImportRefusedError(message)
+        reading = correction.correct(data, records[corrections[0]], retrieved, records)
+        return boe_item.cut(data, retrieved, records), reading
+    except ValueError as error:
+        raise ImportRefusedError(str(error)) from error
+
+
+def _corrected_files(
+    mirror: Path, jurisdiction: str, first_day: str, reading: correction.Reading
+) -> dict[str, bytes]:
+    """Write each corrected wording, and the marker that ends it, as snapshot files, by path.
+
+    Each takes its front matter from the marker that the mirror holds from the
+    norm's first day, since both are of the same raw copy: the marker's gazette
+    link is the correction's already.
+
+    Raises:
+        ImportRefusedError: the mirror holds no such marker, or a later change
+            reaches the article by the day of the correction.
+    """
+    files: dict[str, bytes] = {}
+    for article in reading.articles:
+        if article.text is None:
+            continue
+        key = layout.SnapshotKey(jurisdiction, article.provision, first_day, boe_item.LANGUAGE)
+        path = mirror / layout.snapshot_path(key)
+        if not path.is_file() or not _held(path.read_bytes())[1]:
+            message = f"{layout.snapshot_path(key)}: the mirror holds no marker there to follow"
+            raise ImportRefusedError(message)
+        held, _ = front_matter.parse(front_matter.split(path.read_bytes()).front_matter)
+        versions = [(reading.day, article.title, article.text, article.status, held["gazette"])]
+        end = reading.ends.get(article.provision)
+        if end is not None:
+            if end.version <= reading.day:
+                message = f"{article.provision}: a later change reaches it on {end.version}"
+                raise ImportRefusedError(message)
+            versions.append((end.version, None, "", end.status, end.gazette))
+        for day, title, text, status, gazette in versions:
+            fields = held | {
+                "version": day,
+                "gazette": gazette,
+                "status": status,
+                "title": title,
+                "verification": "manual",
+                "sha256": store.digest(text.encode("utf-8")),
+            }
+            later = layout.SnapshotKey(key.jurisdiction, key.provision, day, key.language)
+            files[layout.snapshot_path(later)] = (
+                front_matter.OPEN + front_matter.render(fields) + b"---\n" + text.encode("utf-8")
+            )
+    return files
+
+
+def corrected_items(
+    left_out: tuple[adapter.LeftOut, ...], reading: correction.Reading, remarks: Mapping[str, str]
+) -> list[dict[str, object]]:
+    """List what a norm's cut left out, with what became of each article that was corrected.
+
+    The item of the marker from the first day says until when it stands and
+    what each replacement was, or why the words do not settle the text; the
+    marker that ends a corrected wording gets an item of its own after it.
+    """
+    articles = {article.provision: article for article in reading.articles}
+    before = datetime.date.fromisoformat(reading.day) - datetime.timedelta(days=1)
+    items: list[dict[str, object]] = []
+    for item in left_out:
+        article = articles.get(item.provision or "")
+        if article is None or item.reason != "corrected":
+            items.append(left_out_item(item))
+            continue
+        if article.text is None:
+            said = f"the correction's words do not settle the text: {'; '.join(article.problems)}"
+        else:
+            changes = ", ".join(f"«{each.new}» for «{each.old}»" for each in article.changes)
+            said = (
+                f"the marker stands until {before.isoformat()}; from {reading.day}, the day the "
+                "correction was published, the mirror holds a wording put together from the two "
+                f"publications: the one first published, with {changes}"
+            )
+        extra = remarks.get(article.provision.rsplit("/", 1)[-1])
+        remark = "; ".join(filter(None, (item.remark, said, extra)))
+        items.append({**left_out_item(item), "remark": one_line(remark)})
+        end = reading.ends.get(article.provision)
+        if article.text is not None and end is not None:
+            items.append(
+                {
+                    **left_out_item(item),
+                    "version": end.version,
+                    "reason": "changed",
+                    "remark": one_line(reading.ends_why[article.provision]),
+                }
+            )
+    return items
+
+
+def add_corrected(
+    mirror: Path, jurisdiction: str, norm: str, steps: Steps, remarks: Mapping[str, str]
+) -> CorrectedNorm:
+    """Add the wordings that a correction of errors gives a norm held as first published.
+
+    Nothing is fetched: both publications are read from the evidence store, by
+    the hashes the norm's current entry gives. A second run adds nothing.
+
+    Args:
+        mirror: the root of the checkout of this repository to write to.
+        jurisdiction: the jurisdiction, of which only ES has a format.
+        norm: the norm's identifier.
+        steps: the evidence store, the checks and the clock.
+        remarks: what else the record says of an article, by its level.
+
+    Raises:
+        ImportRefusedError: the norm is not held as first published, has no
+            one correction to read, or a rule refuses what it would write.
+        store.StoreError: the store does not hold a raw copy.
+    """
+    current = current_entry(mirror, jurisdiction, norm)
+    if jurisdiction != "ES" or current is None or current.get("first_published") is not True:
+        message = f"{jurisdiction} {norm}: the mirror holds no such norm as first published"
+        raise ImportRefusedError(message)
+    cut, reading = _correction_of(steps.keep, current)
+    unknown = set(remarks) - {each.provision.rsplit("/", 1)[-1] for each in reading.articles}
+    if unknown:
+        message = f"{reading.norm} does not correct {', '.join(sorted(unknown))}"
+        raise ImportRefusedError(message)
+    first_day = str(current["in_force_from"])
+    new, unchanged = compare(mirror, _corrected_files(mirror, jurisdiction, first_day, reading))
+    items = corrected_items(cut.left_out, reading, remarks)
+    raw_sha256 = str(current["raw_sha256"])
+    latest = latest_cut(mirror, jurisdiction, norm, raw_sha256)
+    entries: list[tuple[str, str]] = []
+    if latest is None or latest.get("left_out") != items:
+        entry: Entry = {
+            "jurisdiction": jurisdiction,
+            "norm": norm,
+            "raw_sha256": raw_sha256,
+            "cut_at": steps.clock(),
+            "left_out": items,
+        }
+        entries.append((cut_file(jurisdiction, norm), manifest_files.line(entry)))
+    undo = _write(mirror, new, entries)
+    problems = steps.check(mirror)
+    if problems:
+        undo()
+        steps.check(mirror)
+        message = "\n".join(
+            ["the mirror's checks refuse the wordings, so nothing was kept:", *problems]
+        )
+        raise ImportRefusedError(message)
+    return CorrectedNorm(
+        reading, tuple(sorted(new)), tuple(sorted(unchanged)), entries[0][0] if entries else None
+    )
+
+
+def corrected_summary(done: CorrectedNorm) -> list[str]:
+    """Say what the corrected command did, in lines of text."""
+    lines = [f"corrected by {done.reading.norm}, published {done.reading.day}"]
+    for article in done.reading.articles:
+        lines.append(
+            f"  {article.provision}: "
+            + ("settled" if article.text is not None else "keeps its marker")
+        )
+        lines += [f"    {problem}" for problem in article.problems]
+    lines.append(f"  new snapshot files: {len(done.new)}; held already: {len(done.unchanged)}")
+    lines.append(f"  cut entry: {done.cut_file or 'none, the record says the same already'}")
+    return lines
+
+
+def _remarks(given: list[str]) -> dict[str, str]:
+    """Read the command line's remarks, each <level>=<words>.
+
+    Raises:
+        ImportRefusedError: one is not of that form.
+    """
+    remarks: dict[str, str] = {}
+    for each in given:
+        level, _, words = each.partition("=")
+        if not level or not words.strip():
+            message = f"--remark {each!r} is not <article>=<words>, such as articulo-20=…"
+            raise ImportRefusedError(message)
+        remarks[level] = words.strip()
+    return remarks
+
+
 def fetching_steps(keep: store.Store, mirror: Path, *, capture_pages: bool) -> Steps:
     """Build the steps of an import that fetches: within the limits, with a capture if asked.
 
@@ -1624,6 +1850,19 @@ def _collection(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def _from_store(arguments: argparse.Namespace) -> list[str]:
+    """Run a command that reads stored raw copies of norms held: notes or corrected."""
+    mirror = arguments.mirror.resolve()
+    keep = evidence.open_store(arguments.store, mirror, os.environ)
+    if arguments.command == "notes":
+        return noted_summary(record_notes(mirror, arguments.jurisdiction, keep, mirror_checks, now))
+    steps = stored_steps(keep, mirror)
+    remarks = _remarks(arguments.remark)
+    return corrected_summary(
+        add_corrected(mirror, arguments.jurisdiction, arguments.norm, steps, remarks)
+    )
+
+
 def _parser() -> argparse.ArgumentParser:
     """Return the parser of the command line."""
     parser = argparse.ArgumentParser(
@@ -1678,6 +1917,19 @@ def _parser() -> argparse.ArgumentParser:
     noted.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
     noted.add_argument("--store", required=True, help="the evidence store: local:<folder> or r2")
     noted.add_argument("--mirror", type=Path, default=ROOT, help="the checkout to write to")
+    mended = commands.add_parser(
+        "corrected", help="add the wordings a correction of errors gives a norm first published"
+    )
+    mended.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
+    mended.add_argument("norm", help="the norm's identifier")
+    mended.add_argument("--store", required=True, help="the evidence store: local:<folder> or r2")
+    mended.add_argument(
+        "--remark",
+        action="append",
+        default=[],
+        help="<article>=<words>: what else the cut entry says of a corrected article",
+    )
+    mended.add_argument("--mirror", type=Path, default=ROOT, help="the checkout to write to")
     again = commands.add_parser("capture", help="ask again for a capture of a raw copy's page")
     again.add_argument("jurisdiction", help="the jurisdiction id, such as ES")
     again.add_argument("raw_sha256", help="the raw copy, as its norm entry names it")
@@ -1703,11 +1955,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if arguments.command == "collection":
             return _collection(arguments)
-        if arguments.command == "notes":
-            mirror = arguments.mirror.resolve()
-            keep = evidence.open_store(arguments.store, mirror, os.environ)
-            done = record_notes(mirror, arguments.jurisdiction, keep, mirror_checks, now)
-            print("\n".join(noted_summary(done)))
+        if arguments.command in ("notes", "corrected"):
+            print("\n".join(_from_store(arguments)))
             return 0
         if arguments.command == "norms":
             chosen = ADAPTERS.get(arguments.jurisdiction)

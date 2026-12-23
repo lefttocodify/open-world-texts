@@ -1294,7 +1294,7 @@ def _ends(reference: _Reference) -> str | None:
 
 def _marks(
     norm: adapter.Norm,
-    item: _Item,
+    references: list[_Reference],
     provisions: list[_Provision],
     related: Mapping[str, bytes],
     problems: list[str],
@@ -1317,7 +1317,6 @@ def _marks(
             if held is None or start < held.day:
                 found[provision] = _Mark(start, why, gazette, said)
 
-    references = _references(item.root, "posteriores")
     repeals = [
         reference
         for reference in references
@@ -1375,6 +1374,31 @@ def _marks(
     return found, ended
 
 
+@dataclass(frozen=True)
+class Uncorrected:
+    """A norm cut as the gazette first printed it, as if nothing had corrected it."""
+
+    cut: adapter.Cut
+    corrections: tuple[str, ...]
+    """The corrections of errors that the norm's record lists, which the cut does not read."""
+
+
+def uncorrected(
+    data: bytes, retrieved: str, related: Mapping[str, bytes] | None = None
+) -> Uncorrected:
+    """Cut an item without reading its corrections of errors, for correction.py to put in.
+
+    The wordings are the ones the gazette printed with their errors, so the
+    import never writes this cut.
+
+    Raises:
+        CutError: the page is not an item of the gazette, or holds no text.
+    """
+    found = _references(_item(data).root, "posteriores")
+    corrections = tuple(each.norm for each in found if each.kind == CORRECTION)
+    return Uncorrected(_cut(data, retrieved, related, corrected=False), corrections)
+
+
 def cut(data: bytes, retrieved: str, related: Mapping[str, bytes] | None = None) -> adapter.Cut:
     """Cut an item into its norm entry, its provisions' first wordings and their markers.
 
@@ -1388,6 +1412,13 @@ def cut(data: bytes, retrieved: str, related: Mapping[str, bytes] | None = None)
     Raises:
         CutError: the page is not an item of the gazette, or holds no text.
     """
+    return _cut(data, retrieved, related, corrected=True)
+
+
+def _cut(
+    data: bytes, retrieved: str, related: Mapping[str, bytes] | None, *, corrected: bool
+) -> adapter.Cut:
+    """Cut an item, with the markers of its corrections of errors or without them."""
     item = _item(data)
     problems: list[str] = []
     norm = _norm(item, retrieved, problems)
@@ -1411,7 +1442,12 @@ def cut(data: bytes, retrieved: str, related: Mapping[str, bytes] | None = None)
             for p in provisions
         )
         return _result(norm, (), _Found(problems, text, left_out, provisions))
-    marks, ended = _marks(norm, item, provisions, related or {}, problems)
+    references = [
+        reference
+        for reference in _references(item.root, "posteriores")
+        if corrected or reference.kind != CORRECTION
+    ]
+    marks, ended = _marks(norm, references, provisions, related or {}, problems)
     own = boe.gazette_link(norm.norm, norm.norm)
     for each in provisions:
         block = each.block

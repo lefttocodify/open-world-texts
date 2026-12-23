@@ -340,8 +340,8 @@
     },
     {
       "path": "manifest/ZZ/snapshots/df.jsonl",
-      "file_sha256": "506ef70f4e6d66ea02b5c905bbf60175354c18f08990a2096d1a80a178f5ab50",
-      "entries": 2
+      "file_sha256": "1e665e6b234e0c19f602cbc1a1d2e48adf4b4c5cc4aea3dbb9a536459be5a8dc",
+      "entries": 3
     },
     {
       "path": "manifest/ZZ/snapshots/e1.jsonl",
@@ -541,8 +541,8 @@
     },
     {
       "path": "manifest/ZZ/cuts/79.jsonl",
-      "file_sha256": "fda8f65770dde7b74d4cfc793c93bb14511457b8f9128ab3a656e047fbd4f9f3",
-      "entries": 1
+      "file_sha256": "c0d3337c702d6af6f634fdea9517ce96fe238b4fcf12c8f0d06113efaeab75bc",
+      "entries": 2
     }
   ],
   "note_files": [

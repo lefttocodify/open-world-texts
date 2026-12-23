@@ -11,6 +11,7 @@ The one way text comes into the mirror from a publisher. Given a jurisdiction an
 - [`raw_copy.py`](raw_copy.py) keeps the raw copy of a manual import, taken from its capture, in the evidence store, and [`warc.py`](warc.py) reads a capture's bytes out of a WARC file.
 - [`adapter.py`](adapter.py) says what a publisher format gives the import, and [`boe.py`](boe.py) is the first one: Spain's official gazette.
 - [`boe_item.py`](boe_item.py) reads a norm as Spain's gazette first published it, for a norm of which the agency holds no consolidated text.
+- [`correction.py`](correction.py) puts the changes of a correction of errors of Spain's gazette into the articles it corrects, for a manual import.
 - [`goc_ids.py`](goc_ids.py) names the provisions of a norm of Cuba's gazette, which a person imports by hand, since no adapter reads its PDF files.
 
 They use the Python standard library only, with the mirror's tools in [`../mirror`](../mirror), extraction and normalisation in [`../text`](../text/README.md), and the evidence store in [`../store`](../store/README.md).
@@ -40,6 +41,9 @@ uv run --python 3.12 --no-project python tools/importer/importer.py capture ES <
 
 # Add the note entries of the wordings held, each read from its raw copy, without fetching.
 uv run --python 3.12 --no-project python tools/importer/importer.py notes ES --store r2
+
+# Add the corrected wordings of a norm held as first published, from its stored raw copies, without fetching.
+uv run --python 3.12 --no-project python tools/importer/importer.py corrected ES BOE-A-1977-7445 --store local:../evidence
 ```
 
 | Option | What it does |
@@ -371,7 +375,7 @@ The reasons a cut entry gives:
 
 | `reason` | Rule |
 | --- | --- |
-| `corrected` | A provision that a correction of errors corrects: it has a marker from the first day and no wording. |
+| `corrected` | A provision that a correction of errors corrects: it has a marker from the first day, and no wording until a person adds the [corrected one](#corrected-wordings). |
 | `changed-from-start` | A provision whose first change comes on or before the first day: a marker from the first day and no wording. |
 | `changed` | A wording from the day of its marker, which the item names by the provision's first change, with the remark. |
 | `no-day` | Every provision of a norm whose record gives no first day: none is cut. |
@@ -379,6 +383,16 @@ The reasons a cut entry gives:
 | `shared-id` | Two provisions whose titles give one id: neither is cut. |
 | `no-provision-id` | A provision whose title gives no id, as a disposition numbered past `quincuagésima novena`, the last ordinal the ids read: it is not cut. |
 | `unknown-kind` | Text after the closing formula and the signatures, which is not cut. |
+
+### Corrected wordings
+
+The import writes a marker for each provision that a correction of errors corrects, and no wording. The `corrected` command adds, for a manual import, the [corrected wordings](../../schemas/README.md#first-published-wordings) that the correction's words settle. It fetches nothing: it reads the norm's first publication and the correction from the evidence store, by the hashes that the norm's current entry gives, and takes a norm with one correction.
+
+- **What it reads.** Each paragraph of the correction names a place, such as `En el artículo siete.‒Dos. Penúltima línea`: an article; its section, such as `Uno`; an item of it, such as `Primero`, or a letter, such as `e)`; and a paragraph, such as `Segundo párrafo`. A paragraph that names no article goes on with the one before it, and one that names only a line, with the same place. The lines are of the printed column and are not read.
+- **What it changes.** After `donde dice` is the passage to replace, and after `debe decir` the one that takes its place, both without the dots of omission at their ends. The passage has to be found exactly once in the place named, code point by code point, in the text as first published. Nothing else changes.
+- **What it leaves.** An article keeps its marker, and the cut entry's remark says why, where any of its changes is not of that form, as `se suprime desde …` or `añadir …`; names a place the article does not have; is not found, or is found more than once; reaches the words of another change; or where only one of the two passages ends with a full stop.
+- **What it writes.** For each other article, the wording from the day the correction was published, with the marker's front matter save `version`, `status`, `title`, `sha256` and `verification`, which is `manual`; the marker of the article's next change in the norm's record, if there is one; and a cut entry, whose remarks say what each replacement was. `--remark <article>=<words>` adds words to an article's remark, such as where the agency's transcription differs from the printed page. A second run with the same remarks adds nothing.
+- **A later import.** An import that cuts the same raw copy again adds a cut entry without these remarks, and changes no file. The command, run again, adds one with them.
 
 ### Known and not held
 
@@ -403,6 +417,7 @@ The agency holds these norms, which texts cells have gaps for, only in ways the 
 - The provision ids are tested against contract 1's vectors, [`schemas/vectors/es-provision-ids.json`](../../schemas/vectors/es-provision-ids.json), which the corpus audit checks too, and [`schemas/vectors/cu-provision-ids.json`](../../schemas/vectors/cu-provision-ids.json).
 - [`tests/fixtures/boe_item/`](tests/fixtures/boe_item/README.md) holds six items of the gazette, compressed: three norms with the cases of the rule for first publications, the two records that one of them reads, and a norm whose record gives no first day.
 - [`tests/fixtures/boe/`](tests/fixtures/boe/README.md) holds five raw copies from the gazette, compressed: the Constitution, the workers' statute (a long code with many versions), a short law, a repealed law and a regional law, with the credit the agency asks for.
+- The correction's tests put the correction of `BOE-A-1977-7445` into its articles, from the two raw copies: seven of the ten are settled, with nothing but the corrected words changed, and three keep their markers, each with the reason. The import's tests show the `corrected` command writing them, and nothing on a second run.
 - The adapter's tests show the notes kept beside article 90 of `BOE-A-1992-28740`, as its page gives them: none beside its first wording, the change note that alone dates its wording of 1995, and the `Atención` and the change note beside its wording of 2012, each keeping only the notes that name its own norm. They show the days a note's class and its words give, a quote of an earlier wording cut, and a marker keeping no notes.
 - The tests show the import refusing a link off the approved list, a redirect off the list, an oversized response, a page in the gzip coding and a second import of a version with another text, and undoing what it wrote when the mirror's checks refuse it. They show the cut entry it adds, and none when the latest one of the raw copy lists the same, and a version next to a file taken down that held its text left out, with its reason. They show a note entry for each wording read, another when a later page gives a held wording other notes, none for a marker or a first publication, notes without text once a file of the provision is taken down, and the notes command reading the wordings held from the store, once.
 - The collection's tests show a run recording each norm without a snapshot file, with the norm entry an import writes; a second run fetching only what the list says changed, and recording only the pages that did; a recorded norm cut later from the store into the same files, byte for byte, as a fresh import; and a run going on past a norm it cannot record, stopping after five refusals in a row or when its time is up, and undoing what the checks refuse.
