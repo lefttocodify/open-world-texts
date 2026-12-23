@@ -137,6 +137,11 @@ def files(folder: Path) -> list[str]:
     return sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
 
 
+def contents(folder: Path) -> dict[str, bytes]:
+    """Return the bytes of every file under a folder, by its path relative to it."""
+    return {path: (folder / path).read_bytes() for path in files(folder)}
+
+
 def write_manifest(folder: Path) -> None:
     """Write the manifest of a mirror as its generator does, without git."""
     paths = files(folder)

@@ -219,7 +219,7 @@
       "$ref": "#/$defs/date"
     },
     "first_published": {
-      "description": "The front matter's first_published, given only where the front matter gives it: true for a snapshot cut from a norm as its official gazette first published it, not from a consolidated text. schemas/README.md says what such a wording and its marker mean.",
+      "description": "The front matter's first_published, given only where the front matter gives it: true for a snapshot cut from a norm as its official gazette first published it, not from a consolidated text. schemas/README.md says what such a wording and its marker mean, and how a reader tells one put together from the first publication and a correction of errors.",
       "const": true
     },
     "requested_by_id": {
