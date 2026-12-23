@@ -11,6 +11,7 @@ the original bytes of the page.
 from __future__ import annotations
 
 import zlib
+from dataclasses import dataclass
 
 GZIP = 31
 """What tells zlib that the data is in the form of gzip."""
@@ -22,8 +23,23 @@ class WarcError(ValueError):
     """Bytes that are not one whole record of a capture."""
 
 
-def payload(data: bytes, max_bytes: int) -> bytes:
-    """Return the payload of the one record that some bytes of a WARC file hold.
+@dataclass(frozen=True)
+class Record:
+    """What the record of a capture says of it, and the payload it holds."""
+
+    page: str | None
+    """The page's link, as the record gives it."""
+    time: str | None
+    """When the capture was made, as the record gives it: YYYY-MM-DDTHH:MM:SSZ."""
+    status: str
+    """The status that the page's server answered with, such as 200."""
+    truncated: str | None
+    """Why the crawler kept a part of the answer only, such as length; None when it kept all."""
+    payload: bytes
+
+
+def read(data: bytes, max_bytes: int) -> Record:
+    """Return the one record of a capture that some bytes of a WARC file hold.
 
     Args:
         data: the record as the file holds it, compressed.
@@ -49,8 +65,15 @@ def payload(data: bytes, max_bytes: int) -> bytes:
     if not (version.startswith("WARC/") and length.isdecimal() and rest[int(length) :] == END):
         message = "not one whole WARC record"
         raise WarcError(message)
-    _, end, body = rest[: int(length)].partition(END)
+    answer, end, body = rest[: int(length)].partition(END)
     if fields.get("warc-type") != "response" or not end:
         message = f"a WARC record of type {fields.get('warc-type')}, with no server's answer in it"
         raise WarcError(message)
-    return body
+    _, _, status = answer.partition(b"\r\n")[0].partition(b" ")
+    return Record(
+        fields.get("warc-target-uri"),
+        fields.get("warc-date"),
+        status[:3].decode("ascii", "replace"),
+        fields.get("warc-truncated"),
+        body,
+    )

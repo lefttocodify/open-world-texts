@@ -20,7 +20,17 @@ class Payload(unittest.TestCase):
     def test_the_payload_is_the_body_of_the_answer_byte_for_byte(self) -> None:
         for body in (PDF, b"\r\n\r\n", b""):
             with self.subTest(body):
-                self.assertEqual(warc.payload(warc_record(body), LIMIT), body)
+                self.assertEqual(warc.read(warc_record(body), LIMIT).payload, body)
+
+    def test_a_record_says_which_capture_it_is_of_and_what_it_holds(self) -> None:
+        page, time = "https://laws.zz.example/acts/1", "2026-12-08T07:06:05Z"
+        cut = "WARC-Truncated: length\r\n"
+        record = warc.read(warc_record(PDF, page=page, time=time, status=403, more=cut), LIMIT)
+        self.assertEqual(record, warc.Record(page, time, "403", "length", PDF))
+        whole = warc.read(warc_record(PDF), LIMIT)
+        self.assertEqual((whole.status, whole.truncated), ("200", None))
+        plain = gzip.decompress(warc_record(PDF)).replace(b"WARC-Target-URI", b"X")
+        self.assertIsNone(warc.read(gzip.compress(plain), LIMIT).page)
 
     def test_anything_but_one_whole_record_is_refused(self) -> None:
         record = warc_record(PDF)
@@ -41,19 +51,19 @@ class Payload(unittest.TestCase):
         }
         for name, (data, message) in cases.items():
             with self.subTest(name), self.assertRaisesRegex(warc.WarcError, message):
-                warc.payload(data, LIMIT)
+                warc.read(data, LIMIT)
 
     def test_a_record_larger_than_the_limit_is_refused(self) -> None:
         with self.assertRaisesRegex(warc.WarcError, "of at most 4096 bytes"):
-            warc.payload(warc_record(b"a" * LIMIT), LIMIT)
+            warc.read(warc_record(b"a" * LIMIT), LIMIT)
 
     def test_a_record_that_holds_no_answer_is_refused(self) -> None:
         for kind in ("request", "revisit", "metadata"):
             with self.subTest(kind), self.assertRaisesRegex(warc.WarcError, f"of type {kind}"):
-                warc.payload(warc_record(PDF, kind), LIMIT)
+                warc.read(warc_record(PDF, kind), LIMIT)
         headless = b"WARC/1.0\r\nWARC-Type: response\r\nContent-Length: 3\r\n\r\nabc\r\n\r\n"
         with self.assertRaisesRegex(warc.WarcError, "no server's answer"):
-            warc.payload(gzip.compress(headless), LIMIT)
+            warc.read(gzip.compress(headless), LIMIT)
 
 
 if __name__ == "__main__":
