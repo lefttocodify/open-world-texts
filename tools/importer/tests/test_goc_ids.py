@@ -125,8 +125,37 @@ class Rule(unittest.TestCase):
                 named = goc_ids.name(number, provisions("ÚNICO:"))
                 self.assertEqual(named, [f"{number.lower()}/unico"])
         for number in ("GOC-2019-406", "goc-2019-406-ex5", "GOC-2019-406-EX5 ", "BOE-A-2019-1"):
-            with self.subTest(number), self.assertRaisesRegex(ValueError, "registration number"):
+            with self.subTest(number), self.assertRaisesRegex(ValueError, "not the identifier"):
                 goc_ids.name(number, provisions("ÚNICO:"))
+
+    def test_a_norm_without_a_registration_number_has_an_identifier_of_its_own(self) -> None:
+        for number in (
+            "GO-2009-EX4-LEY-105",
+            "GO-2001-O75-DECRETO-LEY-224",
+            "GO-2010-EXE12-RESOLUCION-35",
+            "GO-2013-O11-ACUERDO-VII-49",
+            "GO-2013-O11-PROCLAMA-P449",
+            "GO-2013-O11-ACUERDO-P450-4",
+            "GO-2014-O7-RESOLUCION-14-P92",
+            "GO-2014-O7-RESOLUCION-14-P92-2",
+        ):
+            with self.subTest(number):
+                self.assertEqual(goc_ids.norm_level(number), number.lower())
+        for number in (
+            "GO-2009-EX4",
+            "GO-2009-EX4-LEY",
+            "GO-2009-EX4-105",
+            "GO-2009-EX04-LEY-105",
+            "GO-2009-EX4-LEY-0105",
+            "GO-2009-X4-LEY-105",
+            "GO-2013-O11-PROCLAMA-P449-1",
+            "GO-2013-O11-PROCLAMA-449-2",
+            "GO-2014-O7-RESOLUCIÓN-14",
+            "go-2009-ex4-ley-105",
+            "GOC-2009-EX4-LEY-105",
+        ):
+            with self.subTest(number), self.assertRaisesRegex(ValueError, "not the identifier"):
+                goc_ids.norm_level(number)
 
     def test_a_block_of_another_kind_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "a block of kind 'preambulo'"):

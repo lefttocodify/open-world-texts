@@ -34,7 +34,16 @@ DISPOSITIONS = {
 
 ROMAN_VALUES = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 
-NORM_RE = re.compile(r"GOC-[0-9]{4}-[0-9]+-(?:O|EX|EXE|ES|OS)[0-9]+")
+EDITION = r"(?:O|EX|EXE|ES|OS)"
+REGISTERED_RE = re.compile(rf"GOC-[0-9]{{4}}-[0-9]+-{EDITION}[0-9]+")
+"""The registration number that the gazette prints above a norm since 2016."""
+PAGE = r"P[1-9][0-9]*(?:-(?:[2-9]|[1-9][0-9]+))?"
+"""The page of a norm with no number, or with a shared one, and its place among such on it."""
+OLDER_RE = re.compile(
+    rf"GO-[0-9]{{4}}-{EDITION}[1-9][0-9]*-[A-Z]+(?:-[A-Z]+)*-(?:[1-9][0-9]*(?:-{PAGE})?|{PAGE})"
+)
+"""The identifier of a norm without a registration number: its issue, its kind, and its number
+or its page. A Roman numeral before the number, as in VII-49, reads as a word of the kind."""
 NUMERAL = rf"(?=[ivx]\b|[a-z]{{2}}){ROMAN}"
 """A Roman numeral. One letter alone is one only when it is i, v or x."""
 TAIL = rf"(?: ?(?P<suffix>{SUFFIX})|(?! ?{SUFFIX}))(?![0-9a-z]|-[0-9a-z])"
@@ -68,13 +77,14 @@ class Block:
 
 
 def norm_level(number: str) -> str:
-    """Return the first level of a norm's ids: its registration number, in lower case.
+    """Return the first level of a norm's ids: its identifier, in lower case.
 
     Raises:
-        ValueError: the number is not of the form the gazette prints above a norm.
+        ValueError: the number is neither of the form the gazette prints above a norm nor of
+            the one the rule gives a norm without a registration number.
     """
-    if NORM_RE.fullmatch(number) is None:
-        message = f"{number!r} is not a registration number of Cuba's gazette"
+    if REGISTERED_RE.fullmatch(number) is None and OLDER_RE.fullmatch(number) is None:
+        message = f"{number!r} is not the identifier of a norm of Cuba's gazette"
         raise ValueError(message)
     return number.lower()
 
@@ -156,7 +166,8 @@ def name(number: str, blocks: Sequence[Block]) -> list[str | None]:
     """Name every provision of a norm as first published.
 
     Args:
-        number: the norm's registration number, such as GOC-2019-406-EX5.
+        number: the norm's identifier: its registration number, such as GOC-2019-406-EX5, or,
+            for a norm without one, the one the rule gives it, such as GO-2009-EX4-LEY-105.
         blocks: every heading, provision and annex of the norm, in the order it prints them.
 
     Returns:
@@ -164,7 +175,7 @@ def name(number: str, blocks: Sequence[Block]) -> list[str | None]:
         label the rule cannot read, and for each of the provisions that would share an id.
 
     Raises:
-        ValueError: the rule knows no such registration number, or no such kind of block.
+        ValueError: the rule knows no such identifier, or no such kind of block.
     """
     norm = norm_level(number)
     given: list[str | None] = []

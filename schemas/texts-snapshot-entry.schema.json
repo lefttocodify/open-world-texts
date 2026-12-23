@@ -74,7 +74,7 @@
       "$ref": "#/$defs/url"
     },
     "norm": {
-      "description": "The norm this provision belongs to, under the identifier its publisher gives it, such as BOE-A-2015-11430. Null when the publisher gives the provision no such norm. The front matter calls it act.",
+      "description": "The norm this provision belongs to, under the identifier its publisher gives it, such as BOE-A-2015-11430. A norm of Cuba's gazette without a registration number takes the one that contract 1 gives it. Null when there is neither. The front matter calls it act.",
       "type": [
         "string",
         "null"

@@ -1,6 +1,6 @@
 {
   "schema": "cu-provision-ids-vectors/1",
-  "about": "Test vectors for the ids of provisions in Cuba's official gazette, by the rule that schemas/README.md states under Provision ids from Cuba's gazette. Each case is one norm: its registration number, and its blocks in the order the gazette prints them. A block's kind is heading, provision, unlabelled (a provision that the gazette prints with no label) or annex (the heading of an annex that has words of its own). title is a heading's words, or the words that open a provision, its label first. provision is the id a block is given, null for one that gets none; a heading has none. The norms of the year 9999 are made up. The others are real, with every provision they have, each by its label alone; of their headings, they list those of dispositions and annexes, the only ones the rule reads.",
+  "about": "Test vectors for the ids of provisions in Cuba's official gazette, by the rule that schemas/README.md states under Provision ids from Cuba's gazette. Each case is one norm: its identifier, which is its registration number or, for a norm without one, the one the rule gives it, and its blocks in the order the gazette prints them. A block's kind is heading, provision, unlabelled (a provision that the gazette prints with no label) or annex (the heading of an annex that has words of its own). title is a heading's words, or the words that open a provision, its label first. provision is the id a block is given, null for one that gets none; a heading has none. The norms of the year 9999 are made up. The others are real, with every provision they have, each by its label alone; of their headings, they list those of dispositions and annexes, the only ones the rule reads.",
   "cases": [
     {
       "name": "an article's label, in each way the gazette prints it",
@@ -650,6 +650,91 @@
           "kind": "provision",
           "title": "Artículo 2.",
           "provision": "goc-9999-10-o7/anexo.articulo-2"
+        }
+      ]
+    },
+    {
+      "name": "a norm without a registration number, by its issue, kind and number",
+      "norm": "GO-9999-EX4-DECRETO-LEY-105",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "Artículo 27. La pensión",
+          "provision": "go-9999-ex4-decreto-ley-105/articulo-27"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES FINALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA: El Ministro",
+          "provision": "go-9999-ex4-decreto-ley-105/disposicion-final-primera"
+        },
+        {
+          "kind": "annex",
+          "title": "ANEXO ÚNICO",
+          "provision": "go-9999-ex4-decreto-ley-105/anexo-unico"
+        }
+      ]
+    },
+    {
+      "name": "a number with a Roman numeral, in a norm without a registration number",
+      "norm": "GO-9999-O7-ACUERDO-VII-49",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "PRIMERO: Aprobar",
+          "provision": "go-9999-o7-acuerdo-vii-49/primero"
+        }
+      ]
+    },
+    {
+      "name": "a norm with no number of its own takes its page",
+      "norm": "GO-9999-O11-PROCLAMA-P449",
+      "blocks": [
+        {
+          "kind": "unlabelled",
+          "title": "Se convoca a elecciones",
+          "provision": "go-9999-o11-proclama-p449/precepto"
+        }
+      ]
+    },
+    {
+      "name": "a second norm of that kind with no number on the same page",
+      "norm": "GO-9999-O11-PROCLAMA-P449-2",
+      "blocks": [
+        {
+          "kind": "unlabelled",
+          "title": "Se declara",
+          "provision": "go-9999-o11-proclama-p449-2/precepto"
+        }
+      ]
+    },
+    {
+      "name": "a number that two norms of one issue share takes the page",
+      "norm": "GO-9999-O7-RESOLUCION-14-P92",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "PRIMERO: Establecer",
+          "provision": "go-9999-o7-resolucion-14-p92/primero"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDO: Derogar",
+          "provision": "go-9999-o7-resolucion-14-p92/segundo"
+        }
+      ]
+    },
+    {
+      "name": "the other norm with the shared number",
+      "norm": "GO-9999-O7-RESOLUCION-14-P97",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "ÚNICO: Modificar",
+          "provision": "go-9999-o7-resolucion-14-p97/unico"
         }
       ]
     },
