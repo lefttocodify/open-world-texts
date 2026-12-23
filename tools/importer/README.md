@@ -9,13 +9,13 @@ The one way text comes into the mirror from a publisher. Given a jurisdiction an
 - [`fetch.py`](fetch.py) fetches a page within the approved domains and the limits.
 - [`capture.py`](capture.py) asks a public web archive for a capture of a page.
 - [`raw_copy.py`](raw_copy.py) keeps the raw copy of a manual import, taken from its capture, in the evidence store, and [`warc.py`](warc.py) reads a capture's bytes out of a WARC file.
-- [`manual_copy.py`](manual_copy.py) takes [the raw copy of a manual import](#help-for-a-manual-import) from its capture before the text is cut.
+- [`manual_copy.py`](manual_copy.py) takes [the raw copy of a manual import](#help-for-a-manual-import) from its capture before the text is cut, and [`manual_compare.py`](manual_compare.py) shows where the words of its snapshots differ from a PDF raw copy.
 - [`adapter.py`](adapter.py) says what a publisher format gives the import, and [`boe.py`](boe.py) is the first one: Spain's official gazette.
 - [`boe_item.py`](boe_item.py) reads a norm as Spain's gazette first published it, for a norm of which the agency holds no consolidated text.
 - [`correction.py`](correction.py) puts the changes of a correction of errors of Spain's gazette into the articles it corrects, for a manual import.
 - [`goc_ids.py`](goc_ids.py) names the provisions of a norm of Cuba's gazette, which a person imports by hand, since no adapter reads its PDF files.
 
-They use the Python standard library only, with the mirror's tools in [`../mirror`](../mirror), extraction and normalisation in [`../text`](../text/README.md), and the evidence store in [`../store`](../store/README.md).
+They use the Python standard library only, except that `manual_compare.py` reads PDF files with a library of its own, with the mirror's tools in [`../mirror`](../mirror), extraction and normalisation in [`../text`](../text/README.md), and the evidence store in [`../store`](../store/README.md).
 
 ## Run it
 
@@ -102,7 +102,7 @@ gh workflow run raw-copy.yml -f raw_sha256=<raw_sha256> -f address=<https addres
 
 ## Help for a manual import
 
-A command helps a person who imports a text by hand, whoever its publisher. It cuts no text, names no provision and writes nothing in the mirror, and neither the import nor its workflow uses it. The snapshots stay `verification: manual`, and the person still compares them with the publisher's page.
+Two commands help a person who imports a text by hand, whoever its publisher. Neither cuts a text, names a provision or writes in the mirror, and neither the import nor its workflow uses them. The snapshots stay `verification: manual`, and the person still compares them with the publisher's page.
 
 ### Take the raw copy
 
@@ -119,6 +119,25 @@ uv run --python 3.12 --no-project python tools/importer/manual_copy.py CU \
 - **The capture** is of that very link, in an archive listed under [`[[manual.archives]]`](../import.toml), in the form that `capture_url` takes. For one in Common Crawl, `--warc-file`, `--warc-offset` and `--warc-length` give the place of its record, as for the raw copy workflow. The person finds the capture: the command searches no archive.
 - **What it refuses**, with nothing kept: a link that is not as above, before any request; an archive that gives another capture than the one asked for, as the Wayback Machine does by a redirect; a record of another page or time, of an answer other than 200, or of a part of the page; an empty file; and whatever [fetching](#fetching) refuses.
 - **What it prints.** The front matter's fields `publisher`, `url`, `retrieved`, `tier`, `licence`, `verification`, `raw_sha256`, `fetched_at`, `capture` and `capture_url`; then `taken_from`, `bytes` and `evidence_key`, which say where the file came from, its size, and its key in the store, read back from there. A page of a secondary publisher gives `tier: secondary`, and whether its copy may be used is still for the person to settle, by [the contract's rule](../../schemas/README.md#a-text-from-a-secondary-publisher).
+
+### Compare the words with a PDF file
+
+[`manual_compare.py`](manual_compare.py) compares snapshot files with the PDF file that their `raw_sha256` names in the evidence store.
+
+```sh
+uv run --script tools/importer/manual_compare.py --store local:../evidence \
+  CU/goc-2019-406-ex5/articulo-1@2019-04-10.es.md
+```
+
+- **What it shows.** For each snapshot, the pages of the nearest passage, counted from the file's first page, each place where the words differ, and the PDF's words right before and after the passage. The exit status is 0 when no words differ but for running heads, 1 when some do, and 2 when it cannot compare.
+- **What is no difference.** White space, as in [the matching form](../text/README.md#the-matching-form). A hyphen at the end of a line inside a word is taken as the snapshot writes the word, since the file does not always say whether it belongs there. A running head is printed, and not counted as a difference: words that stand at the same place near the start or the end of at least a quarter of the file's other pages, whatever their numbers.
+- **What it cannot show.** Whether a snapshot starts and ends where the provision does, which the words before and after help to see; paragraphs; and anything that is not in the file's text layer, which can itself differ from what the page prints. A file of scanned pages has none, and is refused. So "same words" does not replace reading the page.
+- **Its library.** It reads PDF files with [pypdfium2](https://pypi.org/project/pypdfium2/), pinned in the script and, with the hash of each file, in `manual_compare.py.lock`. `uv run --script` installs it for this script alone. After a change of the version, `uv lock --script tools/importer/manual_compare.py` writes the lock again. The test that reads a real PDF file is skipped where the library is not installed, as in CI. To run it:
+
+  ```sh
+  uv run --python 3.12 --no-project --with pypdfium2==5.15.2 \
+    python -m unittest discover -s tools/importer/tests -p test_manual_compare.py
+  ```
 
 ## What an import does
 
@@ -448,5 +467,5 @@ The agency holds these norms, which texts cells have gaps for, only in ways the 
 - The tests show the import refusing a link off the approved list, a redirect off the list, an oversized response, a page in the gzip coding and a second import of a version with another text, and undoing what it wrote when the mirror's checks refuse it. They show the cut entry it adds, and none when the latest one of the raw copy lists the same, and a version next to a file taken down that held its text left out, with its reason. They show a note entry for each wording read, another when a later page gives a held wording other notes, none for a marker or a first publication, notes without text once a file of the provision is taken down, and the notes command reading the wordings held from the store, once.
 - The collection's tests show a run recording each norm without a snapshot file, with the norm entry an import writes; a second run fetching only what the list says changed, and recording only the pages that did; a recorded norm cut later from the store into the same files, byte for byte, as a fresh import; and a run going on past a norm it cannot record, stopping after five refusals in a row or when its time is up, and undoing what the checks refuse.
 - The workflow's two steps are tested with a git checkout and a fake GitHub API: a dry run without the settings, a pull request with them, and a result holding anything but new snapshot files and manifest files refused before any call.
-- The tests of the help for a manual import show the raw copy taken from each archive, with no request to the publisher, and each refusal, with nothing kept.
+- The tests of the help for a manual import show the raw copy taken from each archive, with no request to the publisher, and each refusal, with nothing kept. They compare made-up pages with snapshots that have the same words, other words, words missing at an end, running heads and hyphens at line ends.
 - The raw copy workflow's tests show it keeping the bytes of a capture from each listed archive, one of them out of a made-up WARC record, and the file of a capture made in the gzip coding: unpacked from the Wayback Machine's bytes, and as Common Crawl's record holds it. They show it refusing a digest that `main` does not name, one that only a fetched snapshot names, an archive off the list, bytes with another digest, bytes in the gzip coding that are not one whole file or hold another file, and a file that unpacks past the size limit, with nothing stored, and leaving a copy that the store holds as it is.
