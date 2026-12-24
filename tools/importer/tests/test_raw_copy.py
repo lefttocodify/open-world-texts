@@ -34,6 +34,7 @@ CRAWL = (
     "https://index.commoncrawl.org/CC-MAIN-2026-50-index"
     f"?output=json&from=20261209090000&to=20261209090000&url={PAGE}"
 )
+CUT_SHA256 = store.digest(b"the raw copy that the import was cut from")
 COPY = "https://news.example/a.pdf"
 """A copy at an address that a maintainer gives by hand."""
 WARC = "crawl-data/CC-MAIN-2026-50/segments/1/warc/a-00001.warc.gz"
@@ -302,6 +303,87 @@ class Keep(unittest.TestCase):
             with self.subTest(name), self.assertRaisesRegex(raw_copy.RawCopyError, message):
                 self.give(raw_sha256=asked)
         self.assert_nothing_done()
+
+    def relate(self, related: str = RAW_SHA256, **fields: object) -> None:
+        """Name a file in related only, in the norm entry of an import by hand, or otherwise."""
+        cut = {"verification": "manual", "raw_sha256": CUT_SHA256, "norm": "ZZ-ACT-2025-7"}
+        importer_fixtures.write_entries(self.mirror, {**cut, **fields})
+        record = {
+            "norm": "ZZ-CORRECTION-2025-9",
+            "url": PAGE,
+            "raw_sha256": related,
+            "fetched_at": "2026-12-09T09:00:00Z",
+        }
+        entry = {"norm": "ZZ-ACT-2025-7", "raw_sha256": CUT_SHA256, "first_published": True}
+        importer_fixtures.write_norms(self.mirror, {}, {**entry, "related": [record]})
+
+    def test_a_file_that_only_related_names_is_kept_from_an_address(self) -> None:
+        self.relate()
+        self.site = Site({COPY: Response(body=RAW)})
+        self.assertEqual(
+            raw_copy.summary(self.give()),
+            [
+                "raw copy that the entry of ZZ-ACT-2025-7 names in related",
+                f"  taken from {COPY}, an address given by hand",
+                f"  stored in {self.store.name}",
+                READ_BACK,
+            ],
+        )
+        self.assertEqual(self.store.get(RAW_SHA256), RAW)
+        with mock.patch.object(store.LocalStore, "put", side_effect=AssertionError):
+            held = raw_copy.summary(self.give())
+        self.assertIn(f"  {self.store.name} holds it already, so nothing was stored", held)
+
+    def test_a_file_that_only_related_names_is_refused_without_an_address(self) -> None:
+        self.relate()
+        for place in (None, self.place):
+            with (
+                self.subTest(place),
+                self.assertRaisesRegex(raw_copy.RawCopyError, "give the address of a copy"),
+            ):
+                self.keep(place)
+        self.assert_nothing_done()
+
+    def test_a_file_at_an_address_with_another_hash_than_related_names_is_refused(self) -> None:
+        self.relate()
+        self.site = Site({COPY: Response(body=OTHER)})
+        with self.assertRaisesRegex(raw_copy.RawCopyError, "so nothing is stored"):
+            self.give()
+        self.assertFalse(self.evidence.exists())
+
+    def test_a_file_that_no_manual_import_on_main_names_in_related_is_refused(self) -> None:
+        self.site = Site({COPY: Response(body=RAW)})
+        for name, related, fields in (
+            ("named nowhere", store.digest(OTHER), {}),
+            ("the norm's snapshots were fetched", RAW_SHA256, {"verification": "fetched"}),
+            ("the snapshot is of another norm", RAW_SHA256, {"norm": "ZZ-ACT-2025-8"}),
+            ("the snapshot is of another raw copy", RAW_SHA256, {"raw_sha256": "0" * 64}),
+        ):
+            self.relate(related, **fields)
+            for run in (self.keep, self.give):
+                with (
+                    self.subTest(name, run=run.__name__),
+                    self.assertRaisesRegex(raw_copy.RawCopyError, "names it in related"),
+                ):
+                    run()
+        self.assert_nothing_done()
+
+    def test_a_file_that_only_an_open_pull_request_names_in_related_is_refused(self) -> None:
+        main = self.mirror
+        self.mirror = importer_fixtures.mirror(main.parent / "branch")
+        self.relate()
+        self.mirror = main
+        self.site = Site({COPY: Response(body=RAW)})
+        for run in (self.keep, self.give):
+            with (
+                self.subTest(run.__name__),
+                self.assertRaisesRegex(raw_copy.RawCopyError, "names it in related"),
+            ):
+                run()
+        self.assert_nothing_done()
+        workflow = (importer_fixtures.ROOT / ".github/workflows/raw-copy.yml").read_text("utf-8")
+        self.assertIn("if: github.ref == 'refs/heads/main'", workflow)
+        self.assertNotIn(" ref:", workflow)
 
     def test_a_held_copy_with_other_bytes_fails_the_run_and_is_not_replaced(self) -> None:
         self.name()

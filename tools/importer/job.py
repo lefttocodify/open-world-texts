@@ -652,7 +652,7 @@ def read_copy(
     Returns:
         The raw copy's SHA-256; where the record of its capture is, for a
         capture that its archive keeps in a WARC file; and the address of a
-        copy, for an import that links no capture.
+        copy, for an import that links no capture for it.
 
     Raises:
         JobError: the run was not started by hand, the record's place is not

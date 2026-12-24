@@ -6,10 +6,12 @@ raw copy workflow takes the file from that capture again and keeps it: the
 capture's original bytes, with a gzip content coding that the archive gives
 undone, within the size limit. The digest decides: the run keeps the file only
 when its SHA-256 is the raw_sha256 of a snapshot on main whose verification is
-manual. It never changes a copy that the store holds. Where those snapshots
-link no capture, a maintainer can give the address of a copy by hand, and the
-digest decides before the store is asked anything. job.py runs it, and
-README.md says when and how a maintainer starts it.
+manual, or one that the norm entry of such an import names in related, for a
+publication of another norm that the person read. It never changes a copy that
+the store holds. Where those snapshots link no capture, as an entry in related
+never does, a maintainer gives the address of a copy by hand, and the digest
+decides before the store is asked anything. job.py runs it, and README.md says
+when and how a maintainer starts it.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from __future__ import annotations
 import json
 import sys
 import zlib
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -71,6 +73,8 @@ class Kept:
 
     capture: Capture | None
     """The capture that the import links; None when the run was given an address by hand."""
+    related_to: str | None
+    """The norm whose entry alone names the raw copy, in related; None when a snapshot names it."""
     source: str | None
     """Where the run took the bytes from; None when the store held the copy already."""
     store: str
@@ -78,22 +82,46 @@ class Kept:
     raw_sha256: str
 
 
+def _entries(mirror: Path, kind: str) -> Iterator[dict[str, object]]:
+    """Yield the manifest's entries of one kind, snapshots or norms, of every jurisdiction."""
+    for path in sorted((mirror / layout.MANIFEST_FOLDER).glob(f"*/{kind}/*.jsonl")):
+        yield from map(json.loads, path.read_text(encoding="utf-8").splitlines())
+
+
 def _named(mirror: Path, raw_sha256: str) -> list[dict[str, object]]:
-    """Return the manifest's entries of the manual imports' snapshots that name a raw copy.
+    """Return the manifest's entries of the manual imports' snapshots that name a raw copy."""
+    return [
+        entry
+        for entry in _entries(mirror, "snapshots")
+        if entry["raw_sha256"] == raw_sha256 and entry["verification"] == "manual"
+    ]
+
+
+def _related_to(mirror: Path, raw_sha256: str) -> str:
+    """Return the norm of a manual import whose entry names a raw copy in related.
+
+    An entry is of a manual import when a snapshot whose verification is
+    manual is of the same norm and was cut from the entry's own raw copy.
 
     Raises:
         RawCopyError: there is none.
     """
-    named = [
-        entry
-        for path in sorted((mirror / layout.MANIFEST_FOLDER).glob("*/snapshots/*.jsonl"))
-        for entry in map(json.loads, path.read_text(encoding="utf-8").splitlines())
-        if entry["raw_sha256"] == raw_sha256 and entry["verification"] == "manual"
-    ]
-    if not named:
-        message = f"no snapshot with verification: manual names the raw copy {raw_sha256!r}"
-        raise RawCopyError(message)
-    return named
+    for norm in _entries(mirror, "norms"):
+        related = norm.get("related")
+        listed = related if isinstance(related, list) else []
+        if not any(record["raw_sha256"] == raw_sha256 for record in listed):
+            continue
+        cut = _named(mirror, str(norm["raw_sha256"]))
+        if any(
+            (entry["jurisdiction"], entry["norm"]) == (norm["jurisdiction"], norm["norm"])
+            for entry in cut
+        ):
+            return str(norm["norm"])
+    message = (
+        f"no snapshot with verification: manual names the raw copy {raw_sha256!r}, "
+        "and no norm entry of a manual import names it in related"
+    )
+    raise RawCopyError(message)
 
 
 def _check_digest(data: bytes, raw_sha256: str, source: str) -> None:
@@ -125,8 +153,15 @@ def find(mirror: Path, raw_sha256: str) -> Capture:
             none of those links a capture in an archive listed for manual
             imports.
     """
+    named = _named(mirror, raw_sha256)
+    if not named:
+        message = (
+            f"only the entry of {_related_to(mirror, raw_sha256)} names the raw copy "
+            f"{raw_sha256}, in related, which links no capture: give the address of a copy"
+        )
+        raise RawCopyError(message)
     known = archives.load(mirror)
-    for entry in _named(mirror, raw_sha256):
+    for entry in named:
         capture = capture_of(known, str(entry["capture_url"]), str(entry["url"]))
         if capture is not None:
             return capture
@@ -248,7 +283,7 @@ def keep(
         _check_digest(data, raw_sha256, source)
         into.put(data)
     held = into.get(raw_sha256)
-    return Kept(capture, source, into.name, len(held), store.digest(held))
+    return Kept(capture, None, source, into.name, len(held), store.digest(held))
 
 
 def keep_from(
@@ -260,26 +295,33 @@ def keep_from(
 ) -> Kept:
     """Keep a raw copy whose snapshots link no capture, from an address given by hand.
 
-    The address is not trusted, so nothing is asked of the store before the
-    bytes are known to be the raw copy. They are not opened or unpacked.
+    A raw copy that no snapshot names, but that the norm entry of a manual
+    import names in related, is kept in the same way, since related never
+    links a capture. The address is not trusted, so nothing is asked of the
+    store before the bytes are known to be the raw copy. They are not opened
+    or unpacked.
 
     Args:
         mirror: a checkout of main.
-        raw_sha256: the raw copy, as the snapshots of the import name it.
+        raw_sha256: the raw copy, as the snapshots of the import or its norm
+            entry's related name it.
         address: an https link to a copy.
         into: the evidence store.
         opener: opens a connection to a host; tests pass a fake one.
 
     Raises:
-        RawCopyError: no snapshot of a manual import names the raw copy, one
-            of them links a capture, or the file has another SHA-256.
+        RawCopyError: no snapshot or norm entry of a manual import names the
+            raw copy, a snapshot that does links a capture, or the file has
+            another SHA-256.
         fetch.FetchError: the address, or one it redirects to, is not https
             or does not give a file within the limits.
         store.StoreError: the store cannot keep the copy or give it back.
     """
-    if any(entry["capture_url"] is not None for entry in _named(mirror, raw_sha256)):
+    named = _named(mirror, raw_sha256)
+    if any(entry["capture_url"] is not None for entry in named):
         message = f"a snapshot of the raw copy {raw_sha256} links a capture, so give no address"
         raise RawCopyError(message)
+    related_to = None if named else _related_to(mirror, raw_sha256)
     page = fetch.fetch(address, None, fetch.load_limits(mirror), None, opener)
     _check_digest(page.data, raw_sha256, page.url)
     source = None
@@ -287,13 +329,15 @@ def keep_from(
         source = f"{page.url}, an address given by hand"
         into.put(page.data)
     held = into.get(raw_sha256)
-    return Kept(None, source, into.name, len(held), store.digest(held))
+    return Kept(None, related_to, source, into.name, len(held), store.digest(held))
 
 
 def summary(kept: Kept) -> list[str]:
     """Say what a run did, in lines of text."""
     title = "raw copy whose snapshots link no capture"
     nothing = "nothing was stored"
+    if kept.related_to is not None:
+        title = f"raw copy that the entry of {kept.related_to} names in related"
     if kept.capture is not None:
         title = f"raw copy of the capture {kept.capture.url}"
         nothing = "nothing was fetched or stored"
