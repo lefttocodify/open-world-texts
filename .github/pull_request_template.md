@@ -1,6 +1,6 @@
 # Text
 
-<!-- A text pull request adds law text and nothing else: new snapshot files, new norm entries, and the manifest written by `python tools/mirror manifest`. It changes, renames or removes no snapshot file and no norm entry. A change to the contract, the tools, CI or the documents is maintenance: replace this template with what it changes and how it was checked. -->
+<!-- A text pull request adds law text and nothing else: new snapshot files, new norm entries, and the manifest written by `python tools/mirror manifest`. It changes, renames or removes no snapshot file and no norm entry, except that a wording may take the place of a marker. A change to the contract, the tools, CI or the documents is maintenance: replace this template with what it changes and how it was checked. -->
 
 ## Source
 
