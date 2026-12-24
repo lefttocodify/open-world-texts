@@ -6,7 +6,9 @@ raw copy workflow takes the file from that capture again and keeps it: the
 capture's original bytes, with a gzip content coding that the archive gives
 undone, within the size limit. The digest decides: the run keeps the file only
 when its SHA-256 is the raw_sha256 of a snapshot on main whose verification is
-manual. It never changes a copy that the store holds. job.py runs it, and
+manual. It never changes a copy that the store holds. Where those snapshots
+link no capture, a maintainer can give the address of a copy by hand, and the
+digest decides before the store is asked anything. job.py runs it, and
 README.md says when and how a maintainer starts it.
 """
 
@@ -62,12 +64,45 @@ class Capture:
 class Kept:
     """A raw copy that the evidence store holds at the end of a run, as the run read it back."""
 
-    capture: Capture
+    capture: Capture | None
+    """The capture that the import links; None when the run was given an address by hand."""
     source: str | None
     """Where the run took the bytes from; None when the store held the copy already."""
     store: str
     size: int
     raw_sha256: str
+
+
+def _named(mirror: Path, raw_sha256: str) -> list[dict[str, object]]:
+    """Return the manifest's entries of the manual imports' snapshots that name a raw copy.
+
+    Raises:
+        RawCopyError: there is none.
+    """
+    named = [
+        entry
+        for path in sorted((mirror / layout.MANIFEST_FOLDER).glob("*/snapshots/*.jsonl"))
+        for entry in map(json.loads, path.read_text(encoding="utf-8").splitlines())
+        if entry["raw_sha256"] == raw_sha256 and entry["verification"] == "manual"
+    ]
+    if not named:
+        message = f"no snapshot with verification: manual names the raw copy {raw_sha256!r}"
+        raise RawCopyError(message)
+    return named
+
+
+def _check_digest(data: bytes, raw_sha256: str, source: str) -> None:
+    """Refuse bytes that are not the raw copy.
+
+    Raises:
+        RawCopyError: they have another SHA-256.
+    """
+    if store.digest(data) != raw_sha256:
+        message = (
+            f"{source}: the SHA-256 of the file is {store.digest(data)}, "
+            f"not {raw_sha256}, so nothing is stored"
+        )
+        raise RawCopyError(message)
 
 
 def find(mirror: Path, raw_sha256: str) -> Capture:
@@ -79,16 +114,7 @@ def find(mirror: Path, raw_sha256: str) -> Capture:
             imports.
     """
     known = archives.load(mirror)
-    named = [
-        entry
-        for path in sorted((mirror / layout.MANIFEST_FOLDER).glob("*/snapshots/*.jsonl"))
-        for entry in map(json.loads, path.read_text(encoding="utf-8").splitlines())
-        if entry["raw_sha256"] == raw_sha256 and entry["verification"] == "manual"
-    ]
-    if not named:
-        message = f"no snapshot with verification: manual names the raw copy {raw_sha256!r}"
-        raise RawCopyError(message)
-    for entry in named:
+    for entry in _named(mirror, raw_sha256):
         link = str(entry["capture_url"])
         bytes_url = archives.bytes_link(known, link, str(entry["url"]))
         if bytes_url is not None:
@@ -196,25 +222,64 @@ def keep(
     source = None
     if not into.has(raw_sha256):
         source, data = take(capture, place, fetch.load_limits(mirror), opener)
-        if store.digest(data) != raw_sha256:
-            message = (
-                f"{source}: the SHA-256 of the capture's file is {store.digest(data)}, "
-                f"not {raw_sha256}, so nothing is stored"
-            )
-            raise RawCopyError(message)
+        _check_digest(data, raw_sha256, source)
         into.put(data)
     held = into.get(raw_sha256)
     return Kept(capture, source, into.name, len(held), store.digest(held))
 
 
+def keep_from(
+    mirror: Path,
+    raw_sha256: str,
+    address: str,
+    into: store.Store,
+    opener: fetch.Connect = fetch.connect,
+) -> Kept:
+    """Keep a raw copy whose snapshots link no capture, from an address given by hand.
+
+    The address is not trusted, so nothing is asked of the store before the
+    bytes are known to be the raw copy. They are not opened or unpacked.
+
+    Args:
+        mirror: a checkout of main.
+        raw_sha256: the raw copy, as the snapshots of the import name it.
+        address: an https link to a copy.
+        into: the evidence store.
+        opener: opens a connection to a host; tests pass a fake one.
+
+    Raises:
+        RawCopyError: no snapshot of a manual import names the raw copy, one
+            of them links a capture, or the file has another SHA-256.
+        fetch.FetchError: the address, or one it redirects to, is not https
+            or does not give a file within the limits.
+        store.StoreError: the store cannot keep the copy or give it back.
+    """
+    if any(entry["capture_url"] is not None for entry in _named(mirror, raw_sha256)):
+        message = f"a snapshot of the raw copy {raw_sha256} links a capture, so give no address"
+        raise RawCopyError(message)
+    page = fetch.fetch(address, None, fetch.load_limits(mirror), None, opener)
+    _check_digest(page.data, raw_sha256, page.url)
+    source = None
+    if not into.has(raw_sha256):
+        source = f"{page.url}, an address given by hand"
+        into.put(page.data)
+    held = into.get(raw_sha256)
+    return Kept(None, source, into.name, len(held), store.digest(held))
+
+
 def summary(kept: Kept) -> list[str]:
     """Say what a run did, in lines of text."""
+    title = "raw copy whose snapshots link no capture"
+    nothing = "nothing was stored"
+    if kept.capture is not None:
+        title = f"raw copy of the capture {kept.capture.url}"
+        nothing = "nothing was fetched or stored"
     if kept.source is None:
-        done = [f"  {kept.store} holds it already, so nothing was fetched or stored"]
+        done = [f"  {kept.store} holds it already, so {nothing}"]
     else:
         done = [f"  taken from {kept.source}", f"  stored in {kept.store}"]
     return [
-        f"raw copy of the capture {kept.capture.url}",
+        title,
         *done,
         f"  read back: key {store.object_key(kept.raw_sha256)}, {kept.size} bytes, "
         f"SHA-256 {kept.raw_sha256}",

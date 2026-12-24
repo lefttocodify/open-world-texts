@@ -82,7 +82,8 @@ A person who imports a text by hand can take its raw copy from [a web archive's 
 - **When.** Once the text is on `main`, one run for each raw copy that its snapshots name and the store does not hold yet.
 - **Starting it.** A maintainer starts it by hand, from the repository's Actions tab or as below, with the `raw_sha256` of the snapshots. For a capture in Common Crawl, the run also takes the place of the capture's record, which the link in `capture_url` answers with: `warc_file` is its `filename`, `warc_offset` its `offset` and `warc_length` its `length`. Only the workflow on `main` runs.
 - **What it keeps.** Only a file whose SHA-256 is the `raw_sha256` of a snapshot on `main` whose `verification` is `manual`. It comes from the capture that this snapshot links, in an archive listed under `[[manual.archives]]` in [`tools/import.toml`](../import.toml), where `bytes_url` is the form of the link to a capture's original bytes. The file is those bytes with any content coding that the archive recorded undone, as [the raw copy](../../schemas/README.md#a-raw-copy-from-a-web-archive) is. Where the Wayback Machine gives them in the gzip coding, the run unpacks them, within the size limit of [fetching](#fetching), and it refuses any other coding. A record in Common Crawl holds the file already, since the crawler undoes the coding before it writes the record. Anything else fails the run, and nothing is stored.
-- **Only added.** If the store holds the raw copy already, the run fetches nothing and stores nothing, and says so.
+- **Where the snapshots link no capture.** The run takes the `address` of a copy, which the maintainer gives, and keeps the file on the same condition: its SHA-256 is the `raw_sha256` of those snapshots. The run checks that before it asks the store anything. The address and every redirect must be https, the limits of [fetching](#fetching) hold, on any domain, and the file is not opened or unpacked. The log says that the address was given by hand. The snapshots do not change: they go on naming the publisher that the text came from. Where a snapshot links a capture, the run refuses an address.
+- **Only added.** If the store holds the raw copy already, the run stores nothing, and says so. It fetches nothing either, unless it was given an address.
 - **Read back.** Either way, the run ends by reading the raw copy back from the store. Its log and its summary give the key, the size and the SHA-256 of what came back. Anyone can then fetch the raw copy at the store's [public address](../store/README.md#settings).
 - **The environment `evidence`.** The job runs in it, with the store's three secrets that [the import](#the-import-workflow) uses. Without them the run fails: it has no dry run.
 
@@ -93,6 +94,9 @@ gh workflow run raw-copy.yml -f raw_sha256=<raw_sha256>
 # A capture in Common Crawl.
 gh workflow run raw-copy.yml -f raw_sha256=<raw_sha256> \
   -f warc_file=<filename> -f warc_offset=<offset> -f warc_length=<length>
+
+# A copy at an address, where the snapshots link no capture.
+gh workflow run raw-copy.yml -f raw_sha256=<raw_sha256> -f address=<https address>
 ```
 
 ## What an import does

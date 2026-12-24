@@ -76,6 +76,8 @@ WARC_FILE_RE = re.compile(r"[A-Za-z0-9._/-]+")
 """The path of a WARC file in its archive, as a run started by hand is given it."""
 WARC_NUMBER_RE = re.compile(r"[0-9]{1,12}")
 """Where a record starts in its WARC file, or its length, in bytes, as a run is given it."""
+ADDRESS_RE = re.compile(r"https://[!-~]+")
+"""The address of a copy, as a run is given it: https, on one line, with no spaces."""
 COLLECTION_MINUTES = 40
 """A run of the collection workflow takes no further norm after this many minutes."""
 SHARD_RE = re.compile(
@@ -642,16 +644,19 @@ def collect(
     return 0
 
 
-def read_copy(event_name: str, event: Mapping[str, object]) -> tuple[str, raw_copy.Place | None]:
+def read_copy(
+    event_name: str, event: Mapping[str, object]
+) -> tuple[str, raw_copy.Place | None, str | None]:
     """Read what a run of the raw copy workflow was asked to keep, from the workflow's inputs.
 
     Returns:
-        The raw copy's SHA-256, and where the record of its capture is, for a
-        capture that its archive keeps in a WARC file.
+        The raw copy's SHA-256; where the record of its capture is, for a
+        capture that its archive keeps in a WARC file; and the address of a
+        copy, for an import that links no capture.
 
     Raises:
-        JobError: the run was not started by hand, or the record's place is
-            not given whole.
+        JobError: the run was not started by hand, the record's place is not
+            given whole, or the address is not https or comes with a place.
     """
     if event_name != "workflow_dispatch":
         message = f"the raw copy workflow does not run on {event_name!r}"
@@ -662,8 +667,12 @@ def read_copy(event_name: str, event: Mapping[str, object]) -> tuple[str, raw_co
     file, offset, length = (
         _text(inputs.get(name)) for name in ("warc_file", "warc_offset", "warc_length")
     )
+    address = _text(inputs.get("address"))
+    if address and (file or offset or length or not ADDRESS_RE.fullmatch(address)):
+        message = "address is one https link, given without the place of a record"
+        raise JobError(message)
     if not (file or offset or length):
-        return raw_sha256, None
+        return raw_sha256, None, address or None
     numbers = WARC_NUMBER_RE.fullmatch(offset) and WARC_NUMBER_RE.fullmatch(length)
     if not (WARC_FILE_RE.fullmatch(file) and numbers):
         message = (
@@ -671,7 +680,7 @@ def read_copy(event_name: str, event: Mapping[str, object]) -> tuple[str, raw_co
             "whole numbers"
         )
         raise JobError(message)
-    return raw_sha256, raw_copy.Place(file, range(int(offset), int(offset) + int(length)))
+    return raw_sha256, raw_copy.Place(file, range(int(offset), int(offset) + int(length))), None
 
 
 def copy(
@@ -680,14 +689,18 @@ def copy(
     """Keep the raw copy of a manual import in the evidence store, and say what it reads back.
 
     Raises:
-        JobError and the errors of raw_copy.keep: the request or the copy is
-            refused, and nothing is stored.
+        JobError and the errors of raw_copy.keep and keep_from: the request or
+            the copy is refused, and nothing is stored.
         store.StoreError: the store cannot be used.
     """
     event = json.loads(Path(environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
-    raw_sha256, place = read_copy(environ.get("GITHUB_EVENT_NAME", ""), event)
+    raw_sha256, place, address = read_copy(environ.get("GITHUB_EVENT_NAME", ""), event)
     into = evidence.open_store(spec, mirror, environ)
-    lines = raw_copy.summary(raw_copy.keep(mirror, raw_sha256, place, into, opener))
+    if address is None:
+        kept = raw_copy.keep(mirror, raw_sha256, place, into, opener)
+    else:
+        kept = raw_copy.keep_from(mirror, raw_sha256, address, into, opener)
+    lines = raw_copy.summary(kept)
     _append(
         environ.get("GITHUB_STEP_SUMMARY"),
         "## Raw copy\n\n```text\n" + "\n".join(lines) + "\n```\n",

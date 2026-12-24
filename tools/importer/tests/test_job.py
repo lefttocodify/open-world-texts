@@ -544,6 +544,7 @@ class Collect(Run):
 
 PDF = b"%PDF-1.7 made up\n%%EOF\n"
 PDF_SHA256 = store.digest(PDF)
+COPY = "https://news.example/a.pdf"
 PLACE = {"warc_file": "crawl-data/a_1.warc.gz", "warc_offset": "700", "warc_length": "50"}
 
 
@@ -579,10 +580,11 @@ class Copy(Run):
     def test_the_inputs_name_the_raw_copy_and_the_place_of_its_record(self) -> None:
         place = raw_copy.Place("crawl-data/a_1.warc.gz", range(700, 750))
         for event, wanted in (
-            (kept(f" {PDF_SHA256} "), (PDF_SHA256, None)),
-            (kept(**PLACE), (PDF_SHA256, place)),
-            ({"inputs": {"raw_sha256": PDF_SHA256}}, (PDF_SHA256, None)),
-            ({"inputs": None}, ("", None)),
+            (kept(f" {PDF_SHA256} "), (PDF_SHA256, None, None)),
+            (kept(**PLACE), (PDF_SHA256, place, None)),
+            (kept(address=COPY), (PDF_SHA256, None, COPY)),
+            ({"inputs": {"raw_sha256": PDF_SHA256}}, (PDF_SHA256, None, None)),
+            ({"inputs": None}, ("", None, None)),
         ):
             with self.subTest(event):
                 self.assertEqual(job.read_copy("workflow_dispatch", event), wanted)
@@ -600,6 +602,27 @@ class Copy(Run):
                 job.read_copy("workflow_dispatch", kept(**{**PLACE, **wrong}))
         with self.assertRaisesRegex(job.JobError, "does not run on 'push'"):
             job.read_copy("push", kept())
+
+    def test_an_address_that_is_not_one_https_link_alone_is_refused(self) -> None:
+        for wrong in (
+            {"address": "http://news.example/a.pdf"},
+            {"address": f"{COPY}\n::notice::a line"},
+            {"address": f"{COPY} {COPY}"},
+            {"address": COPY, **PLACE},
+        ):
+            with self.subTest(wrong), self.assertRaisesRegex(job.JobError, "one https link"):
+                job.read_copy("workflow_dispatch", kept(**wrong))
+
+    def test_a_run_given_an_address_keeps_the_copy_and_says_so(self) -> None:
+        manual = {"verification": "manual", "raw_sha256": PDF_SHA256, "capture_url": None}
+        importer_fixtures.write_entries(self.mirror, manual)
+        self.site = Site({COPY: Response(body=PDF)})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            event = self.environ(kept(address=COPY))
+            job.copy(self.mirror, f"local:{self.evidence}", event, self.site.open)
+        self.assertEqual(store.LocalStore(self.evidence).get(PDF_SHA256), PDF)
+        self.assertIn(f"taken from {COPY}, an address given by hand\n", out.getvalue())
 
     def test_a_refused_copy_fails_the_run_and_says_why(self) -> None:
         for spec, asked, message in (
