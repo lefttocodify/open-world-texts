@@ -107,6 +107,68 @@ class Snapshots(AppendOnlyTest):
         )
 
 
+class Markers(AppendOnlyTest):
+    """A marker gives its place to a wording, and to nothing else."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.marker = fixtures.snapshot(b"", version="2026-06-01", status="not-held", title=None)
+        fixtures.write(self.root, LATER, self.marker)
+        self.base = fixtures.commit(self.root, "feat: add a marker")
+
+    def test_a_wording_takes_the_place_of_a_marker(self) -> None:
+        wording = fixtures.snapshot(b"1. Example\n\nFound later.\n", version="2026-06-01")
+        fixtures.write(self.root, LATER, wording)
+        self.assertEqual(self.check(), [])
+
+    def test_the_wording_that_took_its_place_never_changes(self) -> None:
+        for text in (b"Found later.\n", b"Found again.\n"):
+            fixtures.write(self.root, LATER, fixtures.snapshot(text, version="2026-06-01"))
+            fixtures.commit(self.root, "feat: write a wording")
+        fixtures.write(self.root, LATER, self.marker)
+        problems = self.check()
+        self.assertEqual(len(problems), 2, problems)
+        for problem in problems:
+            self.assertTrue(problem.endswith(f"{LATER}: changed"), problem)
+
+    def test_any_other_change_of_a_marker_is_rejected(self) -> None:
+        text = b"Found later.\n"
+        for name, data in {
+            "another marker": fixtures.snapshot(
+                b"", version="2026-06-01", status="not-held", title=None, gazette=None, rank="act"
+            ),
+            "a wording without a text": fixtures.snapshot(b"", version="2026-06-01"),
+            "a marker with a text": fixtures.snapshot(
+                text, version="2026-06-01", status="not-held", title=None
+            ),
+            "another version": fixtures.snapshot(text, version="2026-06-02"),
+            "another provision": fixtures.snapshot(
+                text, version="2026-06-01", provision="example-act/2"
+            ),
+            "another language": fixtures.snapshot(text, version="2026-06-01", language="fr"),
+            "front matter that cannot be read": b"---\nstatus in-force\n---\nFound later.\n",
+            "no front matter": text,
+        }.items():
+            with self.subTest(name=name):
+                self.git("reset", "-q", "--hard", self.base)
+                fixtures.write(self.root, LATER, data)
+                self.assert_one_problem(self.check(), f"{LATER}: changed")
+
+    def test_a_marker_is_not_removed_or_renamed(self) -> None:
+        self.git("rm", "-q", LATER)
+        self.assert_one_problem(self.check(), f"{LATER}: removed")
+        self.git("reset", "-q", "--hard", self.base)
+        moved = "ZZ/example-act/1@2026-07-01.en.md"
+        self.git("mv", LATER, moved)
+        self.assert_one_problem(self.check(), f"{LATER}: renamed to {moved}")
+
+    def test_a_marker_does_not_take_the_place_of_a_wording(self) -> None:
+        fixtures.write(
+            self.root, fixtures.PATH, fixtures.snapshot(b"", status="not-held", title=None)
+        )
+        self.assert_one_problem(self.check(), f"{fixtures.PATH}: changed")
+
+
 class NormEntries(AppendOnlyTest):
     def test_an_added_entry_is_accepted(self) -> None:
         later = fixtures.norm_line(fetched_at="2027-01-01T00:00:00Z", raw_sha256="1" * 64)

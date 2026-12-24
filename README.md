@@ -39,7 +39,9 @@ Text arrives in pull requests, and only from a publisher that the main repositor
 
 Once a snapshot file is on `main`, it is never changed, renamed or removed, and neither is a norm entry, a capture entry, a cut entry or a note entry. A new wording is a new file, with a new version date. So a cell that quotes a provision, a version and a language will find the same bytes at every later commit of the mirror, and moving the pin forward never breaks a quote. A web-archive capture that succeeds after the import is a capture entry added beside the snapshot, never a change to it. The `mirror` check rejects a pull request in which any commit changes, renames or removes a snapshot file, a norm entry, a capture entry, a cut entry or a note entry.
 
-The one exception is a takedown: in one commit, a maintainer cuts a file's text out, keeps its front matter with the link, the version and the hash, records the file, the day and the reason in `takedowns.json`, and removes the words of the publisher's notes on that provision from its note entries, as [SECURITY.md](SECURITY.md) says. Git history still holds a text taken down this way.
+There are two exceptions. The first is a takedown: in one commit, a maintainer cuts a file's text out, keeps its front matter with the link, the version and the hash, records the file, the day and the reason in `takedowns.json`, and removes the words of the publisher's notes on that provision from its note entries, as [SECURITY.md](SECURITY.md) says. Git history still holds a text taken down this way.
+
+The second is a [marker](schemas/README.md#markers), a file that says that the mirror holds no wording of a provision from a day. It holds no text, so no quote can break: when the text is found later, the wording can take the marker's place.
 
 ## Consolidated texts are informative
 

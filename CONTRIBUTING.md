@@ -13,7 +13,7 @@ A text pull request adds law text and nothing else:
 - new note entries, which keep the publisher's notes beside each wording;
 - the manifest, written by `python tools/mirror manifest` in the same commit.
 
-It never changes, renames or removes a snapshot file, a norm entry, a capture entry, a cut entry or a note entry. A new wording is a new file with a new version date. Use the [pull request template](.github/pull_request_template.md).
+It never changes, renames or removes a snapshot file, a norm entry, a capture entry, a cut entry or a note entry. A new wording is a new file with a new version date, unless it takes the place of a [marker](schemas/README.md#markers). Use the [pull request template](.github/pull_request_template.md).
 
 Most text comes from the import workflow, so to get a text into the mirror, [ask for a source](https://github.com/lefttocodify/open-world-texts/issues/new?template=request-source.yml) rather than writing the files yourself. A maintainer who accepts the request adds the label `source accepted`, and the workflow opens the pull request. A maintainer imports by hand when the workflow cannot fetch or read a page.
 

@@ -2,12 +2,14 @@
 
 Between two commits, snapshot files, norm entries, capture entries, cut
 entries and note entries may be added, but never changed, renamed or removed.
-There is one exception, a takedown: a commit may cut the text out of a
+There are two exceptions. In a takedown, a commit may cut the text out of a
 snapshot file, keeping its front matter byte for byte, if the same commit adds
 the file to the takedown list; and the same commit may set to null the text of
 each note in the note entries of that file's provision, keeping everything
-else. The list itself only grows. A range of commits is checked one commit at
-a time against its parent, because each commit lands on main as it is.
+else. The list itself only grows. And a wording may take the place of a marker
+of the same provision, version and language, since a marker never held a text.
+A range of commits is checked one commit at a time against its parent, because
+each commit lands on main as it is.
 """
 
 from __future__ import annotations
@@ -107,12 +109,36 @@ def _takes_text_down(old: bytes | None, new: bytes | None) -> bool:
     return bool(text) and new == old[: len(old) - len(text)]
 
 
+def _fills_marker(old: bytes | None, new: bytes | None) -> bool:
+    """Say whether old is a marker and new a wording of its provision, version and language."""
+    if old is None or new is None:
+        return False
+    try:
+        marker, wording = front_matter.split(old), front_matter.split(new)
+    except front_matter.FrontMatterError:
+        return False
+    before, unread = front_matter.parse(marker.front_matter)
+    after, unread_after = front_matter.parse(wording.front_matter)
+    return (
+        not unread
+        and not unread_after
+        and before.get("status") == layout.NOT_HELD
+        and not marker.text
+        and after.get("status") != layout.NOT_HELD
+        and bool(wording.text)
+        and all(
+            before.get(name) == after.get(name) for name in ("provision", "version", "language")
+        )
+    )
+
+
 def _snapshot_problems(
     root: Path, old: str, new: str, changes: Iterable[gitrepo.Change]
 ) -> tuple[list[str], set[str]]:
     """Report every snapshot file that a change touches other than by adding it.
 
-    The one change allowed is a takedown that the same commit records.
+    The changes allowed are a takedown that the same commit records, and a wording
+    that takes the place of a marker.
 
     Returns:
         The problems, and the snapshot files whose text the commit takes down.
@@ -122,7 +148,9 @@ def _snapshot_problems(
     problems: list[str] = []
     if any(takedowns.TAKEDOWNS_FILE in (change.path, change.new_path) for change in changes):
         recorded, problems = _new_takedowns(root, old, new)
-    candidates = sorted(c.path for c in changes if c.status == "M" and c.path in recorded)
+    candidates = sorted(
+        c.path for c in changes if c.status == "M" and snapshots.snapshot_paths([c.path])
+    )
     before = gitrepo.read_files(root, old, candidates)
     after = gitrepo.read_files(root, new, candidates)
     taken_down: set[str] = set()
@@ -135,7 +163,7 @@ def _snapshot_problems(
             before.get(change.path), after.get(change.path)
         ):
             taken_down.add(change.path)
-        else:
+        elif not _fills_marker(before.get(change.path), after.get(change.path)):
             problems.append(f"{change.path}: {WHAT.get(change.status, 'changed')}")
     problems += [
         f"{path}: added to {takedowns.TAKEDOWNS_FILE}, but this commit does not take its "
