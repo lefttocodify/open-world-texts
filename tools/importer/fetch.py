@@ -6,7 +6,8 @@ limit, a fetch that takes longer than the time limit, a body cut short and a
 compressed body are refused, so the bytes kept are always the page itself. A
 part of a file is fetched by the same rules. Only a caller that undoes a
 content coding takes a body in it, as the raw copy workflow does with an
-archive's capture in gzip.
+archive's capture in gzip; and only that workflow, which knows the digest of
+the file it wants, takes a link on any domain.
 """
 
 from __future__ import annotations
@@ -185,7 +186,7 @@ def _body(response: Response, url: str, limits: Limits, deadline: float) -> byte
 
 def fetch(
     url: str,
-    domains: Collection[str],
+    domains: Collection[str] | None,
     limits: Limits,
     accept: str | None = None,
     opener: Connect = connect,
@@ -194,7 +195,8 @@ def fetch(
 
     Args:
         url: the https link to fetch.
-        domains: the approved domains, lowercase.
+        domains: the approved domains, lowercase; None takes any https link, for a caller
+            that knows the digest of the bytes it wants, as the raw copy workflow does.
         limits: how large and how slow the fetch may be, how many redirects
             it follows, and the content codings in which it takes a body.
         accept: the media type to ask for, when the publisher serves several.
@@ -230,7 +232,7 @@ def fetch_part(
 
 def _get(
     url: str,
-    domains: Collection[str],
+    domains: Collection[str] | None,
     limits: Limits,
     headers: Mapping[str, str],
     opener: Connect,
@@ -241,10 +243,11 @@ def _get(
     current = url
     for _ in range(limits.max_redirects + 1):
         host = registry.host_of(current)
-        if host is None or host not in domains:
-            message = (
-                f"{current}: not an https link on an approved domain ({', '.join(sorted(domains))})"
+        if host is None or (domains is not None and host not in domains):
+            approved = (
+                "" if domains is None else f" on an approved domain ({', '.join(sorted(domains))})"
             )
+            message = f"{current}: not an https link{approved}"
             raise FetchError(message)
         parts = urlsplit(current)
         target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")

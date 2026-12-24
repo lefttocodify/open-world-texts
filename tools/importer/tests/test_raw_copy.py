@@ -34,6 +34,8 @@ CRAWL = (
     "https://index.commoncrawl.org/CC-MAIN-2026-50-index"
     f"?output=json&from=20261209090000&to=20261209090000&url={PAGE}"
 )
+COPY = "https://news.example/a.pdf"
+"""A copy at an address that a maintainer gives by hand."""
 WARC = "crawl-data/CC-MAIN-2026-50/segments/1/warc/a-00001.warc.gz"
 WARC_LINK = f"https://data.commoncrawl.org/{WARC}"
 READ_BACK = f"  read back: key sha256/{RAW_SHA256}, {len(RAW)} bytes, SHA-256 {RAW_SHA256}"
@@ -218,6 +220,69 @@ class Keep(unittest.TestCase):
                     ],
                 )
         self.assertEqual(self.site.requests, [])
+
+    def give(self, address: str = COPY, raw_sha256: str = RAW_SHA256) -> raw_copy.Kept:
+        return raw_copy.keep_from(self.mirror, raw_sha256, address, self.store, self.site.open)
+
+    def test_a_copy_at_an_address_is_kept_where_no_snapshot_links_a_capture(self) -> None:
+        self.name(capture_url=None)
+        moved = Response(302, head={"Location": "https://files.example/b.pdf"})
+        self.site = Site({COPY: moved, "https://files.example/b.pdf": Response(body=RAW)})
+        kept = self.give()
+        self.assertEqual(self.store.get(RAW_SHA256), RAW)
+        self.assertEqual([headers for _, _, headers in self.site.requests], [{}, {}])
+        self.assertEqual(
+            raw_copy.summary(kept),
+            [
+                "raw copy whose snapshots link no capture",
+                "  taken from https://files.example/b.pdf, an address given by hand",
+                f"  stored in {self.store.name}",
+                READ_BACK,
+            ],
+        )
+        with mock.patch.object(store.LocalStore, "put", side_effect=AssertionError):
+            held = raw_copy.summary(self.give())
+        self.assertIn(f"  {self.store.name} holds it already, so nothing was stored", held)
+
+    def test_an_address_is_refused_before_the_store_is_asked_anything(self) -> None:
+        self.name(capture_url=None)
+        to_http = Response(302, head={"Location": "http://news.example/a.pdf"})
+        small = fetch.Limits(max_bytes=len(RAW) - 1, timeout=60.0, max_redirects=5)
+        self.store = mock.Mock(spec=store.LocalStore)
+        for name, address, answer, limits, message in (
+            ("wrong hash", COPY, Response(body=OTHER), importer_fixtures.LIMITS, "nothing is"),
+            ("http", "http://news.example/a.pdf", None, importer_fixtures.LIMITS, "not an https"),
+            ("credentials", "https://a:b@news.example/", None, importer_fixtures.LIMITS, "not an"),
+            ("redirect to http", COPY, to_http, importer_fixtures.LIMITS, "not an https"),
+            ("too large", COPY, Response(body=RAW), small, "larger than the limit"),
+            ("in gzip", COPY, Response(body=CODED, head=GZIP), importer_fixtures.LIMITS, "compr"),
+        ):
+            self.site = Site({} if answer is None else {COPY: answer})
+            with (
+                self.subTest(name),
+                mock.patch.object(fetch, "load_limits", return_value=limits),
+                self.assertRaisesRegex((raw_copy.RawCopyError, fetch.FetchError), message),
+            ):
+                self.give(address)
+            self.assertEqual(len(self.site.requests), 0 if answer is None else 1)
+        self.assertEqual(self.store.mock_calls, [])
+
+    def test_an_address_goes_with_a_manual_import_that_links_no_capture_only(self) -> None:
+        self.site = Site({COPY: Response(body=RAW)})
+        for name, fields, asked, message in (
+            ("a capture", {}, RAW_SHA256, "links a capture, so give no address"),
+            ("a hash that main does not name", {"capture_url": None}, "0" * 64, "manual names"),
+            (
+                "a fetched snapshot",
+                {"capture_url": None, "verification": "fetched"},
+                RAW_SHA256,
+                "manual names",
+            ),
+        ):
+            self.name(**fields)
+            with self.subTest(name), self.assertRaisesRegex(raw_copy.RawCopyError, message):
+                self.give(raw_sha256=asked)
+        self.assert_nothing_done()
 
     def test_a_held_copy_with_other_bytes_fails_the_run_and_is_not_replaced(self) -> None:
         self.name()
