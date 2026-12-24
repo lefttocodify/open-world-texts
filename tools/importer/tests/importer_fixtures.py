@@ -172,6 +172,17 @@ def write_entries(folder: Path, *given: Mapping[str, object]) -> None:
     )
 
 
+def write_norms(folder: Path, *given: Mapping[str, object]) -> None:
+    """Write the norm entries of Zedland's manifest, each the example with other values."""
+    example = ROOT / "schemas" / "examples" / "texts-norm-entry.json"
+    fields = json.loads(example.read_text(encoding="utf-8"))
+    path = folder / "manifest" / "ZZ" / "norms" / "00.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        "".join(json.dumps({**fields, **entry}) + "\n" for entry in given), encoding="utf-8"
+    )
+
+
 CRAWLED_PAGE = "https://laws.zz.example/acts/2025/7/en"
 """The page that a made-up record of a capture is of, unless told otherwise."""
 CRAWLED_AT = "2026-12-09T09:00:00Z"

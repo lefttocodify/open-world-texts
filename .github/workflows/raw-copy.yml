@@ -5,8 +5,10 @@
 # snapshots link, unpacking the bytes where the archive gives them in gzip,
 # keeps it only when its SHA-256 is the raw_sha256 that those snapshots give,
 # and reads it back from the store. For a text whose snapshots link no capture,
-# the maintainer gives the address of a copy, under the same condition. It never changes a copy the store holds,
-# and it changes nothing in the repository. The job runs in the protected
+# the maintainer gives the address of a copy, under the same condition. So does
+# the maintainer for the publication of another norm that the import read, such
+# as a correction of errors, which the import's norm entry names in related. It
+# never changes a copy the store holds, and it changes nothing in the repository. The job runs in the protected
 # environment evidence, which holds the store's key. The logic is in
 # tools/importer/job.py and tools/importer/raw_copy.py, and
 # tools/importer/README.md says more.
@@ -16,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       raw_sha256:
-        description: The raw copy, by the raw_sha256 of its snapshots on main
+        description: The raw copy, by the raw_sha256 of its snapshots on main, or of a norm entry's related
         required: true
         type: string
       warc_file:
@@ -35,7 +37,7 @@ on:
         type: string
         default: ""
       address:
-        description: "Only where the snapshots link no capture: the https address of a copy"
+        description: "Only where no snapshot that names the file links a capture: the https address of a copy"
         required: false
         type: string
         default: ""
