@@ -551,6 +551,37 @@ class CutEntries(ManifestTest):
             ],
         )
 
+    def test_a_norm_held_as_first_published_has_its_entries(self) -> None:
+        marker = {"version": "2026-06-01", "title": None, "status": "not-held"}
+        fixtures.write(self.root, fixtures.PATH, fixtures.snapshot(first_published=True))
+        fixtures.write(self.root, LATER, fixtures.snapshot(b"", **marker, first_published=True))
+        found, problems = snapshots.check_all(self.root, gitrepo.files(self.root))
+        self.assertEqual(problems, [])
+        check = manifest_files.first_publication_entry_problems
+        norm = fixtures.norm_entry(first_published=True, related=[])
+        item = fixtures.left_out_item(provision="example-act/1", reason="changed")
+        cut = fixtures.cut_entry(left_out=[item])
+        no_norm = f"{fixtures.PATH}: gives first_published, but ZZ-A-2026-1 has no norm entry"
+        no_cut = f"{LATER}: no cut entry of ZZ-A-2026-1 lists this marker"
+        self.assertEqual(check(found, [norm], [cut]), [])
+        self.assertEqual(check(found, [], [cut]), [no_norm])
+        self.assertEqual(check(found, [], []), [no_norm, no_cut])
+        others: dict[str, dict[str, object]] = {
+            "another norm": fixtures.cut_entry(norm="ZZ-A-2026-2", left_out=[item]),
+            "another provision": fixtures.cut_entry(),
+            "another day": fixtures.cut_entry(left_out=[{**item, "version": "2026-06-02"}]),
+        }
+        for name, other in others.items():
+            with self.subTest(name):
+                self.assertEqual(check(found, [norm], [other]), [no_cut])
+        self.assertEqual(check(found, [norm], [*others.values(), cut]), [])
+
+    def test_the_markers_of_a_consolidated_text_need_no_item(self) -> None:
+        marker = {"version": "2026-06-01", "title": None, "status": "not-held"}
+        fixtures.write(self.root, LATER, fixtures.snapshot(b"", **marker))
+        found = snapshots.check_all(self.root, gitrepo.files(self.root))[0]
+        self.assertEqual(manifest_files.first_publication_entry_problems(found, [], []), [])
+
     def test_one_entry_per_norm_raw_copy_and_cut_time(self) -> None:
         data = fixtures.cut_line() + fixtures.cut_line(left_out=[])
         problems = self.cut_problems("manifest/ZZ/cuts/a.jsonl", data)

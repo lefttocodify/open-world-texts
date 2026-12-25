@@ -212,6 +212,7 @@ A general YAML parser reads most of this the same way, but turns some values int
 - An official text that is not authentic, such as a consolidated text, names in `gazette` the gazette issue where the authentic text appeared.
 - `licence` is in `tools/licences.toml`, with the class `open`.
 - A snapshot gives `first_published` exactly when the norm entries that name its raw copy give it.
+- A norm with a snapshot that gives `first_published` has a norm entry, and its cut entries list each of its [markers](#markers), by provision and version.
 - A snapshot gives `requested_by_id` exactly when it gives `requested_by`, and it is a whole number from 1.
 - Dates and times are real ones.
 - Two versions of a provision in one language that follow each other, in the order of their dates, never hold the same text: a new version needs new wording. A wording may come back after another one, as when an amendment is undone. The version that brings it back is a file of its own, whose text and `sha256` are those of the earlier version.
@@ -585,3 +586,4 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 - [Provision ids from Cuba's gazette](#provision-ids-from-cubas-gazette) now names the dispositions after a heading that joins two kinds, such as `Disposiciones Transitorias y Finales`: their level gives both kinds. It has a test vector for that, and the vector that refused such a heading now has one that joins three kinds, which is still refused. It changes no part and no id: such a disposition got no id before.
 - [Raw copies](#raw-copies) now says what the raw copy of a provision is where the publisher serves a text only as separate page files: the file of the page where the provision begins. It changes no part: `raw_sha256` still names one file as fetched, and every raw copy that the mirror held was a whole file.
 - `texts-snapshot/5` and `texts-cut-entry/2` now say how a manual import holds a [wording put together](#first-published-wordings) from the wording before it and the part that a later norm prints, and that an item `changed` of the cut entry says so. It changes no part: the mirror held a marker in such a place, and holds it still, and a corrected wording was already put together from two publications.
+- `texts-snapshot/5` now says that a norm with a [first-published wording](#first-published-wordings) has a norm entry, and that its cut entries list each of its markers. The checks hold a pull request to it. It changes no part: every such norm that the mirror held had both.
