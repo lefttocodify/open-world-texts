@@ -35,13 +35,15 @@ DISPOSITIONS = {
 ROMAN_VALUES = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 
 EDITION = r"(?:O|EX|EXE|ES|OS)"
+OLDER_EDITION = rf"(?:{EDITION}|NA)"
+"""An edition of an issue, or NA before the annual number of one whose masthead names none."""
 REGISTERED_RE = re.compile(rf"GOC-[0-9]{{4}}-[0-9]+-{EDITION}[0-9]+")
 """The registration number that the gazette prints above a norm since 2016."""
 YEAR_RE = re.compile(r"[1-9][0-9]{3}")
 PAGE = r"P[1-9][0-9]*(?:-(?:[2-9]|[1-9][0-9]+))?"
 """The page of a norm with no number, or with a shared one, and its place among such on it."""
 OLDER_RE = re.compile(
-    rf"GO-[0-9]{{4}}-{EDITION}[1-9][0-9]*-[A-Z]+(?:-[A-Z]+)*-(?:[1-9][0-9]*(?:-{PAGE})?|{PAGE})"
+    rf"GO-[0-9]{{4}}-{OLDER_EDITION}[1-9][0-9]*-[A-Z]+(?:-[A-Z]+)*-(?:[1-9][0-9]*(?:-{PAGE})?|{PAGE})"
 )
 """The identifier of a norm without a registration number: its issue, its kind, and its number
 or its page. A Roman numeral before the number, as in VII-49, reads as a word of the kind."""

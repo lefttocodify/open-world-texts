@@ -679,6 +679,17 @@
       ]
     },
     {
+      "name": "a norm in an issue whose masthead names no edition and gives its annual number",
+      "norm": "GO-9999-NA112-DECRETO-358",
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "ARTICULO 1.—La ciudadanía",
+          "provision": "go-9999-na112-decreto-358/articulo-1"
+        }
+      ]
+    },
+    {
       "name": "a number with a Roman numeral, in a norm without a registration number",
       "norm": "GO-9999-O7-ACUERDO-VII-49",
       "blocks": [

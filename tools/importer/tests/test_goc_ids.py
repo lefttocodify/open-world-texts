@@ -148,6 +148,7 @@ class Rule(unittest.TestCase):
             "GO-2013-O11-ACUERDO-P450-4",
             "GO-2014-O7-RESOLUCION-14-P92",
             "GO-2014-O7-RESOLUCION-14-P92-2",
+            "GO-1944-NA112-DECRETO-358",
         ):
             with self.subTest(number):
                 self.assertEqual(goc_ids.norm_level(number), number.lower())
@@ -158,6 +159,8 @@ class Rule(unittest.TestCase):
             "GO-2009-EX04-LEY-105",
             "GO-2009-EX4-LEY-0105",
             "GO-2009-X4-LEY-105",
+            "GO-1944-NA0112-DECRETO-358",
+            "GOC-2019-406-NA5",
             "GO-2013-O11-PROCLAMA-P449-1",
             "GO-2013-O11-PROCLAMA-449-2",
             "GO-2014-O7-RESOLUCIÓN-14",
