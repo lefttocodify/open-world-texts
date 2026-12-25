@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from boe_ids import ORDINAL, ORDINAL_TENS, ORDINAL_UNITS, ROMAN, SUFFIX, fold, word_value
@@ -37,6 +37,7 @@ ROMAN_VALUES = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
 EDITION = r"(?:O|EX|EXE|ES|OS)"
 REGISTERED_RE = re.compile(rf"GOC-[0-9]{{4}}-[0-9]+-{EDITION}[0-9]+")
 """The registration number that the gazette prints above a norm since 2016."""
+YEAR_RE = re.compile(r"[1-9][0-9]{3}")
 PAGE = r"P[1-9][0-9]*(?:-(?:[2-9]|[1-9][0-9]+))?"
 """The page of a norm with no number, or with a shared one, and its place among such on it."""
 OLDER_RE = re.compile(
@@ -196,6 +197,36 @@ def name(number: str, blocks: Sequence[Block]) -> list[str | None]:
         given.append(f"{norm}/{named}" if named else None)
     shared = Counter(given)
     return [None if shared[provision] > 1 else provision for provision in given]
+
+
+def name_added(
+    number: str, year: int, blocks: Sequence[Block], given: Collection[str]
+) -> list[str | None]:
+    """Name every provision that a later norm adds to a norm.
+
+    Args:
+        number: the identifier of the norm that the provisions are added to.
+        year: the year in the identifier of the norm that adds them, or, when that norm has
+            none, the year of the issue that first published it.
+        blocks: what the later norm adds, with the headings that say how to read a label.
+        given: every id that a provision of the norm was ever given, those of repealed and
+            renumbered provisions included.
+
+    Returns:
+        Each block's id, in the same order. It is None where name gives None, and for a
+        provision whose id with the year is taken too.
+
+    Raises:
+        ValueError: the rule knows no such identifier, no such kind of block or no such year.
+    """
+    if YEAR_RE.fullmatch(str(year)) is None:
+        message = f"{year!r} is not a year of four digits"
+        raise ValueError(message)
+    added: list[str | None] = []
+    for plain in name(number, blocks):
+        named = f"{plain}-de-{year}" if plain in given else plain
+        added.append(None if named in given else named)
+    return added
 
 
 def _digits(number: str) -> str:

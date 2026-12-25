@@ -69,6 +69,16 @@ class Vectors(unittest.TestCase):
                 with self.subTest(provision):
                     self.assertTrue(provision is None or pattern.search(provision))
 
+    def test_additions(self) -> None:
+        schema = json.loads((SCHEMAS / "texts-snapshot.schema.json").read_text(encoding="utf-8"))
+        pattern = re.compile(schema["$defs"]["provision"]["pattern"], re.ASCII)
+        for case in vectors()["additions"]:
+            with self.subTest(case["name"]):
+                expected = [block.get("provision") for block in case["blocks"]]
+                named = goc_ids.name_added(case["norm"], case["year"], blocks(case), case["given"])
+                self.assertEqual(named, expected)
+                self.assertTrue(all(pattern.search(one) for one in named if one))
+
 
 class Rule(unittest.TestCase):
     def test_an_ordinal_has_one_spelling_in_each_gender(self) -> None:
@@ -160,6 +170,11 @@ class Rule(unittest.TestCase):
     def test_a_block_of_another_kind_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "a block of kind 'preambulo'"):
             goc_ids.name("GOC-2019-406-EX5", [goc_ids.Block("preambulo", "PREÁMBULO")])
+
+    def test_a_year_of_an_addition_has_four_digits(self) -> None:
+        for year in (92, 0, 19920):
+            with self.subTest(year), self.assertRaisesRegex(ValueError, "not a year"):
+                goc_ids.name_added("GOC-2019-406-EX5", year, provisions("ÚNICO:"), ())
 
 
 if __name__ == "__main__":
