@@ -109,6 +109,22 @@ class Rule(unittest.TestCase):
             with self.subTest(label):
                 self.assertEqual(goc_ids.level(label, None), level)
 
+    def test_the_plural_before_one_number_is_not_read(self) -> None:
+        labels = {
+            "Artículos 205. Corresponde a las comisiones": "articulo-205",
+            "ARTÍCULOS 5. Los jueces": "articulo-5",
+            "Artículos 5 y 6. Los jueces": None,
+            "Artículos 5. y 6. Los jueces": None,
+            "Artículos 5, 6 y 7.": None,
+            "Artículos 5 al 9. Los jueces": None,
+            "Artículos 5.1 y 5.2.": None,
+            "Artículos 5.": None,
+            "Artículos únicos. Los jueces": None,
+        }
+        for label, level in labels.items():
+            with self.subTest(label):
+                self.assertEqual(goc_ids.level(label, None), level)
+
     def test_a_number_never_loses_what_follows_it(self) -> None:
         for label in ("Artículo 12A.", "Artículo 12-A.", "Artículo 12 bis-A.", "PRIMERO BIS-A:"):
             with self.subTest(label):

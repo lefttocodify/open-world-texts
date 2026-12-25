@@ -53,9 +53,11 @@ TAIL = rf"(?: ?(?P<suffix>{SUFFIX})|(?! ?{SUFFIX}))(?![0-9a-z]|-[0-9a-z])"
 """What ends a number: its suffix, if any, then no letter or digit, nor a hyphen and one."""
 
 ARTICLE_RE = re.compile(
-    rf"^articulo\.?(?: ?(?P<digits>[0-9]+)| (?P<words>{ORDINAL}|{NUMERAL})){TAIL}"
+    r"^articulo(?:s(?= [0-9]+\. (?!y )[a-z]))?\.?"
+    rf"(?: ?(?P<digits>[0-9]+)| (?P<words>{ORDINAL}|{NUMERAL})){TAIL}"
 )
-"""An article's label. A full stop right after the word, a misprint, is not read."""
+"""An article's label. A full stop right after the word, a misprint, is not read, nor is the
+plural of the word before one number, its full stop and the text of the article."""
 GROUP_RE = re.compile(
     r"^disposicion(?:es)?\b(?: (?P<kind>[a-z]+)(?: y (?P<second>[a-z]+))?[^a-z0-9]*$)?"
 )
