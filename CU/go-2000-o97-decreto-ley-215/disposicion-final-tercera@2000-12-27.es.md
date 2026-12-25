@@ -1,0 +1,28 @@
+---
+provision: go-2000-o97-decreto-ley-215/disposicion-final-tercera
+version: 2000-12-27
+language: es
+authentic: false
+gazette: https://www.gacetaoficial.gob.cu/es/gaceta-oficial-no-97-ordinaria-de-2000
+act: "GO-2000-O97-DECRETO-LEY-215"
+status: repealed
+requested_by: "rruana"
+title:
+publisher: "Ministerio de Justicia, Gaceta Oficial de la República de Cuba"
+url: https://www.gacetaoficial.gob.cu/sites/default/files/GO_O_097_2000.rar
+retrieved: 2021-08-28
+tier: official-transcribed
+licence: cu-ley-154-2022-art-9
+verification: manual
+norm: 1
+extract: 1
+rank: decree
+raw_sha256: fc948c0592b311a4652a00134cec37a12d1eba65672fdfbfa42d97456e766754
+fetched_at: 2021-08-28T05:51:40Z
+capture: captured
+capture_url: https://web.archive.org/web/20210828055140/https://www.gacetaoficial.gob.cu/sites/default/files/GO_O_097_2000.rar
+sha256: 62b84856a40765a48ce066d1d91287a2c72358314ff98c1734df52157d76ef31
+first_published: true
+requested_by_id: 45348184
+---
+TERCERA: Las referencias que en la legislación u otras disposiciones relacionadas con los Tribunales Militares se hagan al Ministerio de Justicia o a su Ministro, se entenderán en lo sucesivo hechas, en lo pertinente, al Consejo de Gobierno del Tribunal Supremo Popular o, en su caso, al Presidente de dicho Organo.
