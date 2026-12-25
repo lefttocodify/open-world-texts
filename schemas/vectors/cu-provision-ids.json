@@ -323,6 +323,53 @@
       ]
     },
     {
+      "name": "a heading that joins two kinds of disposition gives both, and one that joins a kind the rule does not know, or one kind twice, gives none",
+      "norm": "GOC-9999-11-O8",
+      "blocks": [
+        {
+          "kind": "heading",
+          "title": "Disposiciones Transitorias y Finales"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA.—El Decreto",
+          "provision": "goc-9999-11-o8/disposicion-transitoria-y-final-primera"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDA.—Cuando",
+          "provision": "goc-9999-11-o8/disposicion-transitoria-y-final-segunda"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES FINALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA: El Ministro",
+          "provision": "goc-9999-11-o8/disposicion-final-primera"
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES FINALES Y VARIAS"
+        },
+        {
+          "kind": "provision",
+          "title": "TERCERA: La Ley",
+          "provision": null
+        },
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES FINALES Y FINALES"
+        },
+        {
+          "kind": "provision",
+          "title": "CUARTA: La Ley",
+          "provision": null
+        }
+      ]
+    },
+    {
       "name": "a disposition whose heading is its label",
       "norm": "GOC-9999-5-ES1",
       "blocks": [
@@ -584,7 +631,7 @@
         },
         {
           "kind": "heading",
-          "title": "DISPOSICIONES TRANSITORIAS Y FINALES"
+          "title": "DISPOSICIONES TRANSITORIAS, ADICIONALES Y FINALES"
         },
         {
           "kind": "provision",

@@ -56,7 +56,9 @@ ARTICLE_RE = re.compile(
     rf"^articulo\.?(?: ?(?P<digits>[0-9]+)| (?P<words>{ORDINAL}|{NUMERAL})){TAIL}"
 )
 """An article's label. A full stop right after the word, a misprint, is not read."""
-GROUP_RE = re.compile(r"^disposicion(?:es)?\b(?: (?P<kind>[a-z]+)[^a-z0-9]*$)?")
+GROUP_RE = re.compile(
+    r"^disposicion(?:es)?\b(?: (?P<kind>[a-z]+)(?: y (?P<second>[a-z]+))?[^a-z0-9]*$)?"
+)
 DISPOSITION_RE = re.compile(
     rf"^disposicion (?P<kind>{'|'.join(DISPOSITIONS)})"
     rf"(?: (?P<number>{ORDINAL}){TAIL}|[^a-z0-9]*$)"
@@ -131,12 +133,18 @@ def annex_name(title: str) -> str | None:
 def group_kind(title: str) -> str | None:
     """Return the kind of disposition a heading opens: "" for one the rule does not know.
 
+    A heading that joins two different kinds in the plural gives both, as in transitoria-y-final.
     Returns None when the heading is not one of dispositions.
     """
     match = GROUP_RE.match(fold(title))
     if match is None:
         return None
-    named = match.group("kind")
+    named, second = match.group("kind", "second")
+    if second:
+        singular = {many: one for one, many in DISPOSITIONS.items()}
+        if named == second or not {named, second} <= singular.keys():
+            return ""
+        return f"{singular[named]}-y-{singular[second]}"
     return next((one for one, many in DISPOSITIONS.items() if named in (one, many)), "")
 
 
