@@ -127,7 +127,7 @@ A norm first published before the Gazette printed registration numbers is identi
 
 5. **First publication only.** A correction, a reprint, an updated or annotated edition, and a number that the Gazette or its website gives the norm later never change the identifier.
 
-6. **First publication not found.** The norm has no identifier, and is not imported, until its issue is known. For a numbered ley or decreto-ley, an official text or a Gazette record that names the issue is enough for the identifier, and the import's description says so. A norm under rule 3 or 4 needs the issue itself.
+6. **First publication not found.** The norm has no identifier, and is not imported, until its issue is known. For a numbered ley, decreto-ley or decreto, an official text or a Gazette record that names the issue is enough for the identifier, and the import's description says so. For a numbered decreto alone, where no such text is found, two independent printed sources that agree on the issue are enough too. A norm under rule 3 or 4 needs the issue itself.
 
 7. **For good.** If an earlier publication is found after the import, the identifier stays, and the norm's entry records the finding.
 
@@ -565,3 +565,4 @@ Contract 1 is the mirror's contract as a whole; each part has its own version.
 - `texts-snapshot/5` and `texts-cut-entry/2` now say how a manual import holds a norm from a [text brought up to date](#first-published-wordings): a provision that was changed has a marker from its own first day, which its cut entry lists as `changed-from-start`. It changes no part: a marker from a provision's first day, that code and every address were allowed before.
 - `texts-snapshot/5` now says that `gazette` is empty in a text from a [secondary publisher](#a-text-from-a-secondary-publisher) where the official publisher has no address of the publication, no record of the norm and no index that names it. It changes no part: the field was required only where `tier` is `official`.
 - [Provision ids from Cuba's gazette](#provision-ids-from-cubas-gazette) now names a provision that a later norm adds where another provision was given the level of its label first: it adds the year, as in `articulo-8-de-1992`. It has test vectors for that. It changes no part and no id: such a provision got no id before, and the mirror's cut entries for Cuba leave out none for that reason.
+- [Norms without a registration number](#norms-without-a-registration-number) now says which evidence of the issue is enough for a numbered decreto whose first publication was not found: an official text or a Gazette record, as for a ley or a decreto-ley, or two independent printed sources that agree. It changes no part and no id: such a decreto had none.
