@@ -1,6 +1,6 @@
 {
   "schema": "cu-provision-ids-vectors/1",
-  "about": "Test vectors for the ids of provisions in Cuba's official gazette, by the rule that schemas/README.md states under Provision ids from Cuba's gazette. Each case is one norm: its identifier, which is its registration number or, for a norm without one, the one the rule gives it, and its blocks in the order the gazette prints them. A block's kind is heading, provision, unlabelled (a provision that the gazette prints with no label) or annex (the heading of an annex that has words of its own). title is a heading's words, or the words that open a provision, its label first. provision is the id a block is given, null for one that gets none; a heading has none. The norms of the year 9999 are made up. The others are real, with every provision they have, each by its label alone; of their headings, they list those of dispositions and annexes, the only ones the rule reads.",
+  "about": "Test vectors for the ids of provisions in Cuba's official gazette, by the rule that schemas/README.md states under Provision ids from Cuba's gazette. Each case is one norm: its identifier, which is its registration number or, for a norm without one, the one the rule gives it, and its blocks in the order the gazette prints them. A block's kind is heading, provision, unlabelled (a provision that the gazette prints with no label) or annex (the heading of an annex that has words of its own). title is a heading's words, or the words that open a provision, its label first. provision is the id a block is given, null for one that gets none; a heading has none. The norms of the year 9999 are made up. The others are real, with every provision they have, each by its label alone; of their headings, they list those of dispositions and annexes, the only ones the rule reads. additions holds the cases of provisions that a later norm adds: norm is the identifier of the norm they are added to; year is the one that the rule takes from the norm that adds them; given lists the ids that the norm's provisions were given before, whether or not they still have that number or are still in force; and blocks is what the later norm adds.",
   "cases": [
     {
       "name": "an article's label, in each way the gazette prints it",
@@ -2281,6 +2281,173 @@
           "kind": "annex",
           "title": "ANEXO ÚNICO",
           "provision": "goc-2024-456-o78/anexo-unico"
+        }
+      ]
+    }
+  ],
+  "additions": [
+    {
+      "name": "an article whose number is free keeps the plain level",
+      "norm": "GOC-9999-20-O9",
+      "year": 1992,
+      "given": [
+        "goc-9999-20-o9/articulo-1",
+        "goc-9999-20-o9/articulo-2"
+      ],
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "ARTICULO 3.- El Estado",
+          "provision": "goc-9999-20-o9/articulo-3"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTICULO 2 bis.- El Estado",
+          "provision": "goc-9999-20-o9/articulo-2-bis"
+        }
+      ]
+    },
+    {
+      "name": "an article whose number is taken adds the year, though the first holder now has another number",
+      "norm": "GOC-9999-21-O9",
+      "year": 1992,
+      "given": [
+        "goc-9999-21-o9/articulo-7",
+        "goc-9999-21-o9/articulo-8"
+      ],
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "ARTICULO 8.- El Estado reconoce",
+          "provision": "goc-9999-21-o9/articulo-8-de-1992"
+        }
+      ]
+    },
+    {
+      "name": "a number is taken though the provision that had it, here article 11, has been repealed",
+      "norm": "GOC-9999-22-O9",
+      "year": 2002,
+      "given": [
+        "goc-9999-22-o9/articulo-10",
+        "goc-9999-22-o9/articulo-11",
+        "goc-9999-22-o9/articulo-12"
+      ],
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 11.- El Estado ejerce",
+          "provision": "goc-9999-22-o9/articulo-11-de-2002"
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 13.- El Estado",
+          "provision": "goc-9999-22-o9/articulo-13"
+        }
+      ]
+    },
+    {
+      "name": "a disposition whose level is taken adds the year, and a free one does not",
+      "norm": "GOC-9999-23-O9",
+      "year": 2021,
+      "given": [
+        "goc-9999-23-o9/articulo-1",
+        "goc-9999-23-o9/disposicion-final-primera"
+      ],
+      "blocks": [
+        {
+          "kind": "heading",
+          "title": "DISPOSICIONES FINALES"
+        },
+        {
+          "kind": "provision",
+          "title": "PRIMERA: Derogar",
+          "provision": "goc-9999-23-o9/disposicion-final-primera-de-2021"
+        },
+        {
+          "kind": "provision",
+          "title": "SEGUNDA: Publicar",
+          "provision": "goc-9999-23-o9/disposicion-final-segunda"
+        },
+        {
+          "kind": "provision",
+          "title": "DISPOSICIÓN ESPECIAL ÚNICA:",
+          "provision": "goc-9999-23-o9/disposicion-especial-unica"
+        }
+      ]
+    },
+    {
+      "name": "a provision in an annex whose level is taken adds the year",
+      "norm": "GOC-9999-24-O9",
+      "year": 2021,
+      "given": [
+        "goc-9999-24-o9/anexo-1.articulo-3"
+      ],
+      "blocks": [
+        {
+          "kind": "heading",
+          "title": "ANEXO I"
+        },
+        {
+          "kind": "provision",
+          "title": "Artículo 3. El modelo",
+          "provision": "goc-9999-24-o9/anexo-1.articulo-3-de-2021"
+        }
+      ]
+    },
+    {
+      "name": "two additions of one norm with one level get no id",
+      "norm": "GOC-9999-25-O9",
+      "year": 1992,
+      "given": [
+        "goc-9999-25-o9/articulo-8"
+      ],
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "ARTICULO 8.- El Estado",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "ARTÍCULO 8.- El Estado",
+          "provision": null
+        },
+        {
+          "kind": "provision",
+          "title": "ARTICULO 9.- El Estado",
+          "provision": "goc-9999-25-o9/articulo-9"
+        }
+      ]
+    },
+    {
+      "name": "a second addition in one year with one level gets no id",
+      "norm": "GOC-9999-26-O9",
+      "year": 1992,
+      "given": [
+        "goc-9999-26-o9/articulo-8",
+        "goc-9999-26-o9/articulo-8-de-1992"
+      ],
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "ARTICULO 8.- El Estado",
+          "provision": null
+        }
+      ]
+    },
+    {
+      "name": "an addition of another year with one level gets its own",
+      "norm": "GOC-9999-27-O9",
+      "year": 2002,
+      "given": [
+        "goc-9999-27-o9/articulo-8",
+        "goc-9999-27-o9/articulo-8-de-1992"
+      ],
+      "blocks": [
+        {
+          "kind": "provision",
+          "title": "ARTICULO 8.- El Estado",
+          "provision": "goc-9999-27-o9/articulo-8-de-2002"
         }
       ]
     }
