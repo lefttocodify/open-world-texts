@@ -335,6 +335,43 @@ def read_cut_entries(
     return entries, problems
 
 
+def first_publication_entry_problems(
+    snapshots: Iterable[Snapshot], norms: Iterable[Entry], cuts: Iterable[Entry]
+) -> list[str]:
+    """Return a problem for each entry that a norm held as first published lacks.
+
+    A norm with a snapshot that gives first_published has a norm entry, and its
+    cut entries list each of its markers, by provision and version. The markers
+    of other norms are not judged here: the item of a marker of a consolidated
+    text can name another day.
+    """
+    entered = {(entry["jurisdiction"], entry["norm"]) for entry in norms}
+    listed: set[tuple[object, ...]] = set()
+    for entry in cuts:
+        left_out = entry["left_out"]
+        for item in left_out if isinstance(left_out, list) else []:
+            listed.add((entry["jurisdiction"], entry["norm"], item["provision"], item["version"]))
+    held: defaultdict[tuple[str, str], list[Snapshot]] = defaultdict(list)
+    for snapshot in snapshots:
+        held[snapshot.key.jurisdiction, str(snapshot.fields["act"])].append(snapshot)
+    problems: list[str] = []
+    for norm, files in sorted(held.items()):
+        first = [file for file in files if file.fields.get("first_published") is True]
+        if not first:
+            continue
+        if norm not in entered:
+            problems.append(
+                f"{first[0].path}: gives first_published, but {norm[1]} has no norm entry"
+            )
+        problems += [
+            f"{file.path}: no cut entry of {norm[1]} lists this marker"
+            for file in files
+            if file.fields["status"] == "not-held"
+            and (*norm, file.key.provision, file.key.version) not in listed
+        ]
+    return problems
+
+
 def _note_problems(
     entry: Entry,
     folder: str,

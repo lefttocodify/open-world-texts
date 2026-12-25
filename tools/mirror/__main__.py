@@ -43,6 +43,7 @@ def _gather(root: Path) -> tuple[dict[str, bytes], list[str]]:
     problems += found
     cuts, found = manifest_files.read_cut_entries(root, paths, norms)
     problems += found
+    problems += manifest_files.first_publication_entry_problems(checked, norms, cuts)
     notes, found = manifest_files.read_note_entries(root, paths, checked, norms, listed)
     problems += found
     if problems:
